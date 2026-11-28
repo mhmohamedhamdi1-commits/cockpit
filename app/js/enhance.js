@@ -4,6 +4,7 @@
 // - tri des colonnes (clic sur l'en-tête), ordre des colonnes par glisser-déposer (mémorisé)
 import { h, icon } from './util.js';
 import { S, savePrefs } from './state.js';
+import { plain } from './privacy.js';
 
 const sortState = {};
 const hash = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; return (x >>> 0).toString(36); };
@@ -67,7 +68,7 @@ const MONTHS = { 'janv.': 1, 'févr.': 2, mars: 3, 'avr.': 4, mai: 5, juin: 6, '
 function sortValue(td) {
   if (!td) return '';
   if (td.dataset.sort != null) { const n = Number(td.dataset.sort); return isNaN(n) ? td.dataset.sort : n; }
-  const t = td.textContent.trim();
+  const t = plain(td).trim();   // texte réel même quand les montants sont masqués
   const d = t.match(/^(\d{1,2}) (\S+) (\d{4})/);
   if (d && MONTHS[d[2]]) return Number(`${d[3]}${String(MONTHS[d[2]]).padStart(2, '0')}${d[1].padStart(2, '0')}`);
   const num = t.replace(/[\s  ]/g, '').replace('−', '-').match(/^[+-]?\d[\d.,]*(?=[%€A-Za-z]|$|\D)/);

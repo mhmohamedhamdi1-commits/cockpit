@@ -5,6 +5,7 @@ import { sb, isIOS } from './supa.js';
 import { CONFIG } from '../config.js';
 import { toast } from './ui.js';
 import { LANGS, setLang, getLang } from './i18n.js';
+import { webauthnSupported, faceIdOffer } from './lock.js';
 
 const app = () => document.getElementById('app');
 
@@ -133,6 +134,7 @@ function challengeStep(user, factors) {
       try {
         const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: sel ? sel.value : factors[0].id, code: code.value.trim() });
         if (error) throw error;
+        if (webauthnSupported() && localStorage.getItem('cockpit.faceid.offer') !== 'x') faceIdOffer.set();   // propose d'activer le verrouillage Face ID à l'écran suivant
         resolve(user);
       } catch (ex) { err.textContent = fr(ex); code.select(); }
     } }, sel ? h('div', { class: 'field' }, h('label', null, 'Appareil'), sel) : null,

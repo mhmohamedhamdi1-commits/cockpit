@@ -106,6 +106,7 @@ export function buildMockDb({ withBackup = true } = {}) {
     row({ date: '2026-06-01', symbole: 'ANTHROPIC', nom: 'Anthropic, PBC', type: 'Action', compte: 'CTO', sens: 'Achat', quantite: 1, prix: 900, frais: 0, devise: 'EUR', note: '', secteur: 'Technologie' }),
   ];
   db.import_lignes = []; db.objectifs = []; db.fiscal = []; db.declarations = [];
+  db.actus = demoActus(); db.marches = demoMarches();
   return db;
 }
 
@@ -114,3 +115,33 @@ export const MOCK_QUOTES = [
   { symbole: 'AIR.PA', nom: 'Airbus SE', prix: 194.36, veille: 192.1, devise: 'EUR', place: 'Paris', secteur: 'Industrie' },
   { symbole: 'GOOGL', nom: 'Alphabet Inc.', prix: 310.2, veille: 305.0, devise: 'USD', place: 'NASDAQ', secteur: 'Technologie' },
 ];
+
+// Actualités et marchés fictifs (briefing du matin) : publiés dans les dernières heures
+export function demoActus() {
+  const at = (h) => new Date(Date.now() - h * 36e5).toISOString();
+  const A = (source, categorie, titre, h, resume = '') => ({ id: Math.floor(Math.random() * 1e9), source, categorie, titre, lien: `https://exemple.fr/${categorie}/${titre.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)}`, resume, publie: at(h), fetched_at: at(0.5) });
+  return [
+    A('Le Monde', 'politique', 'Budget 2027 : le Sénat adopte la loi de finances après une nuit de débats', 1.5),
+    A('franceinfo', 'politique', 'Municipales : les candidats dévoilent leurs premières têtes de liste', 2.5),
+    A('Le Figaro', 'politique', 'Union européenne : accord sur le prochain cadre budgétaire pluriannuel', 5),
+    A('RMC Sport', 'sport', 'Ligue 1 : le PSG s’impose à Lorient et conforte sa place de leader', 1),
+    A('Le Figaro', 'sport', 'Équipe de France : la liste des Bleus pour la prochaine trêve internationale', 4),
+    A('RMC Sport', 'sport', 'Formule 1 : une dernière course décisive à Abu Dhabi', 6),
+    A('Le Figaro', 'finance', 'Alphabet dépasse les attentes grâce au cloud et à l’intelligence artificielle', 3),
+    A('BFM Business', 'finance', 'LVMH : le secteur du luxe attend un rebond en Chine au quatrième trimestre', 2),
+    A('Le Monde', 'finance', 'La Bourse de Paris termine la semaine en hausse, portée par les valeurs bancaires', 8),
+    A('Le Figaro', 'immobilier', 'Crédit immobilier : les taux repartent à la baisse en novembre', 7),
+    A('Le Revenu', 'fiscalite', 'Impôt sur le revenu 2027 : ce que change le barème indexé de 2,1 %', 9),
+    A('franceinfo', 'fiscalite', 'Micro-entrepreneurs : ce qui change pour les cotisations URSSAF en janvier', 11),
+    A('LesEco.ma', 'maroc', 'Immobilier : les prix à Casablanca repartent à la hausse', 3.5),
+    A('Hespress FR', 'maroc', 'Dirham : Bank Al-Maghrib maintient son taux directeur', 6),
+    A('TelQuel', 'maroc', 'Marrakech : le chantier du nouveau stade avance', 20),
+    A('Numerama', 'tech', 'Intelligence artificielle : Anthropic dévoile une nouvelle version de Claude', 2),
+    A('Le Monde', 'tech', 'Cybersécurité : une faille majeure corrigée dans les navigateurs', 10),
+  ];
+}
+export function demoMarches() {
+  const maj = new Date().toISOString();
+  return [{ code: '^FCHI', label: 'CAC 40', prix: 8156.09, veille: 8044.84, devise: 'EUR', maj }, { code: '^GSPC', label: 'S&P 500', prix: 7100.2, veille: 7150.5, devise: 'USD', maj },
+    { code: '^IXIC', label: 'Nasdaq', prix: 24129.5, veille: 23879.2, devise: 'USD', maj }, { code: 'EURMAD=X', label: 'EUR/MAD', prix: 10.961, veille: 10.9, devise: 'MAD', maj }, { code: 'EURUSD=X', label: 'EUR/USD', prix: 1.0939, veille: 1.0972, devise: 'USD', maj }];
+}
