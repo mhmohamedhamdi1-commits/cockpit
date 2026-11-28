@@ -6,7 +6,7 @@ import { barChart, spark, barList, seriesChart, scoreRing, donut, PALETTE } from
 import { segmented, modal } from '../ui.js';
 import { partOf, isMine, savePrefs, emit, immoProjets, entreprises, assocOpts } from '../state.js';
 import { empty } from '../ui.js';
-import { portfolioNow, ensureQuotes, sectorOf, netWorthParts } from '../market.js';
+import { portfolioNow, ensureQuotes, sectorOf, netWorthParts, comptesAt, valueAt } from '../market.js';
 import { partnerBalances, capitalRecovery, occupancy } from '../immo-calc.js';
 import { openTxForm } from '../txform.js';
 import { actDot, catChip, amountEl, kpi, delta, natureBadge, txAvatar } from './common.js';
@@ -161,9 +161,9 @@ function mainChart(pts, mode) {
 function heroCard() {
   const nw = netWorthParts();
   const dates = [...new Set(S.data.snapshots.map((x) => x.date))].sort();
-  const tot = (d) => sum(S.data.snapshots.filter((x) => x.date === d), (x) => x.soldeEur);
   const last = dates[dates.length - 1], prev = dates[dates.length - 2];
-  const dv = last && prev ? tot(last) - tot(prev) : null;
+  // variation = patrimoine total d'aujourd'hui − patrimoine au relevé précédent (mêmes comptes, bourse valorisée à cette date, immobilier au niveau actuel)
+  const dv = prev ? nw.global - (comptesAt(prev) + valueAt(prev) + nw.immo) : null;
   const hr = new Date().getHours();
   const act = (ic, label, onClick, href) => { const inner = [h('span', { class: 'circ' }, icon(ic, 24)), h('span', null, label)]; return href ? h('a', { class: 'hero-act', href }, inner) : h('button', { type: 'button', class: 'hero-act', onClick }, inner); };
   const tinted = !!themeById(S.themeColor).hero;
@@ -173,7 +173,8 @@ function heroCard() {
     h('div', { class: 'hero-label' }, 'Patrimoine total'),
     h('div', { class: 'hero-amount num' }, eur(nw.global)),
     dv != null ? h('span', { class: 'hero-delta' + (dv > 0 ? ' up' : '') }, icon(dv >= 0 ? 'up' : 'down', 14), `${dv > 0 ? '+' : dv < 0 ? '−' : ''}${eur(Math.abs(dv))} depuis le ${fmtDate(prev)}`) : null,
-    h('div', { class: 'hero-sub' }, `Comptes ${eur(nw.comptes)} · Bourse ${eur(nw.bourse)} · Immobilier (ma part) ${eur(nw.immo)}`),
+    h('div', { class: 'hero-sub' }, `Comptes ${eur(nw.comptes)} + Bourse ${eur(nw.bourse)} + Immobilier (ma part) ${eur(nw.immo)}`),
+    h('a', { class: 'hero-how', href: '#/wealth' }, 'Voir le détail du calcul'),
     h('div', { class: 'hero-actions' },
       act('plus', 'Nouvelle opération', () => openTxForm()),
       act('inbox', nImp ? `À valider (${nImp})` : 'Importer', null, '#/imports'),
