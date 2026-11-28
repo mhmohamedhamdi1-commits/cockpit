@@ -117,3 +117,21 @@ test('contrôle de trésorerie : cashflow théorique du mois (formule Excel) vs 
   const none = buildMockDb({ withBackup: false }); none.snapshots = [];
   assert.equal(core.cashReconciliation(ctxFrom(none)).status, 'nodata');
 });
+
+test('ajustement de rapprochement : le cashflow théorique devient égal au Disponible, les écarts suivants restent de vrais écarts', () => {
+  const d = buildMockDb({ withBackup: false });
+  d.accounts = [{ ...d.accounts[0], nom: 'Courant', dispo: 'Oui' }];
+  d.snapshots = [{ ...d.snapshots[0], id: crypto.randomUUID(), date: '2026-11-28', compte: 'Courant', solde: 2059.06, solde_eur: 2059.06, devise: 'EUR' }];
+  const base = d.tx.find((x) => x.activite === 'Perso');
+  d.tx = [{ ...base, id: crypto.randomUUID(), date: '2026-11-05', periode: '2026-11', activite: 'Perso', sens: 'Revenu', categorie: 'Salaire & primes', montant: 1000, montant_eur: 1000, devise: 'EUR', taux: 1, projet_id: null }];
+  const sans = core.cashReconciliation(ctxFrom(d, '2026-11-28'));
+  assert.equal(Math.round(sans.ecart * 100) / 100, 1059.06);
+  d.params = d.params.filter((p) => p.cle !== 'cashflow_ajustement').concat([{ ...d.params[0], id: crypto.randomUUID(), cle: 'cashflow_ajustement', valeur: '1059.06' }]);
+  const avec = core.cashReconciliation(ctxFrom(d, '2026-11-28'));
+  assert.equal(avec.ajustement, 1059.06); assert.equal(Math.round(avec.theorique * 100) / 100, 2059.06); assert.equal(Math.abs(avec.ecart) < 0.01, true); assert.equal(avec.level, 'good');
+  assert.ok(!core.computeAlerts(ctxFrom(d, '2026-11-28')).some((a) => a.id === 'ecart_dispo'));
+  // une dépense saisie ensuite fait réapparaître un vrai écart
+  d.tx.push({ ...d.tx[0], id: crypto.randomUUID(), sens: 'Dépense', categorie: 'Courses', montant: 300, montant_eur: 300, date: '2026-11-29' });
+  const apres = core.cashReconciliation(ctxFrom(d, '2026-11-29'));
+  assert.equal(Math.round(apres.ecart), 300); assert.notEqual(apres.level, 'good');
+});

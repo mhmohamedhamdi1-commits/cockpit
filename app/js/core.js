@@ -14,6 +14,7 @@ export function buildIndex(data) {
       seuilTva: n('seuil_tva', 37500), seuilTvaMaj: n('seuil_tva_maj', 41250), cotis: n('taux_cotis', 0.256),
       cfp: n('taux_cfp', 0.002), provision: n('taux_provision', 0.4), nom: P.nom || '', microDebut: P.micro_debut || '2027-01-01',
       notif: (k) => (P['notif_' + k] ?? 'Oui') !== 'Non', notifNum: (k, d) => n('notif_' + k, d),
+      cfAjust: n('cashflow_ajustement', 0), cfAjustDate: P.cashflow_ajustement_date || '',
     },
     catMap,
     lots: [...data.lots].sort((a, b) => String(a.code).localeCompare(String(b.code))),
@@ -162,9 +163,11 @@ export function cashReconciliation(ctx) {
   for (const s of [...snaps].sort((a, b) => (a.date < b.date ? -1 : 1))) latest.set(s.compte, s);
   const disponible = [...latest.values()].reduce((t, s) => t + s.soldeEur, 0);
   const last = [...latest.values()].reduce((m, s) => (s.date > m ? s.date : m), '');
-  const theorique = mois.cashflow, ecart = disponible - theorique;
+  // ajustement de rapprochement : écarts historiques jamais saisis (mouvements oubliés, anciens soldes) ; calé en un clic sur le disponible, visible dans le détail
+  const ajustement = ctx.P.cfAjust || 0;
+  const theorique = mois.cashflow + ajustement, ecart = disponible - theorique;
   const tolerance = Math.max(20, Math.abs(disponible) * 0.005), abs = Math.abs(ecart);
-  return { status: 'ok', month: cur, last, precedent: mois.precedent, revenus: mois.revenus, depenses: mois.depenses, invest: mois.invest, impots: mois.impotsDeduits, resultat: mois.resultat,
+  return { status: 'ok', month: cur, last, ajustement, ajustementDate: ctx.P.cfAjustDate || '', brut: mois.cashflow, precedent: mois.precedent, revenus: mois.revenus, depenses: mois.depenses, invest: mois.invest, impots: mois.impotsDeduits, resultat: mois.resultat,
     theorique, disponible, ecart, tolerance, level: abs <= tolerance ? 'good' : abs <= tolerance * 5 ? 'warn' : 'bad', nMois: series.length, depuis: series.length ? series[0].month : cur,
     comptes: [...latest.values()].map((s) => ({ compte: s.compte, solde: s.soldeEur, date: s.date })), after: persoTx.filter((t) => t.date.slice(0, 7) === cur && t.date > last).length };
 }
