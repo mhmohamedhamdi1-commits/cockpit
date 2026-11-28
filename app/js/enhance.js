@@ -3,7 +3,7 @@
 // - plein écran (maximiser / réduire), touche Échap pour sortir
 // - tri des colonnes (clic sur l'en-tête), ordre des colonnes par glisser-déposer (mémorisé)
 import { h, icon } from './util.js';
-import { S, savePrefs } from './state.js';
+import { S, savePrefs, isSimple } from './state.js';
 import { plain } from './privacy.js';
 
 const sortState = {};
@@ -35,7 +35,10 @@ function enhanceCard(card) {
   const id = 'card-' + hash(key);
   card.id = card.id || id;
   S.collapsed = S.collapsed || {};
-  const collapsed = !!S.collapsed[key];
+  const simple = isSimple();
+  // affichage simple : pas de boutons « replier » sur chaque carte ; « agrandir » seulement pour les grands tableaux
+  if (simple && !card.querySelector('table.rent, .gridwrap, .reco-ztable, table.tbl thead')) return;
+  const collapsed = !simple && !!S.collapsed[key];
   card.classList.toggle('collapsed', collapsed);
   const tog = h('button', { type: 'button', class: 'btn ghost icon sm togbtn', 'aria-expanded': String(!collapsed), 'aria-controls': card.id, title: collapsed ? 'Afficher le détail' : 'Masquer le détail' }, icon(collapsed ? 'chevdown' : 'chevup', 16));
   const toggle = () => {
@@ -56,6 +59,7 @@ function enhanceCard(card) {
     setMaxUi(card, true);
   });
   const h2 = head.querySelector('h2');
+  if (simple) { head.append(h('div', { class: 'cardtools' }, max)); if (maxKey && key === maxKey) setMaxUi(card, true); return; }
   h2.classList.add('clickable'); h2.setAttribute('role', 'button'); h2.tabIndex = 0;
   h2.addEventListener('click', toggle);
   h2.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });

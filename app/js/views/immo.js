@@ -1,5 +1,6 @@
 import { h, icon, eur, mad, num0, pct, monthsBetween, monthShort, monthLong, monthLabel, monthEnd, addMonths, fmtDate, sum, clear, CUR_CODES } from '../util.js';
 import { S, ops, upsert, del, todayMonth, emit, savePrefs, isMine, projetsVisibles, immoProjets, membershipOf, partOf, projetOfLot, assocOpts } from '../state.js';
+import { isSimple } from '../state.js';
 import { sb } from '../supa.js';
 import { txs, rentCell, tenancyFor, activeTenants, summarize } from '../calc.js';
 import { modal, field, select, confirmBox, confirmTyped, empty, toast, segmented } from '../ui.js';
@@ -8,6 +9,7 @@ import { kpi, catChip, amountEl } from './common.js';
 import { barList, seriesChart } from '../charts.js';
 import { associatesOf, partnerBalances, capitalRecovery, occupancy, projectInsights } from '../immo-calc.js';
 
+export function advLabel() { return 'le détail (associés, capital récupéré, chiffres et analyses)'; }
 export function meta() { const p = curProjet(); return { title: p ? p.nom : 'Immobilier', sub: p ? (isMine(p) ? 'Projet immobilier' : `Partagé avec toi en lecture seule`) : 'Tous tes projets immobiliers', immoToggle: true }; }
 
 // ---------- projet sélectionné ('' = tous) ----------
@@ -232,6 +234,12 @@ export function render() {
 
   // les projets concernés par les blocs « associés / capital / analyses »
   const scopeP = P ? [P] : projetsVisibles();
+  if (isSimple()) {
+    // affichage simple : loyers et locataires d'abord ; associés, capital, chiffres du projet et analyses dans le détail
+    const adv = (el) => { if (el) el.classList.add('adv'); return el; };
+    return [projectsBar(), kpis, relanceCard(), gridCard, tCard, ...scopeP.map((p) => adv(associatesCard(p))), ...scopeP.map((p) => adv(capitalCard(p))),
+      adv(h('div', { class: 'row2' }, projCard, depCard)), ...scopeP.map((p) => adv(insightsCard(p))), adv(lotsCard())];
+  }
   return [projectsBar(), kpis, relanceCard(), ...scopeP.map(associatesCard), gridCard, ...scopeP.map(capitalCard), h('div', { class: 'row2' }, tCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, projCard, depCard)), ...scopeP.map(insightsCard), lotsCard()];
 }
 

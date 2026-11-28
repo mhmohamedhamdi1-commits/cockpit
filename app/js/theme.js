@@ -3,7 +3,7 @@
 // les attributs data-theme / data-tc, la couleur de la barre du navigateur (meta theme-color) et dessiner le sélecteur de thèmes.
 // css/boot.js pose les mêmes attributs avant le premier affichage (pas de flash).
 import { h, icon } from './util.js';
-import { S, savePrefs } from './state.js';
+import { S, savePrefs, emit, isSimple } from './state.js';
 import { setPrivacy, isPrivate } from './privacy.js';
 
 // aperçus du sélecteur ; doit rester identique à css/revolut.css (vérifié par tests/ui-design.mjs)
@@ -210,7 +210,14 @@ function themePreview(t) {
 export function appearanceBlock() {
   const root = h('div', { class: 'appearance' });
   const draw = () => {
+    const ui = isSimple() ? 'simple' : 'complet';
     root.replaceChildren(
+      h('div', { class: 'ap-title' }, 'Affichage'),
+      h('div', { class: 'ui-grid', role: 'radiogroup', 'aria-label': 'Affichage' }, [['simple', 'Simple', 'L’essentiel sur chaque écran, les analyses détaillées repliées (recommandé)'], ['complet', 'Complet', 'Toutes les analyses, filtres et réglages visibles']].map(([id, label, desc]) => {
+        const b = h('button', { type: 'button', class: 'ui-tile' + (ui === id ? ' on' : ''), role: 'radio', 'aria-checked': String(ui === id), 'data-ui': id }, h('b', null, label), h('small', null, desc));
+        b.addEventListener('click', () => { S.uiMode = id; savePrefs(); document.documentElement.dataset.ui = id; emit(); });
+        return b;
+      })),
       h('div', { class: 'ap-title' }, 'Mode'),
       h('div', { class: 'mode-grid', role: 'radiogroup', 'aria-label': 'Mode d’affichage' }, MODES.map((m) => {
         const on = (S.theme || 'auto') === m.id;

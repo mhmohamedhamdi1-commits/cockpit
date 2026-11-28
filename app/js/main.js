@@ -1,5 +1,5 @@
 import { h, icon, clear, monthLabel, monthLong, addMonths, monthNames, monthShort, CURRENCIES } from './util.js';
-import { S, load, loadPrefs, savePrefs, subscribe, emit, reload, setPeriod, setActivity, startSync, flush, wipeLocal, stopSync, partLabel, immoProjets } from './state.js';
+import { S, load, loadPrefs, savePrefs, subscribe, emit, reload, setPeriod, setActivity, startSync, flush, wipeLocal, stopSync, partLabel, immoProjets, isSimple } from './state.js';
 import { segmented, popover, toast, modal } from './ui.js';
 import { ensureAuth, watchRecovery, logout } from './auth.js';
 import { initLock } from './lock.js';
@@ -25,15 +25,16 @@ import * as goals from './views/goals.js';
 import * as news from './views/news.js';
 import * as reco from './views/reco.js';
 
+// main : sections principales (toujours visibles) ; les autres sont regroupées sous « Plus » dans le menu
 const ROUTES = {
-  dashboard: { label: 'Tableau de bord', ic: 'dash', v: dashboard },
-  ops: { label: 'Opérations', ic: 'list', v: opsView },
+  dashboard: { label: 'Accueil', ic: 'dash', v: dashboard, main: true },
+  ops: { label: 'Opérations', ic: 'list', v: opsView, main: true },
   imports: { label: 'À valider', ic: 'inbox', v: imports },
+  immo: { label: 'Immobilier', ic: 'building', v: immo, main: true },
+  wealth: { label: 'Patrimoine', ic: 'bank', v: wealth, main: true },
+  reco: { label: 'Conseils', ic: 'bulb', v: reco, main: true },
   entreprise: { label: 'Entreprise', ic: 'brief', v: entreprise },
-  immo: { label: 'Immobilier', ic: 'building', v: immo },
-  wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
   bourse: { label: 'Bourse', ic: 'trend', v: bourse },
-  reco: { label: 'Recommandations', ic: 'bulb', v: reco },
   impot: { label: 'Impôt', ic: 'percent', v: impot },
   goals: { label: 'Objectifs', ic: 'target', v: goals },
   news: { label: 'Actualités', ic: 'newspaper', v: news },
@@ -157,33 +158,63 @@ function syncText() {
   return [h('span', { class: 'dot-ok' }), `Synchronisé ${ago(y.lastSync)}`];
 }
 
+function navLink(k, r) {
+  const badge = r.v.badge ? r.v.badge() : 0;
+  return h('a', { class: S.route === k ? 'on' : '', href: '#/' + k, tabindex: 0 }, icon(r.ic, 18), r.label, badge ? h('span', { class: 'count' }, badge) : null);
+}
 function renderNav() {
   clear(refs.nav);
-  for (const [k, r] of Object.entries(ROUTES)) {
-    const badge = r.v.badge ? r.v.badge() : 0;
-    refs.nav.append(h('a', { class: S.route === k ? 'on' : '', href: '#/' + k, tabindex: 0 }, icon(r.ic, 18), r.label, badge ? h('span', { class: 'count' }, badge) : null));
-  }
+  const entries = Object.entries(ROUTES);
+  // « À valider » remonte dans les sections principales dès qu'un relevé importé attend une validation
+  const isMain = ([k, r]) => r.main || (k === 'imports' && r.v.badge && r.v.badge() > 0);
+  const main = entries.filter(isMain), more = entries.filter((e) => !isMain(e));
+  for (const [k, r] of main) refs.nav.append(navLink(k, r));
+  const open = !!S.navMore || more.some(([k]) => k === S.route);
+  const moreBadge = more.reduce((a, [, r]) => a + (r.v.badge ? r.v.badge() : 0), 0);
+  const tog = h('button', { type: 'button', class: 'navmore' + (open ? ' open' : ''), 'aria-expanded': String(open), onClick: () => { S.navMore = !open; savePrefs(); renderNav(); } },
+    icon('more', 18), 'Plus', moreBadge && !open ? h('span', { class: 'count' }, moreBadge) : null, icon(open ? 'chevup' : 'chevdown', 15));
+  refs.nav.append(tog);
+  if (open) refs.nav.append(h('div', { class: 'navsub' }, more.map(([k, r]) => navLink(k, r))));
+  // pied du menu : état de la synchro + un seul bouton « compte » (export, apparence, langue, devise, affichage, déconnexion)
   clear(refs.filebox);
-  refs.filebox.append(h('div', null, syncText()), h('b', null, 'Base centrale (cloud)'),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn sm', title: 'Synchroniser maintenant', onClick: () => flush().then(() => toast('Synchronisé')) }, icon('repeat', 15)),
-      h('button', { class: 'btn sm', title: 'Exporter toutes les données dans un fichier Excel', onClick: () => exportExcel() }, icon('sheet', 15), 'Excel'),
-      h('button', { class: 'btn sm', title: S.theme === 'dark' ? 'Mode clair' : 'Mode sombre', onClick: () => { S.theme = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark'; savePrefs(); applyAppearance(); renderNav(); } }, icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 15))),
-    h('div', { class: 'prefrow' }, prefSelect(LANGS, S.lang || 'fr', (v) => { S.lang = v; savePrefs(); setLang(v); emit(); }, 'Langue'), prefSelect(CURRENCIES.map((c) => ({ value: c.code, label: c.sym === c.code ? c.code : `${c.sym} ${c.code}` })), S.displayCur || 'EUR', (v) => { S.displayCur = v; savePrefs(); reload(); }, 'Devise d’affichage')),
-    h('div', { class: 'userbox' }, icon('user', 16), h('span', { title: S.user ? S.user.email : '' }, S.user ? S.user.email : ''), h('button', { class: 'btn sm', onClick: logout, title: 'Se déconnecter' }, 'Déconnexion')));
+  const acct = h('button', { type: 'button', class: 'acctbtn', 'aria-haspopup': 'menu', title: 'Mon compte et réglages rapides', onClick: () => openAccountMenu(acct) },
+    h('span', { class: 'av' }, (S.user && S.user.email ? S.user.email[0] : '?').toUpperCase()), h('span', { class: 'em' }, S.user ? S.user.email : ''), icon('more', 16));
+  refs.filebox.append(h('div', { class: 'syncline' }, syncText()), acct);
   renderTabbar();
+}
+function openAccountMenu(anchor) {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  let pop;
+  const item = (ic, label, fn) => h('button', { type: 'button', class: 'menuitem', role: 'menuitem', onClick: () => { pop.close(); fn(); } }, icon(ic, 16), label);
+  const content = h('div', { class: 'acctmenu', role: 'menu' },
+    h('div', { class: 'menuhead' }, S.user ? S.user.email : ''),
+    item('repeat', 'Synchroniser maintenant', () => flush().then(() => toast('Synchronisé'))),
+    item('sheet', 'Exporter en Excel', () => exportExcel()),
+    item(dark ? 'sun' : 'moon', dark ? 'Mode clair' : 'Mode sombre', () => { S.theme = dark ? 'light' : 'dark'; savePrefs(); applyAppearance(); renderNav(); }),
+    item('eye', isSimple() ? 'Affichage complet (tout voir)' : 'Affichage simple', () => setUiMode(isSimple() ? 'complet' : 'simple')),
+    h('div', { class: 'menurow' }, prefSelect(LANGS, S.lang || 'fr', (v) => { S.lang = v; savePrefs(); setLang(v); emit(); }, 'Langue'),
+      prefSelect(CURRENCIES.map((c) => ({ value: c.code, label: c.sym === c.code ? c.code : `${c.sym} ${c.code}` })), S.displayCur || 'EUR', (v) => { S.displayCur = v; savePrefs(); reload(); }, 'Devise d’affichage')),
+    item('sliders', 'Paramètres', () => { location.hash = '#/settings'; }),
+    item('user', 'Se déconnecter', () => logout()));
+  pop = popover(anchor, content, { up: true });
+}
+export function setUiMode(m) {
+  S.uiMode = m; savePrefs();
+  document.documentElement.dataset.ui = isSimple() ? 'simple' : 'complet';
+  toast(isSimple() ? 'Affichage simple : l’essentiel d’abord' : 'Affichage complet : tout est visible');
+  emit();
 }
 
 function renderTop() {
   const r = ROUTES[S.route], meta = r.v.meta ? r.v.meta() : {};
   clear(refs.top);
-  const title = h('h1', null, meta.title || r.label, meta.sub ? h('span', { class: 'sub' }, meta.sub) : null);
+  const title = h('h1', null, meta.title || r.label, meta.sub && !isSimple() ? h('span', { class: 'sub' }, meta.sub) : null);
   refs.top.append(title);
   if (meta.immoToggle) {
     const pid = S.immoProjet && immoProjets().some((p) => p.id === S.immoProjet) ? S.immoProjet : '';
     refs.top.append(segmented([{ value: 'mine', label: partLabel(pid) }, { value: 'full', label: 'Total (100 %)' }], S.immoView, (v) => { S.immoView = v; savePrefs(); emit(); }));
   }
-  if (meta.activity) {
+  if (meta.activity && !isSimple()) {   // affichage simple : filtre d'activité dans « Filtres » (Opérations), accueil = vue d'ensemble
     const all = [{ value: 'Tout', label: 'Tout' }, { value: 'Perso', label: 'Perso', dot: 'bg-Perso' }, { value: 'Entreprise', label: 'Entreprise', dot: 'bg-Entreprise' }, { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' }, { value: 'Bourse', label: 'Bourse', dot: 'bg-Bourse' }];
     const items = meta.activity === 'ops' ? all.filter((a) => a.value !== 'Bourse') : all;     // la bourse n'a pas d'opérations : filtre réservé au tableau de bord
     refs.top.append(segmented(items, items.some((a) => a.value === S.activity) ? S.activity : 'Tout', setActivity));
@@ -201,13 +232,26 @@ function renderView() {
   const mx = document.querySelector('.card.maxed'), mst = mx ? mx.scrollTop : 0;
   clear(refs.scroll);
   const r = ROUTES[S.route];
-  try { refs.scroll.append(h('div', { class: 'page' }, r.v.render())); }
+  try {
+    const page = h('div', { class: 'page' + (S.advOpen && S.advOpen[S.route] ? ' show-adv' : '') }, r.v.render());
+    refs.scroll.append(page);
+    const n = isSimple() ? page.querySelectorAll('.adv').length : 0;
+    if (n) {
+      const open = page.classList.contains('show-adv');
+      const lbl = (r.v.advLabel && r.v.advLabel()) || 'l’analyse détaillée';
+      page.append(h('button', { type: 'button', class: 'advtoggle', 'aria-expanded': String(open), onClick: () => { S.advOpen = { ...(S.advOpen || {}), [S.route]: !open }; renderView(); } },
+        icon(open ? 'chevup' : 'chevdown', 16), open ? `Masquer ${lbl}` : `Afficher ${lbl}`));
+    }
+  }
   catch (e) { console.error(e); refs.scroll.append(h('div', { class: 'card' }, h('b', null, 'Erreur d’affichage'), h('pre', { style: { whiteSpace: 'pre-wrap' } }, String(e.stack || e)))); }
   refs.scroll.scrollTop = st;
   enhance(refs.scroll);
   const mx2 = document.querySelector('.card.maxed'); if (mx2) mx2.scrollTop = mst;
 }
-function renderAll() { renderNav(); renderTop(); renderView(); document.title = `${ROUTES[S.route].label} — Cockpit`; updateBadge(); }
+function renderAll() {
+  document.documentElement.dataset.ui = isSimple() ? 'simple' : 'complet';
+  if (isSimple() && S.route === 'dashboard' && S.activity !== 'Tout') S.activity = 'Tout';   // accueil simple : vue d'ensemble (le filtre par activité est dans Opérations)
+  renderNav(); renderTop(); renderView(); document.title = `${ROUTES[S.route].label} — Cockpit`; updateBadge(); }
 
 async function acceptInvitation(code) {
   history.replaceState(null, '', '#/immo');
@@ -257,6 +301,7 @@ function registerSW() {
 
 (async function init() {
   loadPrefs(); applyAppearance(); applyPrivacy(); setLang(S.lang || 'fr');
+  document.documentElement.dataset.ui = isSimple() ? 'simple' : 'complet';
   registerSW();
   watchRecovery();
   initLock();   // verrouillage biométrique : l'écran reste masqué tant que Face ID (ou le code) n'a pas été vérifié

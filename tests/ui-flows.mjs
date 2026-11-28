@@ -144,11 +144,11 @@ try {
     ok((await p.$eval('.page', (e) => e.textContent)).includes('Portefeuille de bourse'), '15. la bourse est ajoutée automatiquement au patrimoine');
     ok((await p.$eval('.page', (e) => e.textContent)).includes('Répartition du patrimoine'), '20. répartition du patrimoine par classe d\'actifs');
     for (const [cur, sym] of [['USD', '$'], ['GBP', '£'], ['CHF', 'CHF']]) {
-      await p.selectOption('.prefsel[title="Devise d’affichage"]', cur); await p.waitForTimeout(500);
+      await p.click('.acctbtn'); await p.waitForSelector('.acctmenu'); await p.selectOption('.acctmenu .prefsel[title="Devise d’affichage"]', cur); await p.mouse.click(5, 5); await p.waitForTimeout(500);
       const t = await p.$eval('.kpis .kpi .v', (e) => e.textContent);
       ok(t.includes(sym), `18. devise d'affichage ${cur}`, t);
     }
-    await p.selectOption('.prefsel[title="Devise d’affichage"]', 'EUR');
+    await p.click('.acctbtn'); await p.waitForSelector('.acctmenu'); await p.selectOption('.acctmenu .prefsel[title="Devise d’affichage"]', 'EUR'); await p.mouse.click(5, 5);
     await p.click('.top [data-eye]'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => document.body.classList.contains('privacy')), '20. mode confidentialité (montants masqués)');
     await p.click('.top [data-eye]');
