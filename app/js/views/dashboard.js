@@ -1,9 +1,9 @@
 import { h, icon, eur, pct, monthLong, monthLabel, addMonths, monthsBetween, sum, fmtDate, daysBetween, mad, num0, monthShort } from '../util.js';
-import { S, todayMonth, ops, action, upsert } from '../state.js';
+import { S, todayMonth, ops, action, upsert, setParam } from '../state.js';
 import { txs, summarize, prevPeriod, seriesByBucket, topCategories, eurOf, buckets, bucketOf, groupOf, byDateDesc } from '../calc.js';
 import * as core from '../core.js';
 import { barChart, spark, barList, seriesChart, scoreRing, donut, PALETTE } from '../charts.js';
-import { segmented, modal } from '../ui.js';
+import { segmented, modal, confirmBox } from '../ui.js';
 import { partOf, isMine, savePrefs, emit, immoProjets, entreprises, assocOpts } from '../state.js';
 import { empty } from '../ui.js';
 import { portfolioNow, ensureQuotes, sectorOf, netWorthParts, comptesAt, valueAt } from '../market.js';
@@ -197,6 +197,7 @@ function reconCard() {
     h('div', { class: 'cashlist' },
       row('Patrimoine total', h('b', null, eur(nw.global)), `comptes ${eur(nw.comptes)} + bourse ${eur(nw.bourse)} + immobilier ${eur(nw.immo)}`),
       row('Cashflow disponible du mois précédent', eur(rc.precedent), `cumul depuis ${monthLabel(rc.depuis)}`),
+      rc.ajustement ? row('± Ajustement de rapprochement', sg(rc.ajustement), rc.ajustementDate ? `écarts historiques non saisis · calé le ${fmtDate(rc.ajustementDate)}` : 'écarts historiques non saisis') : null,
       row(`+ Revenus de ${mois}`, h('span', { class: 'pos' }, sg(rc.revenus))),
       row('− Dépenses', sg(-rc.depenses), 'courantes et exceptionnelles'),
       row('− Projets & investissements', sg(-rc.invest), 'immobilier, bourse, entreprise…'),
@@ -206,7 +207,16 @@ function reconCard() {
     rc.after ? h('div', { class: 'note', style: { marginTop: '8px' } }, `${rc.after} opération${rc.after > 1 ? 's' : ''} du mois ${rc.after > 1 ? 'sont' : 'est'} postérieure${rc.after > 1 ? 's' : ''} au relevé : fais un nouveau relevé pour comparer à jour.`) : null,
     h('details', { class: 'details' }, h('summary', null, icon('right', 14), 'Détail du disponible par compte'),
       h('table', { class: 'tbl' }, h('tbody', null, rc.comptes.map((c) => h('tr', null, h('td', null, c.compte, h('span', { class: 'sub' }, fmtDate(c.date))), h('td', { class: 'r num' }, eur(c.solde, 2))))))),
-    h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé'), h('a', { class: 'btn ghost', href: '#/ops' }, 'Voir les opérations')));
+    h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé'), h('a', { class: 'btn ghost', href: '#/ops' }, 'Voir les opérations'),
+      h('button', { class: 'btn' + (rc.level === 'good' ? ' ghost' : ' primary'), type: 'button', title: 'Rend le cashflow théorique égal au Disponible du dernier relevé', onClick: () => calibrate(rc) }, icon('check', 15), 'Caler sur mon disponible'),
+      rc.ajustement ? h('button', { class: 'btn ghost', type: 'button', onClick: async () => { if (await confirmBox('Retirer l’ajustement de rapprochement ? Le cashflow théorique redeviendra celui de la formule seule, et l’écart réapparaîtra.', { ok: 'Retirer' })) await ops([setParam('cashflow_ajustement', '0'), setParam('cashflow_ajustement_date', '')], 'Ajustement retiré'); } }, 'Retirer l’ajustement') : null));
+}
+// Calage : l'écart constaté devient un ajustement explicite (visible dans le détail), le cashflow théorique est alors égal au Disponible
+async function calibrate(rc) {
+  const fmt = (v) => `${v >= 0 ? '+' : '−'}${eur(Math.abs(v), 2)}`;
+  if (!(await confirmBox(`Caler le cashflow théorique sur ton Disponible (${eur(rc.disponible, 2)}) ?\n\nUn ajustement de rapprochement de ${fmt(rc.ecart)} sera ajouté (ajustement total : ${fmt(rc.ajustement + rc.ecart)}). Il représente les écarts historiques jamais saisis. À faire seulement si tes opérations et ton relevé sont à jour : les prochains écarts seront alors de vrais écarts.`, { ok: 'Caler', title: 'Caler sur le disponible' }))) return;
+  const total = Math.round((rc.ajustement + rc.ecart) * 100) / 100;
+  await ops([setParam('cashflow_ajustement', String(total)), setParam('cashflow_ajustement_date', S.today)], 'Cashflow calé sur le disponible');
 }
 
 // ---------- Trésorerie actuelle ----------

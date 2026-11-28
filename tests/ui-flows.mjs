@@ -64,6 +64,17 @@ try {
     ok((await text(p, '.legendv')).join('').includes('Technologie'), '13. répartition par secteur (Technologie)');
     ok(!p.errs.length, '1. aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
+  // ---------- contrôle de trésorerie : calage sur le disponible ----------
+  {
+    const { ctx, p } = await session();
+    const card = '.card:has(h2:text("Cashflow disponible théorique"))';
+    ok(await p.$(card + ' .owe'), 'trésorerie : écart signalé quand le cashflow ne correspond pas au disponible');
+    await p.click(card + ' button:has-text("Caler sur mon disponible")'); await p.waitForSelector('.modal');
+    await p.click('.modal button:has-text("Caler")'); await p.waitForTimeout(900);
+    ok(!(await p.$(card + ' .owe')) && (await p.$eval(card, (e) => e.innerText)).includes('Cohérent'), 'trésorerie : après calage, cashflow théorique = disponible (Cohérent)');
+    ok((await p.$eval(card, (e) => e.innerText)).includes('Ajustement de rapprochement'), 'trésorerie : l\'ajustement est visible dans le détail');
+    ok(!p.errs.length, 'trésorerie : aucune erreur JS', p.errs.join('|')); await ctx.close();
+  }
   // ---------- 16. l'entreprise n'est pas additionnée ----------
   {
     const db = buildMockDb();
