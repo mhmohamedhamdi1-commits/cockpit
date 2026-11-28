@@ -271,3 +271,4 @@ body.privacy .tip { display: none; }   /* infobulles de graphiques : le texte es
 [dir="rtl"] .hero-actions { flex-direction: row; }
 
 .hero-how { display: inline-block; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+a.btn, a.btn:hover { text-decoration: none; }
