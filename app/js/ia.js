@@ -43,7 +43,7 @@ export function buildRequest(fournisseur, { cle, modele, systeme = SYSTEME, prom
 // Lit la réponse JSON d'un fournisseur → texte (ou lève une erreur lisible)
 export function parseResponse(fournisseur, status, j) {
   const err = (j && (j.error && (j.error.message || j.error)) ) || '';
-  if (status === 401 || status === 403) throw new Error('Clé refusée par le fournisseur (vérifie-la ou recrée-la).');
+  if (status === 401 || status === 403 || (status === 400 && /api[_ ]?key/i.test(String(err)))) throw new Error('Clé refusée par le fournisseur (vérifie-la ou recrée-la).');
   if (status === 429) throw new Error('Limite gratuite atteinte pour le moment : réessaie dans une minute.');
   if (status >= 400) throw new Error(`Le fournisseur a répondu ${status}${err ? ' : ' + String(err).slice(0, 160) : ''}`);
   let text = '';

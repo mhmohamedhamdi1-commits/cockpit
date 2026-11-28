@@ -332,6 +332,23 @@ await step('Fonctions serveur v3 : aperçu des notifications (électricité, imp
   }
 });
 
+await step('Recommandations v5 : avis d’analystes, idées, IPO réels ; écran affiché ; clé d’IA invalide refusée, jamais lisible', async () => {
+  const a = await T1.client.functions.invoke('bourse', { body: { action: 'analysts', symbols: ['MC.PA', 'AIR.PA'] } });
+  if (a.error) throw new Error('analysts : ' + (a.error.message || a.error));
+  assert.ok(a.data.items.length === 2 && a.data.items.every((x) => x.nbAnalystes > 3 && x.cible > 0 && x.prix > 0), 'consensus réel : ' + JSON.stringify(a.data.items.map((x) => [x.symbole, x.nbAnalystes])));
+  const i = await T1.client.functions.invoke('bourse', { body: { action: 'ideas' } });
+  assert.ok(i.data && i.data.items.length > 30, 'idées : ' + (i.data && i.data.items.length));
+  const p = await T1.client.functions.invoke('bourse', { body: { action: 'ipos' } });
+  assert.ok(p.data && Array.isArray(p.data.recentes) && p.data.recentes.length > 0, 'IPO récentes');
+  const bad = await T1.client.functions.invoke('conseil', { body: { action: 'save', fournisseur: 'gemini', cle: 'AIzaSyFAKEFAKEFAKEFAKEFAKEFAKEFAKE12' } });
+  assert.ok(bad.error, 'clé inexistante refusée');
+  const { error: e } = await T1.client.from('ia_config').select('cle');
+  assert.ok(e, 'la colonne cle est illisible');
+  await A.page.goto(APP + '/#/reco'); await A.page.waitForSelector('.reco-actions', { timeout: 20000 });
+  await A.page.click('.reco-tabs button:has-text("Bourse")'); await A.page.waitForSelector('.reco-stock, .reco-loading', { timeout: 20000 });
+  await A.page.click('.reco-tabs button:has-text("Immobilier")'); await A.page.waitForSelector('.reco-ztable tbody tr', { timeout: 10000 });
+});
+
 await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT ce projet en lecture seule, retrait d’accès immédiat', async () => {
   // le propriétaire (T1) range ses lots dans « Amal 1 » et crée un « Projet 2 » privé
   const p1 = crypto.randomUUID(), p2 = crypto.randomUUID();

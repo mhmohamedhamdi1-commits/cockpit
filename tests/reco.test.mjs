@@ -39,6 +39,22 @@ test('plan : PER retiré sous 30 % de TMI (reporté sur les ETF) ; gros excéden
   assert.equal(planArgent({ ...base, profil: 'inconnu' }).profil, 'equilibre');
 });
 
+test('plan : précaution incomplète → 70 % de l’épargne du mois dessus, durée affichée, le reste investi', () => {
+  const p = planArgent({ ...base, liquide: 3000, epargneMensuelle: 3500 });
+  assert.equal(p.mensuelPrecaution, 2450); assert.equal(p.moisPrecautionRestants, 5);
+  assert.equal(p.mensuelInvesti, Math.round(1050 * 0.85));
+  assert.match(p.actions[0].texte, /Verse 2\u00a0450\u00a0€ par mois : objectif atteint en 5 mois/);
+  const c = planArgent({ ...base, liquide: 3000, concentration: { nom: 'Intel', part: 0.56, latentPct: -0.54 }, bourse: 36000 });
+  const a = c.actions.find((x) => /Intel/.test(x.titre));
+  assert.match(a.texte, /≈ 14\u00a0760\u00a0€ pour revenir à 15 %/); assert.match(a.texte, /épargne de précaution/); assert.match(a.texte, /moins-value/);
+});
+
+test('diagnostic : action américaine déclarée en PEA signalée (non éligible)', () => {
+  const d = diagnosticPortefeuille([{ symbole: 'GOOGL', nom: 'Alphabet', type: 'Action', valeur: 1000, compte: 'PEA' }, { symbole: 'MC.PA', nom: 'LVMH', type: 'Action', valeur: 1000, compte: 'PEA' }, { symbole: 'CW8.PA', nom: 'MSCI World', type: 'ETF', valeur: 1000, compte: 'PEA' }]);
+  const w = d.points.find((p) => /non éligible au PEA/.test(p.texte));
+  assert.ok(w && /Alphabet/.test(w.texte) && !/LVMH/.test(w.texte));
+});
+
 test('plan : alertes de concentration et absence d’ETF ; patrimoine très immobilier', () => {
   const p = planArgent({ ...base, concentration: { nom: 'Airbus', part: 0.6 }, aEtf: false, immo: 900000 });
   assert.ok(p.actions.some((a) => /concentrée sur Airbus/.test(a.titre)));
@@ -52,6 +68,8 @@ test('analyse d’un titre : achat, opportunité (repli), éviter, alléger, don
   assert.equal(analyseTitre({ prix: 100, cible: 125, nbAnalystes: 20, recoMoyenne: 1.8, haut52: 105 }, { detenu: true, poids: 0.1 }).signal, 'renforcer');
   const dip = analyseTitre({ prix: 60, cible: 85, nbAnalystes: 25, recoMoyenne: 2.1, haut52: 100, marge: 0.1 });
   assert.equal(dip.signal, 'opportunite'); assert.ok(dip.raisons.some((r) => /40 % sous son plus haut/.test(r)));
+  const held = analyseTitre({ prix: 60, cible: 85, nbAnalystes: 25, recoMoyenne: 2.1, haut52: 100, marge: 0.1 }, { detenu: true, poids: 0.1 });
+  assert.equal(held.signal, 'renforcer'); assert.ok(held.raisons.some((r) => /Repli temporaire/.test(r)));
   assert.equal(analyseTitre({ prix: 100, cible: 85, nbAnalystes: 12, recoMoyenne: 3.7, haut52: 130 }).signal, 'eviter');
   assert.equal(analyseTitre({ prix: 100, cible: 85, nbAnalystes: 12, recoMoyenne: 3.7, haut52: 130 }, { detenu: true }).signal, 'vendre');
   assert.equal(analyseTitre({ prix: 100, cible: 130, nbAnalystes: 12, recoMoyenne: 1.8, haut52: 110 }, { detenu: true, poids: 0.4 }).signal, 'alleger');
@@ -69,6 +87,9 @@ test('idées : seulement des titres non détenus, opportunités d’abord ; repl
   const ideas = meilleuresIdees(items, new Set(['D']));
   assert.deepEqual(ideas.map((x) => x.symbole), ['B', 'A']);
   assert.deepEqual(replisTemporaires(items).map((x) => x.symbole), ['B', 'D']);
+  const semis = Array.from({ length: 6 }, (_, k) => ({ symbole: 'S' + k, secteur: 'Technology', prix: 50, cible: 80, nbAnalystes: 20, recoMoyenne: 1.5, haut52: 90 }));
+  const mix = meilleuresIdees([...semis, { symbole: 'H', secteur: 'Healthcare', prix: 100, cible: 125, nbAnalystes: 20, recoMoyenne: 1.8, haut52: 102 }]);
+  assert.equal(mix.filter((x) => x.secteur === 'Technology').length, 3, 'au plus 3 idées par secteur'); assert.ok(mix.some((x) => x.symbole === 'H'));
 });
 
 test('diagnostic du portefeuille : concentration, part d’ETF, secteur dominant', () => {
@@ -143,6 +164,7 @@ test('IA : requêtes Gemini / Groq / OpenRouter, lecture des réponses, erreurs 
   assert.equal(parseResponse('gemini', 200, { candidates: [{ content: { parts: [{ text: '## Plan' }, { text: '\n- ok' }] } }] }), '## Plan\n- ok');
   assert.equal(parseResponse('groq', 200, { choices: [{ message: { content: ' Réponse ' } }] }), 'Réponse');
   assert.throws(() => parseResponse('gemini', 401, {}), /Clé refusée/);
+  assert.throws(() => parseResponse('gemini', 400, { error: { message: 'API key not valid. Please pass a valid API key.' } }), /Clé refusée/);
   assert.throws(() => parseResponse('groq', 429, {}), /Limite gratuite/);
   assert.throws(() => parseResponse('gemini', 200, { candidates: [] }), /Réponse vide/);
   assert.throws(() => parseResponse('gemini', 500, { error: { message: 'boom' } }), /500 : boom/);

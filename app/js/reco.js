@@ -79,7 +79,10 @@ export function planArgent(i) {
   const placePea = Math.max(0, h.plafondPea - (i.pea || 0));
 
   const investAujourdhui = excedent;
-  const mensuelInvesti = r0(epargne * (precautionManque > 0 ? 0.5 : 0.85));   // le reste de l'épargne du mois complète la précaution / garde une marge
+  // épargne du mois : d'abord la précaution (70 % tant qu'elle n'est pas complète), le reste investi, 15 % de marge pour l'imprévu
+  const mensuelPrecaution = precautionManque > 0 ? r0(Math.min(precautionManque, epargne * 0.7)) : 0;
+  const mensuelInvesti = r0(Math.max(0, epargne - mensuelPrecaution) * 0.85);
+  const moisPrecautionRestants = mensuelPrecaution > 0 ? Math.ceil(precautionManque / mensuelPrecaution) : null;
   const allocation = Object.entries(p).filter(([, w]) => w > 0).map(([k, w]) => {
     const part = w / total;
     return { id: k, ...POCHES[k], pct: part, montant: r0(investAujourdhui * part), mensuel: r0(mensuelInvesti * part), rendement: h[POCHES[k].taux] };
@@ -106,7 +109,7 @@ export function planArgent(i) {
 
   const actions = [];
   if (precautionManque > 0) actions.push({ prio: 1, kind: 'warn', titre: `Compléter l’épargne de précaution : ${fe(precautionManque)}`,
-    texte: `Cible : ${mois} mois de dépenses (${fe(dep)}/mois) = ${fe(precautionCible)}, sur Livret A puis LDDS (disponibles, sans impôt). Priorité avant tout placement risqué.` });
+    texte: `Cible : ${mois} mois de dépenses typiques (${fe(dep)}/mois) = ${fe(precautionCible)}, sur Livret A puis LDDS (disponibles, sans impôt).${mensuelPrecaution ? ` Verse ${fe(mensuelPrecaution)} par mois : objectif atteint en ${moisPrecautionRestants} mois.` : ''} Priorité avant tout placement risqué.` });
   else actions.push({ prio: 1, kind: 'good', titre: 'Épargne de précaution : OK', texte: `${mois} mois de dépenses (${fe(precautionCible)}) sont couverts par tes comptes disponibles. Au-delà, l’argent doit travailler.` });
   if (besoins > 0) actions.push({ prio: 2, kind: 'info', titre: `Garder ${fe(besoins)} pour tes projets à moins de 2 ans`, texte: 'Objectifs proches et sommes à payer : sur un livret ou un compte à terme, pas en bourse (risque de baisse au mauvais moment).' });
   if (excedent >= 500) {
@@ -117,13 +120,16 @@ export function planArgent(i) {
   if (mensuelInvesti > 0) actions.push({ prio: 3, kind: 'info', titre: `Programme automatique : ${fe(mensuelInvesti)} par mois`, texte: 'Virements programmés le lendemain du salaire, répartis selon les poches ci-dessous. L’investissement régulier évite d’avoir à « choisir le bon moment ».' });
   if (perLine && economieImpot > 0) actions.push({ prio: 3, kind: 'good', titre: `PER : jusqu’à ${fe(economieImpot)} d’impôt en moins`, texte: `Avec ta tranche à ${Math.round(tmi * 100)} %, verser ${fe(perVerse)} (plafond estimé ${fe(plafondPer)}) réduit ton impôt d’environ ${fe(economieImpot)}. À faire avant le 31 décembre.` });
   else if (tmi != null && tmi < 0.3) actions.push({ prio: 4, kind: 'info', titre: 'PER : peu intéressant pour l’instant', texte: `Tranche à ${Math.round(tmi * 100)} % : l’économie d’impôt ne compense pas le blocage ; le PEA est plus souple.` });
-  if (i.concentration && i.concentration.part > 0.25) actions.push({ prio: 2, kind: 'warn', titre: `Bourse trop concentrée sur ${i.concentration.nom}`, texte: `${Math.round(i.concentration.part * 100)} % du portefeuille sur une seule ligne : allège progressivement au profit d’un ETF monde (risque spécifique).` });
+  if (i.concentration && i.concentration.part > 0.25) {
+    const aVendre = r0((i.concentration.part - 0.15) * (i.bourse || 0));
+    actions.push({ prio: 2, kind: 'warn', titre: `Bourse trop concentrée sur ${i.concentration.nom}`, texte: `${Math.round(i.concentration.part * 100)} % du portefeuille sur une seule ligne : allège progressivement (≈ ${fe(aVendre)} pour revenir à 15 %) au profit d’un ETF monde.${precautionManque > 0 ? ' Une partie de la vente peut constituer ton épargne de précaution.' : ''}${i.concentration.latentPct != null && i.concentration.latentPct < 0 ? ' La moins-value réalisée est déductible de tes plus-values des 10 années suivantes (compte-titres).' : ''}` });
+  }
   if ((i.bourse || 0) > 0 && i.aEtf === false) actions.push({ prio: 3, kind: 'warn', titre: 'Pas de socle ETF dans le portefeuille', texte: 'Ton portefeuille n’a que des actions individuelles : ajoute un ETF monde comme base (60 % ou plus de la poche bourse).' });
   const global = (i.liquide || 0) + (i.bloque || 0) + (i.bourse || 0) + (i.immo || 0);
   if (global > 0 && (i.immo || 0) / global > 0.7) actions.push({ prio: 4, kind: 'info', titre: 'Patrimoine très immobilier', texte: `${Math.round((i.immo / global) * 100)} % de ton patrimoine est dans l’immobilier (peu liquide, un seul pays) : les nouveaux versements devraient aller d’abord vers les actifs financiers.` });
   actions.sort((a, b) => a.prio - b.prio);
 
-  return { profil, mois, precautionCible, precautionManque, besoins, excedent, epargne, mensuelInvesti, allocation, rendementMoyen, perteInflation, manqueAGagner,
+  return { profil, mois, precautionCible, precautionManque, besoins, excedent, epargne, mensuelInvesti, mensuelPrecaution, moisPrecautionRestants, allocation, rendementMoyen, perteInflation, manqueAGagner,
     plafondPer, economieImpot, projection, actions, h };
 }
 
@@ -166,15 +172,19 @@ export function analyseTitre(a, o = {}) {
   if (a.croissanceCA != null && a.croissanceCA > 0.1) raisons.push(`Chiffre d’affaires +${Math.round(a.croissanceCA * 100)} % sur un an`);
   if (m >= 3.5 || upside <= -0.1) return out(o.detenu ? 'vendre' : 'eviter');
   if (o.detenu && (o.poids > 0.25 || m >= 3.0 || upside <= -0.03)) return out('alleger');
-  if (drawdown != null && drawdown <= -0.2 && m <= 2.3 && upside >= 0.2 && sain) return out('opportunite', { bonus: 5 });
+  if (drawdown != null && drawdown <= -0.2 && m <= 2.3 && upside >= 0.2 && sain) { if (o.detenu) raisons.push('Repli temporaire : renforcer en plusieurs fois peut abaisser ton prix de revient'); return out(o.detenu ? 'renforcer' : 'opportunite', { bonus: 5 }); }
   if (m <= 2.0 && upside >= 0.15 && sain) return out(o.detenu ? 'renforcer' : 'acheter');
   if (m <= 2.5 && upside >= 0.08) return out(o.detenu ? 'conserver' : 'surveiller');
   return out('conserver');
 }
 // Meilleures idées (non détenues) : opportunités puis achats, triées par score
-export function meilleuresIdees(items, detenus = new Set(), n = 12) {
-  return items.filter((a) => !detenus.has(a.symbole)).map((a) => ({ ...a, ...analyseTitre(a) }))
-    .filter((x) => x.signal === 'opportunite' || x.signal === 'acheter').sort((a, b) => (a.ordre - b.ordre) || (b.score - a.score)).slice(0, n);
+// (au plus 3 idées par secteur : quand tout un secteur chute, la liste reste diversifiée)
+export function meilleuresIdees(items, detenus = new Set(), n = 12, parSecteur = 3) {
+  const sorted = items.filter((a) => !detenus.has(a.symbole)).map((a) => ({ ...a, ...analyseTitre(a) }))
+    .filter((x) => x.signal === 'opportunite' || x.signal === 'acheter').sort((a, b) => (a.ordre - b.ordre) || (b.score - a.score));
+  const per = {}, out = [];
+  for (const x of sorted) { const k = x.secteur || '?'; if ((per[k] || 0) >= parSecteur) continue; per[k] = (per[k] || 0) + 1; out.push(x); if (out.length >= n) break; }
+  return out;
 }
 export function replisTemporaires(items, n = 8) {
   return items.map((a) => ({ ...a, ...analyseTitre(a) })).filter((x) => x.drawdown != null && x.drawdown <= -0.2 && x.upside != null && x.upside >= 0.15 && (x.recoMoyenne || 9) <= 2.5)
@@ -189,7 +199,7 @@ export function diagnosticPortefeuille(positions) {
   if (!(total > 0)) return { total: 0, points: [], aEtf: false, concentration: null };
   const isFund = (p) => p.type === 'ETF' || p.type === 'Fonds';
   const sorted = [...positions].filter((p) => !isFund(p)).sort((a, b) => b.valeur - a.valeur);
-  const top = sorted[0] || null, partTop = top ? top.valeur / total : 0;
+  const top = sorted[0] || null, partTop = top ? top.valeur / total : 0;   // latentPct de la ligne transmis pour le conseil fiscal
   const etf = positions.filter(isFund).reduce((s, p) => s + p.valeur, 0) / total;
   const secteurs = new Map(); for (const p of positions) secteurs.set(p.secteur || 'Non classé', (secteurs.get(p.secteur || 'Non classé') || 0) + p.valeur);
   const [secTop, secVal] = [...secteurs.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -200,7 +210,9 @@ export function diagnosticPortefeuille(positions) {
     : { kind: 'warn', texte: `Seulement ${Math.round(etf * 100)} % en ETF / fonds : vise 60 % ou plus (ETF monde) pour réduire le risque.` });
   if (secVal / total > 0.4 && secTop !== 'ETF / fonds diversifiés') points.push({ kind: 'warn', texte: `Secteur dominant : ${secTop} (${Math.round((secVal / total) * 100)} %).` });
   if (positions.length < 5 && etf < 0.5) points.push({ kind: 'info', texte: `${positions.length} ligne${positions.length > 1 ? 's' : ''} seulement : diversifie via un ETF plutôt qu’en multipliant les actions.` });
-  return { total, points, aEtf: etf > 0, partEtf: etf, concentration: top ? { nom: top.nom || top.symbole, symbole: top.symbole, part: partTop } : null };
+  const horsUe = positions.filter((p) => p.compte === 'PEA' && p.type !== 'ETF' && p.type !== 'Fonds' && p.symbole && !/\.(PA|AS|BR|DE|MI|MC|LS|HE|VI|IR|ST|CO|OL|F|DU|MU|SG|BE|HM|LU)$/i.test(p.symbole));
+  if (horsUe.length) points.push({ kind: 'warn', texte: `${horsUe.map((p) => p.nom || p.symbole).join(', ')} : action${horsUe.length > 1 ? 's' : ''} hors Union européenne, non éligible${horsUe.length > 1 ? 's' : ''} au PEA. Vérifie le compte indiqué dans tes ordres (compte-titres ?).` });
+  return { total, points, aEtf: etf > 0, partEtf: etf, concentration: top ? { nom: top.nom || top.symbole, symbole: top.symbole, part: partTop, latentPct: top.latentPct ?? null } : null };
 }
 
 // ---------------------------------------------------------------------------------------------

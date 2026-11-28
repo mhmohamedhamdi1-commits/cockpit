@@ -26,6 +26,7 @@ const st = { tab: 'plan', ana: {}, anaAt: 0, anaLoading: false, ideas: null, ide
   zf: { pays: '', ville: '', tri: 'net' }, cap: null, ann: null };
 export function onArgs(a) { if (a.tab && TABS.some((t) => t.value === a.tab)) { st.tab = a.tab; emit(); } }
 const rerender = () => { if (S.route === 'reco') emit(); };
+const median = (a) => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 
 // ---------- paramètres (enregistrés dans les paramètres du compte) ----------
 const param = (k, d = '') => { const p = (S.data.params || []).find((x) => x.cle === k); return p && p.valeur !== '' ? p.valeur : d; };
@@ -39,6 +40,7 @@ export function inputs() {
   const ser = cashflowSeries(S.data.tx.filter((t) => t.activite === 'Perso'), { upTo: to }).filter((m) => m.month >= from);
   const n = Math.max(1, ser.length);
   const rev = sum(ser, (m) => m.revenus) / n, dep = sum(ser, (m) => m.depenses + m.impotsDeduits) / n, inv = sum(ser, (m) => m.invest) / n;
+  const depMed = median(ser.map((m) => m.depenses + m.impotsDeduits));   // dépenses « typiques » : la médiane ignore les mois exceptionnels
   const salaireAnnuel = sum(S.data.tx.filter((t) => t.activite === 'Perso' && t.sens === 'Revenu' && t.categorie === 'Salaire & primes' && t.date.slice(0, 7) >= from && t.date.slice(0, 7) <= to), (t) => t.montantEur) * (12 / n);
   const pf = portfolioNow();
   const positions = pf.open.map((p) => ({ symbole: p.symbole, nom: p.nom, type: p.type, valeur: p.value ?? p.cost, secteur: sectorOf(p), compte: p.compte, latentPct: p.latentPct }));
@@ -47,7 +49,7 @@ export function inputs() {
   const lim = addMonths(cur, 24);
   const besoins = sum((S.data.objectifs || []).filter((o) => o.actif !== 'Non' && o.echeance && o.echeance.slice(0, 7) >= cur && o.echeance.slice(0, 7) <= lim), (o) => Math.max(0, (Number(o.cible) || 0) - (Number(o.depart) || 0)) * (o.devise === 'MAD' ? (S.P.taux || 0.092) : 1));
   const tmi = tmiEstimee();
-  return { nw, positions, diag, i: { liquide: nw.liquide, bloque: nw.bloque, bourse: nw.bourse, immo: nw.immo, depMensuelles: dep, revMensuels: rev, epargneMensuelle: rev - dep - Math.max(0, inv), investMensuel: inv,
+  return { nw, positions, diag, i: { liquide: nw.liquide, bloque: nw.bloque, bourse: nw.bourse, immo: nw.immo, depMensuelles: depMed || dep, depMoyennes: dep, revMensuels: rev, epargneMensuelle: rev - dep, investMensuel: inv,
     salaireAnnuel, tmi, profil: param('reco_profil', 'equilibre'), moisPrecaution: Number(param('reco_mois_precaution', '6')), besoinsCourtTerme: besoins, pea,
     concentration: diag.concentration, aEtf: positions.length ? diag.aEtf : undefined }, nMois: ser.length };
 }
@@ -79,7 +81,7 @@ function renderPlan() {
     kpi({ title: 'Disponible', ic: 'wallet', value: eur(x.i.liquide), sub: [h('span', null, 'comptes disponibles (dernier relevé)')] }),
     kpi({ title: 'Épargne de précaution', ic: 'key', value: eur(p.precautionCible), sub: [h('span', null, h('span', { class: p.precautionManque ? 'neg' : 'pos' }, p.precautionManque ? `il manque ${eur(p.precautionManque)}` : 'couverte'), ` · ${p.mois} mois de dépenses`)] }),
     kpi({ title: 'Argent qui dort', ic: 'alert', value: h('span', { class: p.excedent > 500 ? 'neg' : '' }, eur(p.excedent)), sub: [h('span', null, p.excedent > 500 ? `≈ ${eur(p.manqueAGagner)} de gains manqués par an` : 'rien de significatif')] }),
-    kpi({ title: 'Épargne mensuelle', ic: 'trend', value: eur(p.epargne), sub: [h('span', null, x.nMois ? `moyenne ${x.nMois} mois : revenus ${eur(x.i.revMensuels)} − dépenses ${eur(x.i.depMensuelles)}${x.i.investMensuel > 1 ? ` − déjà investi ${eur(x.i.investMensuel)}` : ''}` : 'pas encore assez d’historique')] }));
+    kpi({ title: 'Épargne mensuelle', ic: 'trend', value: eur(p.epargne), sub: [h('span', null, x.nMois ? `moyenne ${x.nMois} mois : revenus ${eur(x.i.revMensuels)} − dépenses ${eur(x.i.depMoyennes)}${x.i.investMensuel > 1 ? ` (dont ${eur(x.i.investMensuel)}/mois déjà investis)` : ''}` : 'pas encore assez d’historique')] }));
 
   const profil = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mon profil d’investisseur'), h('span', { class: 'sub' }, PROFILS[p.profil].desc)),
     h('div', { class: 'reco-settings' },
@@ -106,7 +108,7 @@ function renderPlan() {
     h('div', { class: 'reco-delta' }, 'Différence estimée dans 10 ans : ', h('b', { class: 'pos num' }, '+' + eur(p.projection[10].investi - p.projection[10].dort)), h('span', { class: 'muted' }, ` (rendement moyen supposé ${pct(p.rendementMoyen, 1)}/an, inflation ${pct(p.h.inflation, 1)})`)));
 
   return [kpis, actions, profil, alloc, proj, h('div', { class: 'card' }, h('header', null, h('h2', null, 'Hypothèses')),
-    note(`Livret A ${pct(HYPOTHESES.livret, 1)}, fonds en euros ${pct(HYPOTHESES.fondsEuro, 1)}, ETF monde ${pct(HYPOTHESES.etf, 1)} (moyenne de long terme, non garantie), SCPI ${pct(HYPOTHESES.scpi, 1)}, inflation ${pct(HYPOTHESES.inflation, 1)} — référence ${HYPOTHESES.maj}. Dépenses = moyenne des 12 derniers mois complets (opérations Perso, impôts inclus, investissements exclus). Projets à moins de 2 ans = tes objectifs actifs dont l’échéance tombe dans les 24 mois.`), disclaimer())];
+    note(`Livret A ${pct(HYPOTHESES.livret, 1)}, fonds en euros ${pct(HYPOTHESES.fondsEuro, 1)}, ETF monde ${pct(HYPOTHESES.etf, 1)} (moyenne de long terme, non garantie), SCPI ${pct(HYPOTHESES.scpi, 1)}, inflation ${pct(HYPOTHESES.inflation, 1)} — référence ${HYPOTHESES.maj}. Dépenses typiques = médiane des 12 derniers mois complets (opérations Perso, impôts inclus, investissements exclus) ; épargne mensuelle = revenus moyens − dépenses moyennes. Projets à moins de 2 ans = tes objectifs actifs dont l’échéance tombe dans les 24 mois.`), disclaimer())];
 }
 
 // =====================================================================================
@@ -186,10 +188,10 @@ function renderBourseTab() {
 // 3. Immobilier
 // =====================================================================================
 const tauxMad = () => S.P.taux || 0.092;
+const zl = (r) => (r.zone && r.zone !== r.ville && !r.zone.startsWith(r.ville) ? `${r.ville} — ${r.zone}` : r.zone || r.ville);
 function renderImmoTab() {
   const x = inputs(), p = planArgent(x.i);
-  const apportPlan = (p.allocation.find((a) => a.id === 'immo') || { montant: 0 }).montant;
-  if (!st.cap) st.cap = { revenus: Math.round(x.i.revMensuels || 0), apport: Math.round(apportPlan || 0), taux: 3.5, duree: 20, charges: 0 };
+  if (!st.cap) st.cap = { revenus: Math.round(x.i.revMensuels || 0), apport: Math.round((p.excedent || 0) / 100) * 100, taux: 3.5, duree: 20, charges: 0 };
   const c = st.cap;
   const cap = capaciteAchat({ revenusMensuels: c.revenus, chargesCredit: c.charges, apport: c.apport, taux: c.taux / 100, duree: c.duree });
   const capOut = h('div', { class: 'reco-capout' });
@@ -209,10 +211,10 @@ function renderImmoTab() {
       segmented([{ value: '', label: 'Tous' }, { value: 'Maroc', label: 'Maroc' }, { value: 'France', label: 'France' }], z.pays, (v) => { z.pays = v; z.ville = ''; rerender(); }, 'sm'),
       select([{ value: '', label: 'Toutes les villes' }, ...villes.map((v) => ({ value: v, label: v }))], villes.includes(z.ville) ? z.ville : '', { onChange: (e) => { z.ville = e.target.value; rerender(); }, 'aria-label': 'Ville' }),
       segmented([{ value: 'net', label: 'Meilleur rendement' }, { value: 'prix', label: 'Moins cher' }], z.tri, (v) => { z.tri = v; rerender(); }, 'sm')),
-    top.length ? h('div', { class: 'reco-top' }, top.map((r, i) => h('div', { class: 'reco-topz' }, h('span', { class: 'rk' }, i + 1), h('b', null, `${r.ville} — ${r.zone}`), h('span', { class: 'num big pos' }, pct(r.net, 1), h('small', null, ' net estimé')), h('small', { class: 'muted' }, r.commentaire),
+    top.length ? h('div', { class: 'reco-top' }, top.map((r, i) => h('div', { class: 'reco-topz' }, h('span', { class: 'rk' }, i + 1), h('b', null, zl(r)), h('span', { class: 'num big pos' }, pct(r.net, 1), h('small', null, ' net estimé')), h('small', { class: 'muted' }, r.commentaire),
       h('div', { class: 'links' }, liensAnnonces(r).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.label, icon('link', 12))))))) : note('Aucun marché accessible avec ce budget pour 50 m² : ajuste l’apport ou la durée.'),
     h('div', { class: 'reco-ztable' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Marché'), h('th', { class: 'r' }, 'Prix /m²'), h('th', { class: 'r' }, 'Loyer /m²'), h('th', { class: 'r' }, 'Brut'), h('th', { class: 'r' }, 'Net estimé'), h('th', null, 'Demande'), h('th', { class: 'r' }, '50 m² ≈'), h('th', null, 'Annonces'))),
-      h('tbody', null, rows.map((r) => h('tr', { class: r.accessible ? '' : 'dim' }, h('td', null, h('b', null, `${r.ville} — ${r.zone}`), h('span', { class: 'sub' }, r.commentaire)),
+      h('tbody', null, rows.map((r) => h('tr', { class: r.accessible ? '' : 'dim' }, h('td', null, h('b', null, zl(r)), h('span', { class: 'sub' }, r.commentaire)),
         h('td', { class: 'r num' }, money(r.prixM2, r.devise)), h('td', { class: 'r num' }, money(r.loyerM2, r.devise)), h('td', { class: 'r num' }, pct(r.brut, 1), r.courteDureeBrut ? h('span', { class: 'sub' }, `courte durée ${String(r.courteDureeBrut).replace('.', ',')} %`) : null),
         h('td', { class: 'r num pos' }, pct(r.net, 1)), h('td', null, pill(r.tension === 'forte' ? 'good' : r.tension === 'faible' ? 'warn' : 'info', r.tension), h('span', { class: 'sub' }, 'risque ' + r.risque)),
         h('td', { class: 'r num' }, eur(r.prixEur)), h('td', null, h('div', { class: 'links' }, liensAnnonces(r).slice(0, 2).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.label))))))))),
@@ -233,7 +235,7 @@ function renderAnnonce(cap) {
     el.addEventListener('change', () => { a[k] = opts.type ? el.value : (parseAmount(el.value) || 0); rerender(); });
     return h('label', { class: 'reco-num' + (opts.wide ? ' wide' : '') }, h('span', null, label), h('span', { class: 'in' }, el, suffix ? h('em', null, suffix) : null));
   };
-  const zoneSel = select(IMMO.zones.map((z) => ({ value: z.id, label: `${z.ville} — ${z.zone}` })), a.zone, { 'aria-label': 'Quartier' });
+  const zoneSel = select(IMMO.zones.map((z) => ({ value: z.id, label: zl(z) })), a.zone, { 'aria-label': 'Quartier' });
   zoneSel.addEventListener('change', () => { const z = IMMO.zones.find((y) => y.id === zoneSel.value); a.zone = zoneSel.value; if (z) { a.fraisPct = z.pays === 'Maroc' ? 6 : 8; } a.loyer = 0; rerender(); });
   const cd = h('input', { type: 'checkbox', checked: a.courteDuree }); cd.addEventListener('change', () => { a.courteDuree = cd.checked; rerender(); });
   const m = (v) => money(v, dev);
@@ -250,7 +252,7 @@ function renderAnnonce(cap) {
     res.faibles.length ? h('ul', { class: 'reco-pros' }, res.faibles.map((t) => h('li', { class: 'neg' }, t))) : null,
     h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onClick: async () => {
       const list = savedAnnonces().filter((y) => !(a.url && y.url === a.url));
-      list.unshift({ id: Date.now(), date: S.today, ...a, verdict: res.verdict.label, kind: res.verdict.kind, net: res.net, cashflow: res.cashflow, devise: dev, zoneNom: zone ? `${zone.ville} — ${zone.zone}` : '' });
+      list.unshift({ id: Date.now(), date: S.today, ...a, verdict: res.verdict.label, kind: res.verdict.kind, net: res.net, cashflow: res.cashflow, devise: dev, zoneNom: zone ? zl(zone) : '' });
       await saveParam('reco_annonces', JSON.stringify(list.slice(0, 30)));
       toast('Annonce ajoutée à ta liste');
     } }, icon('plus', 15), 'Suivre cette annonce')));
@@ -329,14 +331,14 @@ export function contexteIa() {
   const totalPf = sum(x.positions, (y) => y.valeur);
   return {
     date: S.today, profil: p.profil, patrimoine: { disponible: r(x.i.liquide), epargneBloquee: r(x.i.bloque), bourse: r(x.i.bourse), immobilierMaPart: r(x.i.immo) },
-    budget: { revenusMensuelsMoyens: r(x.i.revMensuels), depensesMensuellesMoyennes: r(x.i.depMensuelles), epargneMensuelle: r(p.epargne), dejaInvestiParMois: r(x.i.investMensuel) },
+    budget: { revenusMensuelsMoyens: r(x.i.revMensuels), depensesMensuellesMoyennes: r(x.i.depMoyennes), depensesMensuellesTypiques: r(x.i.depMensuelles), epargneMensuelle: r(p.epargne), dejaInvestiParMois: r(x.i.investMensuel) },
     fiscalite: { trancheMarginale: x.i.tmi, residenceFiscale: 'France' },
     plan: { epargnePrecautionCible: p.precautionCible, manquePrecaution: p.precautionManque, argentQuiDort: p.excedent, besoinsMoinsDe2Ans: r(p.besoins), allocation: p.allocation.map((a) => ({ poche: a.label, pct: Math.round(a.pct * 100), aujourdHui: a.montant, parMois: a.mensuel })) },
     portefeuille: x.positions.map((y) => { const a = st.ana[y.symbole]; const s = a ? analyseTitre(a, { detenu: true, poids: totalPf ? y.valeur / totalPf : 0 }) : null; return { titre: y.nom, type: y.type, poidsPct: totalPf ? Math.round((y.valeur / totalPf) * 100) : 0, plusValueLatentePct: y.latentPct != null ? Math.round(y.latentPct * 100) : null, avisAnalystes: s ? s.label : null, potentielPct: s && s.upside != null ? Math.round(s.upside * 100) : null }; }),
     immobilier: (x.nw.immoList || []).map((y) => ({ projet: 'projet locatif au Maroc', maPartPct: Math.round(y.part * 100), valeurMaPartEur: r(y.mineEur) })),
     objectifs: (S.data.objectifs || []).filter((o) => o.actif !== 'Non').map((o) => ({ type: o.type, cible: r(o.cible), devise: o.devise, echeance: o.echeance })),
     meilleuresIdeesBourse: meilleuresIdees(((st.ideas && st.ideas.items) || []), new Set(x.positions.map((y) => y.symbole)), 5).map((a) => ({ titre: a.nom, potentielPct: Math.round(a.upside * 100), analystes: a.nbAnalystes })),
-    marchesImmoLesPlusRentables: classerZones(IMMO.zones, { tauxMad: tauxMad() }).slice(0, 6).map((z) => ({ marche: `${z.ville} ${z.zone}`, netEstimePct: Math.round(z.net * 1000) / 10 })),
+    marchesImmoLesPlusRentables: classerZones(IMMO.zones, { tauxMad: tauxMad() }).slice(0, 6).map((z) => ({ marche: zl(z), netEstimePct: Math.round(z.net * 1000) / 10 })),
   };
 }
 // Markdown simple → DOM (sans HTML injecté)
