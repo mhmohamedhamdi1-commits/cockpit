@@ -73,7 +73,7 @@ try {
     const kpiRev = async () => (await p.$$eval('.kpis .kpi .v', (e) => e.map((x) => x.textContent)))[0];
     const withE = await kpiRev();
     ok(!/1\d\d\s?\d{3}/.test(withE.replace(/\s/g, ' ')) && parseInt(withE.replace(/\D/g, ''), 10) < 100000, '16. « Tout » : les 50 000 € de l\'entreprise ne s\'ajoutent pas aux revenus', withE);
-    ok((await p.$eval('.cashlist', (e) => e.textContent)).includes('non cumulées'), '16. trésorerie : entreprises « non cumulées dans le total »');
+    ok((await p.$eval('.card:has(h2:text("Trésorerie actuelle")) .cashlist', (e) => e.textContent)).includes('non cumulées'), '16. trésorerie : entreprises « non cumulées dans le total »');
     ok((await p.$$eval('tr.apart', (e) => e.length)) >= 1, '16. résultat par activité : l\'entreprise est une ligne à part');
     await p.click('.top .seg button:has-text("Entreprise")'); await p.waitForTimeout(400);
     ok(parseInt((await kpiRev()).replace(/\D/g, ''), 10) >= 50000, '16. filtre Entreprise : l\'entreprise s\'affiche seule', await kpiRev());
