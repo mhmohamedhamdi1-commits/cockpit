@@ -60,6 +60,18 @@ for (const [name, dev] of [['bureau (souris)', { viewport: { width: 1300, height
   await touch('touchStart', x0); for (let i = 1; i <= 8; i++) { await touch('touchMove', x0 + i * 16); await p.waitForTimeout(16); } await touch('touchEnd', x0 + 128); await p.waitForTimeout(400);
   ok(await p.$eval(row, (e) => e.classList.contains('swiped')), 'geste tactile vers la droite : la ligne s\'ouvre');
   ok(await (await p.$(row + ' >> .swipe-del.left')).isVisible(), 'geste tactile : bouton « Supprimer » visible');
+  const card = await p.$eval(row, (e) => { const c = e.getBoundingClientRect(), d = e.querySelector('.swipe-del.left').getBoundingClientRect(); return d.left >= c.left - 0.5 && d.right <= c.right + 0.5 && Math.abs(d.height - c.height) < 2; });
+  ok(card, 'le bouton rouge reste dans les limites de la ligne (rien ne déborde)');
+  // refermer par un appui ailleurs : la ligne doit redevenir strictement identique aux autres (aucun gris, aucun rouge résiduel)
+  await p.touchscreen.tap(380, 20); await p.waitForTimeout(600);
+  const st = await p.$eval(row, (e) => {
+    const other = e.parentElement.querySelector('tr.swipe-row:not(:nth-child(2))') || e.nextElementSibling;
+    const bg = (el) => getComputedStyle(el).backgroundColor;
+    return { cls: e.className, td: bg(e.querySelector('td')), ref: bg(other.querySelector('td')), tr: bg(e), tf: getComputedStyle(e.querySelector('td')).transform, del: [...e.querySelectorAll('.swipe-del')].every((d) => d.getBoundingClientRect().width === 0 || getComputedStyle(d).display === 'none') };
+  });
+  ok(!/swiped|show-|dragging/.test(st.cls) && st.del && (st.tf === 'none' || /matrix\(1, 0, 0, 1, 0, 0\)/.test(st.tf)), 'refermée : aucun état ni bouton résiduel', JSON.stringify(st));
+  ok(st.td === st.ref && st.tr === 'rgba(0, 0, 0, 0)', 'refermée au doigt : aucun fond gris (survol « collant » neutralisé)', JSON.stringify(st));
+  await touch('touchStart', x0); for (let i = 1; i <= 8; i++) { await touch('touchMove', x0 + i * 16); await p.waitForTimeout(16); } await touch('touchEnd', x0 + 128); await p.waitForTimeout(400);
   const nBefore = db.tx.filter((t) => !t.deleted_at).length;
   const br = await (await p.$(row + ' >> .swipe-del.left')).boundingBox();
   await p.touchscreen.tap(br.x + br.width / 2, br.y + br.height / 2); await p.waitForTimeout(900);

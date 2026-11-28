@@ -187,7 +187,8 @@ textarea { resize: vertical; min-height: 70px; }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl tbody tr { transition: background .1s; }
 .tbl tbody tr.click { cursor: pointer; }
-.tbl tbody tr:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { background: var(--hover); } }
+.tbl tbody tr.click { -webkit-tap-highlight-color: transparent; }
 .tbl .r { text-align: end; } .tbl .c { text-align: center; }
 .tbl td .sub { display: block; font-size: 12px; color: var(--ink-3); }
 .tbl .acts { opacity: 0; display: flex; gap: 2px; justify-content: flex-end; }
@@ -651,13 +652,17 @@ tr.apart td { color: var(--ink-3); border-top: 1px dashed var(--line); }
 html.is-locked body { overflow: hidden; }
 
 /* ============ glisser pour supprimer ============ */
-.swipe-row { position: relative; touch-action: pan-y; background: var(--surface); transition: transform .22s cubic-bezier(.2, .8, .2, 1); user-select: none; -webkit-user-select: none; }
-.swipe-row.dragging { transition: none; }
-.swipe-row > td { background: var(--surface); }
-.swipe-del { position: absolute; top: 0; bottom: 0; width: 96px; border: 0; background: #e5352b; color: #fff; font: inherit; font-weight: 700; font-size: 13px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
-.swipe-del.left { right: 100%; border-radius: 14px 0 0 14px; }
-.swipe-del.right { left: 100%; border-radius: 0 14px 14px 0; }
+/* Glisser pour supprimer : la ligne reste en place (rien ne déborde de la carte), seules les cellules glissent et le bouton
+   rouge grandit depuis le bord, dans la hauteur exacte de la ligne. Aucun gris résiduel : pas de survol « collant » au doigt,
+   pas de surbrillance d'appui iOS, et l'état revient entièrement à zéro quand la ligne se referme. */
+.swipe-row { --sx: 0px; --row-bg: var(--surface); position: relative; touch-action: pan-y; background: transparent !important; clip-path: inset(0); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.swipe-row > td { position: relative; z-index: 1; background: var(--row-bg); transform: translateX(var(--sx)); transition: transform .26s cubic-bezier(.22, .9, .3, 1), background-color .12s; will-change: transform; }
+.swipe-row.dragging > td, .swipe-row.dragging > .swipe-del { transition: none; }
+@media (hover: hover) and (pointer: fine) { .swipe-row:not(.swiped):not(.dragging):hover { --row-bg: color-mix(in srgb, var(--ink) 4%, var(--surface)); } }
+.swipe-del { position: absolute; top: 0; bottom: 0; z-index: 0; width: 0; padding: 0; border: 0; background: #e5352b; color: #fff; font: inherit; font-weight: 700; font-size: 13px; letter-spacing: -.01em; display: none; align-items: center; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: width .26s cubic-bezier(.22, .9, .3, 1); }
+.swipe-del .swipe-lbl { flex: 0 0 96px; width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+.swipe-del.left { left: 0; justify-content: flex-end; border-radius: 12px 0 0 12px; width: max(0px, var(--sx)); }
+.swipe-del.right { right: 0; justify-content: flex-start; border-radius: 0 12px 12px 0; width: max(0px, calc(var(--sx) * -1)); }
+.swipe-del:active { background: #c92a21; }
 .swipe-row.show-left > .swipe-del.left, .swipe-row.show-right > .swipe-del.right { display: flex; }
-.swipe-row.swiped { z-index: 2; }
-.card:has(.swipe-row) { overflow-x: clip; }
 .toast .toast-act { margin-inline-start: 12px; font: inherit; font-weight: 750; color: inherit; background: rgba(255, 255, 255, .18); border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }

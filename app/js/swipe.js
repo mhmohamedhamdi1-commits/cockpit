@@ -7,9 +7,17 @@ import { toast } from './ui.js';
 
 const OPEN = 96, TRIGGER = 56;
 let openRow = null;
+// Le décalage est porté par la variable CSS --sx : les cellules glissent, le bouton rouge grandit dans la ligne (rien ne déborde).
+const setX = (tr, x) => { if (x) tr.style.setProperty('--sx', `${x}px`); else tr.style.removeProperty('--sx'); };
+function resetRow(tr) {
+  tr.classList.remove('swiped', 'dragging'); setX(tr, 0);
+  // une fois revenue en place, plus aucun état visuel ne reste sur la ligne
+  const done = () => { if (!tr.classList.contains('swiped') && !tr.classList.contains('dragging')) tr.classList.remove('show-left', 'show-right'); };
+  setTimeout(done, 260);
+}
 export function closeSwipe() {
   if (!openRow) return;
-  openRow.classList.remove('swiped'); openRow.style.transform = ''; openRow = null;
+  resetRow(openRow); openRow = null;
 }
 document.addEventListener('pointerdown', (e) => { if (openRow && !openRow.contains(e.target)) closeSwipe(); }, true);
 document.addEventListener('scroll', () => closeSwipe(), true);
@@ -20,7 +28,7 @@ export function swipeDelete(tr, { onDelete, label = 'Supprimer' } = {}) {
   tr.dataset.swipe = '1';
   tr.classList.add('swipe-row');
   const mk = (side) => {
-    const b = h('button', { type: 'button', class: 'swipe-del ' + side, tabindex: -1, 'aria-label': label + ' cette opération' }, icon('trash', 18), label);
+    const b = h('button', { type: 'button', class: 'swipe-del ' + side, tabindex: -1, 'aria-label': label + ' cette opération' }, h('span', { class: 'swipe-lbl' }, icon('trash', 18), label));
     b.addEventListener('click', async (e) => { e.stopPropagation(); e.preventDefault(); closeSwipe(); await onDelete(); });
     return b;
   };
@@ -42,7 +50,7 @@ export function swipeDelete(tr, { onDelete, label = 'Supprimer' } = {}) {
     if (mode !== 'h') return;
     e.preventDefault();
     dx = Math.max(-OPEN - 24, Math.min(OPEN + 24, base + mx));
-    tr.style.transform = `translateX(${dx}px)`;
+    setX(tr, dx);
     tr.classList.toggle('show-left', dx > 0); tr.classList.toggle('show-right', dx < 0);
   });
   const end = (e) => {
@@ -51,8 +59,8 @@ export function swipeDelete(tr, { onDelete, label = 'Supprimer' } = {}) {
     if (mode === 'h') {
       suppress = true; setTimeout(() => { suppress = false; }, 350);
       tr.classList.remove('dragging');
-      if (Math.abs(dx) >= TRIGGER) { const off = dx > 0 ? OPEN : -OPEN; tr.style.transform = `translateX(${off}px)`; tr.dataset.off = String(off); tr.classList.add('swiped'); openRow = tr; }
-      else { tr.style.transform = ''; tr.classList.remove('swiped', 'show-left', 'show-right'); if (openRow === tr) openRow = null; }
+      if (Math.abs(dx) >= TRIGGER) { const off = dx > 0 ? OPEN : -OPEN; setX(tr, off); tr.dataset.off = String(off); tr.classList.add('swiped'); openRow = tr; }
+      else { resetRow(tr); if (openRow === tr) openRow = null; }
     }
     mode = null;
   };
