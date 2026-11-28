@@ -12,6 +12,7 @@ import { openTxForm } from '../txform.js';
 import { swipeTxRow } from '../swipe.js';
 import { actDot, catChip, amountEl, kpi, delta, natureBadge, txAvatar } from './common.js';
 import { eyeButton, themeById } from '../theme.js';
+import { dashboardCard as recoCard } from './reco.js';
 
 export function meta() {
   const sub = { Tout: 'Perso + Immobilier (tes parts) — l’entreprise est suivie à part, jamais additionnée', Perso: 'Ta vie courante', Entreprise: 'Activité de l’entreprise (100 % de l’entreprise)', Immobilier: 'Immobilier — tes parts des projets', Bourse: 'Ton portefeuille valorisé aux cours du marché' };
@@ -131,7 +132,7 @@ export function render() {
 
   const monthly = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Suivi mensuel'), h('span', { class: 'sub' }, 'revenus et dépenses courantes, mois par mois')),
     list.length ? monthlyTable(list) : empty('Aucune opération sur cette période', ''));
-  return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? reconCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
+  return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? reconCard() : null, S.activity === 'Tout' || S.activity === 'Perso' ? recoCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
 }
 
 // ---------- Graphique principal (granularité et type choisis par l'utilisateur) ----------

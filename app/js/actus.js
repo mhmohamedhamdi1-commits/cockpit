@@ -73,6 +73,10 @@ export const FEEDS = [
   F('franceinfo_tech', 'franceinfo', 'tech', 'https://www.francetvinfo.fr/internet.rss', 10),
   F('bfm_tech', 'BFM Tech', 'tech', 'https://www.bfmtv.com/rss/tech/'),
   F('siecle_digital', 'Siècle Digital', 'tech', 'https://siecledigital.fr/feed/', 10),
+  // Startups et levées de fonds (onglet Recommandations → Startups)
+  F('maddyness', 'Maddyness', 'tech', 'https://www.maddyness.com/feed/', 12),
+  F('frenchweb', 'FrenchWeb', 'tech', 'https://www.frenchweb.fr/feed', 10),
+  F('eustartups', 'EU-Startups', 'tech', 'https://www.eu-startups.com/feed/', 8),
 ];
 
 // ───────────────────────────── Marchés (API Yahoo, comme la fonction `bourse`) ─────────────────────────────

@@ -33,7 +33,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Cockpit', body: e.data && e.data.text() }; }
   const title = d.title || 'Cockpit';
-  const opts = { body: d.body || '', icon: '/icons/icon-192.png', badge: '/icons/badge-72.png', tag: d.tag || undefined, data: { url: d.url || '/' }, renotify: !!d.tag };
+  const opts = { body: d.body || '', icon: '/icons/icon-192-noir.png', badge: '/icons/badge-72.png', tag: d.tag || undefined, data: { url: d.url || '/' }, renotify: !!d.tag };
   e.waitUntil(Promise.all([
     self.registration.showNotification(title, opts),
     typeof d.badge === 'number' && self.navigator && self.navigator.setAppBadge ? self.navigator.setAppBadge(d.badge).catch(() => {}) : null,

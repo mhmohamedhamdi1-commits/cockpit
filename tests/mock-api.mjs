@@ -6,7 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { BY_ENTITY, TABLES } from '../app/js/schema.js';
-import { UID, MOCK_QUOTES } from './mockdata.mjs';
+import { UID, MOCK_QUOTES, MOCK_ANALYSTS, MOCK_IPOS } from './mockdata.mjs';
 
 export const FAKE_URL = 'https://abcdefghijklmnopqrst.supabase.co';
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
@@ -82,7 +82,20 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
       const body = JSON.parse(req.postData() || '{}');
       if (body.action === 'quotes') return json({ quotes: MOCK_QUOTES.filter((q) => (body.symbols || []).includes(q.symbole)) });
       if (body.action === 'search') return json({ results: [{ symbole: 'CW8.PA', nom: 'Amundi MSCI World', place: 'Paris', type: 'ETF', secteur: '' }, { symbole: 'MSFT', nom: 'Microsoft Corporation', place: 'NASDAQ', type: 'Action', secteur: 'Technologie' }] });
+      if (body.action === 'analysts') return json({ items: MOCK_ANALYSTS.filter((a) => (body.symbols || []).includes(a.symbole)) });
+      if (body.action === 'ideas') return json({ items: MOCK_ANALYSTS, total: MOCK_ANALYSTS.length, complet: true });
+      if (body.action === 'ipos') return json(MOCK_IPOS);
       return json({ ok: true });
+    }
+    // assistant IA : configuration en mémoire (par contexte de test), réponse fictive en Markdown
+    if (u.pathname === '/functions/v1/conseil') {
+      const body = JSON.parse(req.postData() || '{}');
+      log.push({ fn: 'conseil', body });
+      if (body.action === 'status') return json({ config: ctx.__ia || null });
+      if (body.action === 'save') { if (!/^AIza.{20,}/.test(body.cle || '')) return json({ error: 'Cette clé ne ressemble pas à une clé Google Gemini (gratuit)' }, 400); ctx.__ia = { fournisseur: body.fournisseur, modele: '', a_cle: true }; return json({ ok: true }); }
+      if (body.action === 'delete') { ctx.__ia = null; return json({ ok: true }); }
+      if (body.action === 'ask') return json({ texte: `## Ton plan\n- **Épargne de précaution** : ${body.contexte && body.contexte.plan ? body.contexte.plan.epargnePrecautionCible : '?'} €\n- Investis le reste sur un ETF monde\n\nÀ vérifier : taux et plafonds.`, fournisseur: 'gemini', modele: 'gemini-2.5-flash' });
+      return json({ error: 'action inconnue' }, 400);
     }
     if (u.pathname.startsWith('/functions/')) return json({ ok: true, sent: 0 });
     if (u.pathname.startsWith('/rest/v1/rpc/')) {
