@@ -182,27 +182,30 @@ function heroCard() {
       eyeButton({ cls: 'hero-act', hero: true })));
 }
 
-// ---------- Contrôle : patrimoine total et cashflow disponible théorique ----------
+// ---------- Contrôle : patrimoine total et cashflow disponible théorique (formule de ton Excel, ligne CashFlow) ----------
 function reconCard() {
   const rc = core.cashReconciliation(S), nw = netWorthParts();
-  const head = h('header', null, h('h2', null, 'Cashflow disponible théorique'), h('span', { class: 'sub' }, 'contrôle : doit être égal au « Disponible » de ton dernier relevé'));
+  const head = h('header', null, h('h2', null, 'Cashflow disponible théorique'), h('span', { class: 'sub' }, 'formule de ton Excel (ligne CashFlow) — doit être égal au « Disponible » du dernier relevé'));
   if (rc.status !== 'ok') return h('div', { class: 'card' }, head, h('div', { class: 'infobox' }, rc.reason), h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé')));
   const sg = (v, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v), d)}`;
   const row = (label, value, sub, cls = '') => h('div', { class: 'cashrow ' + cls }, h('div', null, h('b', null, label), sub ? h('span', { class: 'sub' }, sub) : null), h('div', { class: 'num v' }, value));
   const verdict = rc.level === 'good' ? h('span', { class: 'pill good' }, icon('check', 13), 'Cohérent') : h('span', { class: 'pill ' + (rc.level === 'bad' ? 'bad' : 'warn') }, icon('alert', 13), `Écart ${sg(rc.ecart)}`);
+  const mois = monthLong(rc.month);
   return h('div', { class: 'card' }, head,
-    rc.level !== 'good' ? h('div', { class: 'owe' }, icon('alert', 18), h('span', null, `Écart de ${sg(rc.ecart)} entre ton cashflow théorique et ton relevé du ${fmtDate(rc.last)}`,
-      h('span', { class: 'sub', style: { display: 'block', fontWeight: 500, fontSize: '12.5px' } }, rc.ecart < 0 ? 'Il y a moins d’argent sur tes comptes que prévu : une dépense n’est pas saisie, ou un solde du relevé est faux.' : 'Il y a plus d’argent sur tes comptes que prévu : un revenu n’est pas saisi, ou un solde du relevé est faux.'))) : null,
+    rc.level !== 'good' ? h('div', { class: 'owe' }, icon('alert', 18), h('span', null, `Écart de ${sg(rc.ecart)} entre le cashflow théorique et ton disponible (relevé du ${fmtDate(rc.last)})`,
+      h('span', { class: 'sub', style: { display: 'block', fontWeight: 500, fontSize: '12.5px' } }, rc.ecart < 0 ? 'Il y a moins d’argent sur tes comptes que le calcul : une dépense n’est pas saisie, ou un solde du relevé est faux.' : 'Il y a plus d’argent sur tes comptes que le calcul : un revenu n’est pas saisi, ou un solde du relevé est faux.'))) : null,
     h('div', { class: 'cashlist' },
       row('Patrimoine total', h('b', null, eur(nw.global)), `comptes ${eur(nw.comptes)} + bourse ${eur(nw.bourse)} + immobilier ${eur(nw.immo)}`),
-      row(`Disponible ${rc.basis === 'fin du mois précédent' ? 'fin du mois précédent' : 'au relevé précédent'}`, eur(rc.base), `relevé du ${fmtDate(rc.anchor)}`),
-      row('+ Revenus', h('span', { class: 'pos' }, sg(rc.revenus)), `${monthLong(rc.last.slice(0, 7))} (jusqu’au ${fmtDate(rc.last)})`),
-      row('− Dépenses courantes', sg(-rc.depenses)),
-      rc.invest ? row('± Investissements', sg(rc.invest), 'bourse, apports…') : null,
-      rc.financement ? row('± Financements', sg(rc.financement), 'prêts, distributions…') : null,
-      row('= Cashflow disponible théorique', h('b', null, eur(rc.theorique)), `${rc.nFlows} opération${rc.nFlows > 1 ? 's' : ''} prises en compte`, 'total'),
-      row('Disponible (relevé du ' + fmtDate(rc.last) + ')', [h('b', null, eur(rc.disponible)), ' ', verdict], `tolérance ±${eur(rc.tolerance)}`)),
-    rc.after ? h('div', { class: 'note', style: { marginTop: '8px' } }, `${rc.after} opération${rc.after > 1 ? 's' : ''} perso postérieure${rc.after > 1 ? 's' : ''} au relevé ne sont pas comptées : fais un nouveau relevé pour les inclure.`) : null,
+      row('Cashflow disponible du mois précédent', eur(rc.precedent), `cumul depuis ${monthLabel(rc.depuis)}`),
+      row(`+ Revenus de ${mois}`, h('span', { class: 'pos' }, sg(rc.revenus))),
+      row('− Dépenses', sg(-rc.depenses), 'courantes et exceptionnelles'),
+      row('− Projets & investissements', sg(-rc.invest), 'immobilier, bourse, entreprise…'),
+      row('− Impôts', sg(-rc.impots)),
+      row(`= Cashflow disponible théorique (${mois})`, h('b', null, eur(rc.theorique)), `résultat du mois ${sg(rc.resultat - rc.invest - rc.impots)}`, 'total'),
+      row(`Disponible (dernier relevé, ${fmtDate(rc.last)})`, [h('b', null, eur(rc.disponible)), ' ', verdict], `comptes « disponibles » · tolérance ±${eur(rc.tolerance)}`)),
+    rc.after ? h('div', { class: 'note', style: { marginTop: '8px' } }, `${rc.after} opération${rc.after > 1 ? 's' : ''} du mois ${rc.after > 1 ? 'sont' : 'est'} postérieure${rc.after > 1 ? 's' : ''} au relevé : fais un nouveau relevé pour comparer à jour.`) : null,
+    h('details', { class: 'details' }, h('summary', null, icon('right', 14), 'Détail du disponible par compte'),
+      h('table', { class: 'tbl' }, h('tbody', null, rc.comptes.map((c) => h('tr', null, h('td', null, c.compte, h('span', { class: 'sub' }, fmtDate(c.date))), h('td', { class: 'r num' }, eur(c.solde, 2))))))),
     h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé'), h('a', { class: 'btn ghost', href: '#/ops' }, 'Voir les opérations')));
 }
 

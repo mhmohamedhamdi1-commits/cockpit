@@ -106,36 +106,67 @@ export function lastBusinessDay(month) {
 }
 
 // =====================================================================================
-// Contrôle de trésorerie : cashflow disponible THÉORIQUE = disponible au relevé de fin du mois précédent + revenus − dépenses du mois
-// (tous les flux perso : courants, investissements, financements) ; il doit être égal au « Disponible » du dernier relevé.
-// Comptes comptés : comptes « disponibles » existants, hors comptes portant le nom d'un projet immobilier.
+// Contrôle de trésorerie — formule du classeur « 01. [PERSO] Suivi PnL (EUR) », feuille Reporting, ligne CashFlow :
+//   CashFlow(mois) = Résultat − Projets & Investissement + CashFlow(mois précédent) − Impôts
+//   Résultat       = Revenus − Dépense Totale   (Dépense Totale = dépenses courantes + exceptionnelles)
+//   Projets & Inv. = dépenses des types « Immobilier », « La bourse », « Entreprise », « eCommerce »
+//   Impôts         = dépenses du type « Impôts » (déduites à partir de janvier 2023, comme dans le classeur)
+// Le cumul part du premier mois saisi. Le résultat doit être égal au « Disponible » du dernier relevé (feuille Patrimoine :
+// « Calcul Reporting » vs « Montant dispo », écart = « Gap »). Seules les opérations Perso comptent.
 // =====================================================================================
+export const PNL_INVEST = ['Immobilier', 'La bourse', 'Entreprise', 'eCommerce'];
+export const PNL_IMPOTS_DEPUIS = '2023-01';
+const sameCat = (a, b) => String(a || '').trim().toLowerCase() === b.toLowerCase();
+export function cashflowSeries(txs, { impotsDepuis = PNL_IMPOTS_DEPUIS, upTo = '9999-12' } = {}) {
+  const by = new Map();
+  for (const t of txs) {
+    const m = t.date.slice(0, 7);
+    if (m > upTo) continue;
+    const e = by.get(m) || { month: m, revenus: 0, depenses: 0, invest: 0, impots: 0 };
+    const v = t.montantEur;
+    if (t.sens === 'Revenu') e.revenus += v;
+    else if (PNL_INVEST.some((c) => sameCat(t.categorie, c))) e.invest += v;
+    else if (/^imp[oô]ts?\b/i.test(String(t.categorie).trim())) e.impots += v;      // « Impôts », « Impôts IR », « Impôt sur le revenu »
+    else e.depenses += v;
+    by.set(m, e);
+  }
+  const months = [...by.keys()].sort();
+  if (!months.length) return [];
+  const out = []; let cf = 0;
+  // tous les mois entre le premier et le dernier (un mois sans opération garde le cashflow précédent)
+  for (let m = months[0]; m <= months[months.length - 1]; m = addMonths(m, 1)) {
+    const e = by.get(m) || { month: m, revenus: 0, depenses: 0, invest: 0, impots: 0 };
+    const impots = m >= impotsDepuis ? e.impots : 0;
+    const resultat = e.revenus - e.depenses;
+    const prev = cf;
+    cf = resultat - e.invest + prev - impots;
+    out.push({ ...e, impotsDeduits: impots, resultat, precedent: prev, cashflow: cf });
+  }
+  return out;
+}
+
 export function cashReconciliation(ctx) {
   const d = ctx.data;
   const projNames = new Set((d.projets || []).filter((p) => (p.type || 'Immobilier') === 'Immobilier').map((p) => String(p.nom).trim().toLowerCase()));
-  const names = new Set(d.accounts.filter((a) => a.dispo === 'Oui' && !projNames.has(String(a.nom).trim().toLowerCase())).map((a) => a.nom));
+  const accs = d.accounts.filter((a) => a.dispo === 'Oui' && !projNames.has(String(a.nom).trim().toLowerCase()));
+  const names = new Set(accs.map((a) => a.nom));
   const snaps = d.snapshots.filter((s) => names.has(s.compte));
-  const dates = [...new Set(snaps.map((s) => s.date))].sort();
-  if (!dates.length) return { status: 'nodata', reason: 'Aucun relevé de soldes : enregistre-en un pour activer le contrôle.' };
-  const at = (date) => { const m = new Map(); for (const s of [...snaps].filter((x) => x.date <= date).sort((a, b) => (a.date < b.date ? -1 : 1))) m.set(s.compte, s); return [...m.values()].reduce((t, s) => t + s.soldeEur, 0); };
-  const L = dates[dates.length - 1];
-  const monthStart = ctx.today.slice(0, 7) + '-01';
-  let anchor = dates.filter((x) => x < monthStart).pop(), basis = 'fin du mois précédent';
-  if (!anchor) { anchor = dates.filter((x) => x < L).pop(); basis = 'relevé précédent'; }
-  if (!anchor) return { status: 'nodata', reason: 'Il faut un relevé de la fin du mois précédent (ou deux relevés) pour calculer le cashflow théorique.' };
-  const flows = d.tx.filter((t) => t.activite === 'Perso' && t.date > anchor && t.date <= L);
-  const sg = (t) => (t.sens === 'Revenu' ? 1 : -1) * t.montantEur;
-  const sumF = (f) => flows.filter(f).reduce((s, t) => s + sg(t), 0);
-  const revenus = sumF((t) => t.nature === 'Courant' && t.sens === 'Revenu');
-  const depenses = -sumF((t) => t.nature === 'Courant' && t.sens === 'Dépense');
-  const invest = sumF((t) => t.nature === 'Investissement'), financement = sumF((t) => t.nature === 'Financement');
-  const base = at(anchor), disponible = at(L);
-  const theorique = base + revenus - depenses + invest + financement;
-  const ecart = disponible - theorique;
-  const tolerance = Math.max(20, Math.abs(disponible) * 0.005);
-  const abs = Math.abs(ecart);
-  return { status: 'ok', anchor, basis, last: L, base, revenus, depenses, invest, financement, theorique, disponible, ecart, tolerance, level: abs <= tolerance ? 'good' : abs <= tolerance * 5 ? 'warn' : 'bad', nFlows: flows.length,
-    after: d.tx.filter((t) => t.activite === 'Perso' && t.date > L).length };
+  if (!snaps.length) return { status: 'nodata', reason: 'Aucun relevé de soldes : enregistre-en un pour activer le contrôle.' };
+  const persoTx = d.tx.filter((t) => t.activite === 'Perso');
+  if (!persoTx.length) return { status: 'nodata', reason: 'Aucune opération Perso : le cashflow théorique ne peut pas être calculé.' };
+  const cur = ctx.today.slice(0, 7);
+  const series = cashflowSeries(persoTx, { upTo: cur });
+  const mois = series.find((x) => x.month === cur) || { month: cur, revenus: 0, depenses: 0, invest: 0, impots: 0, impotsDeduits: 0, resultat: 0, precedent: series.length ? series[series.length - 1].cashflow : 0, cashflow: series.length ? series[series.length - 1].cashflow : 0 };
+  // « Disponible » : dernier relevé de chaque compte disponible (les relevés anciens ne servent plus)
+  const latest = new Map();
+  for (const s of [...snaps].sort((a, b) => (a.date < b.date ? -1 : 1))) latest.set(s.compte, s);
+  const disponible = [...latest.values()].reduce((t, s) => t + s.soldeEur, 0);
+  const last = [...latest.values()].reduce((m, s) => (s.date > m ? s.date : m), '');
+  const theorique = mois.cashflow, ecart = disponible - theorique;
+  const tolerance = Math.max(20, Math.abs(disponible) * 0.005), abs = Math.abs(ecart);
+  return { status: 'ok', month: cur, last, precedent: mois.precedent, revenus: mois.revenus, depenses: mois.depenses, invest: mois.invest, impots: mois.impotsDeduits, resultat: mois.resultat,
+    theorique, disponible, ecart, tolerance, level: abs <= tolerance ? 'good' : abs <= tolerance * 5 ? 'warn' : 'bad', nMois: series.length, depuis: series.length ? series[0].month : cur,
+    comptes: [...latest.values()].map((s) => ({ compte: s.compte, solde: s.soldeEur, date: s.date })), after: persoTx.filter((t) => t.date.slice(0, 7) === cur && t.date > last).length };
 }
 
 // Rappel « facture d'électricité » : du jour `elec_debut` au jour `elec_fin` de chaque mois (1 → 3), tant qu'aucune dépense
@@ -173,7 +204,7 @@ export function computeAlerts(ctx) {
     out.push({ id: 'rappel:' + u.r.id, kind: u.inDays <= 3 ? 'warn' : 'info', ic: 'calendar', title: u.r.titre, sub: u.inDays === 0 ? 'aujourd’hui' : `le ${fmtDate(u.date)} (dans ${u.inDays} j)`, go: '#/recurring', label: 'Voir' });
   }
   const rc = cashReconciliation(ctx);
-  if (rc.status === 'ok' && rc.level !== 'good') out.push({ id: 'ecart_dispo', kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${rc.ecart > 0 ? '+' : '−'}${eur(Math.abs(rc.ecart))}`, sub: `Disponible au relevé ${eur(rc.disponible)} ≠ cashflow théorique ${eur(rc.theorique)} : opération manquante ou solde inexact ?`, go: '#/dashboard', label: 'Contrôler' });
+  if (rc.status === 'ok' && rc.level !== 'good') out.push({ id: 'ecart_dispo', kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${rc.ecart > 0 ? '+' : '−'}${eur(Math.abs(rc.ecart))}`, sub: `Disponible ${eur(rc.disponible)} (relevé du ${fmtDate(rc.last)}) ≠ cashflow théorique ${eur(rc.theorique)} : opération non saisie ou solde inexact ?`, go: '#/dashboard', label: 'Contrôler' });
   const el = elecDue(ctx);
   if (el.due) out.push({ id: 'elec', kind: 'warn', ic: 'alert', title: 'Facture d’électricité à payer', sub: `Du ${el.from} au ${el.to} du mois : pense à régler la facture (immeuble).`, go: '#/ops?new=1', label: 'Saisir' });
   const pend = (d.import_lignes || []).filter((l) => l.statut === 'attente').length;
