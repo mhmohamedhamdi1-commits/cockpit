@@ -6,10 +6,11 @@ import { barChart, spark, barList, seriesChart, scoreRing, donut, PALETTE } from
 import { segmented, modal } from '../ui.js';
 import { partOf, isMine, savePrefs, emit, immoProjets, entreprises, assocOpts } from '../state.js';
 import { empty } from '../ui.js';
-import { portfolioNow, ensureQuotes, sectorOf } from '../market.js';
+import { portfolioNow, ensureQuotes, sectorOf, netWorthParts } from '../market.js';
 import { partnerBalances, capitalRecovery, occupancy } from '../immo-calc.js';
 import { openTxForm } from '../txform.js';
-import { actDot, catChip, amountEl, kpi, delta, natureBadge } from './common.js';
+import { actDot, catChip, amountEl, kpi, delta, natureBadge, txAvatar } from './common.js';
+import { eyeButton, themeById } from '../theme.js';
 
 export function meta() {
   const sub = { Tout: 'Perso + Immobilier (tes parts) — l’entreprise est suivie à part, jamais additionnée', Perso: 'Ta vie courante', Entreprise: 'Activité de l’entreprise (100 % de l’entreprise)', Immobilier: 'Immobilier — tes parts des projets', Bourse: 'Ton portefeuille valorisé aux cours du marché' };
@@ -124,13 +125,12 @@ export function render() {
   const c5 = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Dernières opérations'), h('div', { class: 'right' }, h('a', { class: 'btn sm ghost', href: '#/ops' }, 'Tout voir', icon('right', 14)))),
     recent.length ? h('table', { class: 'tbl txlist' }, h('tbody', null, recent.map((t) =>
       h('tr', { class: 'click' + (t._pending ? ' pending' : ''), onClick: () => openTxForm(t) },
-        h('td', { class: 'c-date', style: { width: '90px', color: 'var(--ink-3)' } }, fmtDate(t.date).replace(/ \d{4}$/, '')),
-        h('td', { class: 'c-lib' }, h('span', { class: 'lib' }, actDot(t.activite), t.libelle), h('span', { class: 'sub' }, [fmtDate(t.date).replace(/ \d{4}$/, ''), t.categorie, t.tiers, t.lot].filter(Boolean).join(' · '))),
-        h('td', { class: 'c-cat' }, catChip(t)), h('td', { class: 'c-act' }, actDot(t.activite), t.activite), h('td', { class: 'c-nat' }, natureBadge(t)), h('td', { class: 'r c-amt' }, amountEl(t)))))) : empty('Rien à afficher', ''));
+        h('td', { class: 'c-lib' }, h('span', { class: 'lib' }, txAvatar(t), h('span', { class: 'txt' }, t.libelle, h('small', null, [fmtDate(t.date).replace(/ \d{4}$/, ''), t.categorie, t.tiers, t.lot].filter(Boolean).join(' · ')))), natureBadge(t)),
+        h('td', { class: 'r c-amt' }, amountEl(t)))))) : empty('Rien à afficher', ''));
 
   const monthly = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Suivi mensuel'), h('span', { class: 'sub' }, 'revenus et dépenses courantes, mois par mois')),
     list.length ? monthlyTable(list) : empty('Aucune opération sur cette période', ''));
-  return [kpis, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
+  return [heroCard(), kpis, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
 }
 
 // ---------- Graphique principal (granularité et type choisis par l'utilisateur) ----------
@@ -155,6 +155,30 @@ function mainChart(pts, mode) {
     { name: 'Dépenses', color: 'var(--flow-out)', values: pts.map((p) => p.dep) },
     ...(S.chartType !== 'bar' ? [{ name: 'Résultat', color: '#007AFF', values: pts.map((p) => p.res) }] : []),
   ] });
+}
+
+// ---------- Héros de l'accueil (à la Revolut) : patrimoine en grand, variation, actions rondes ----------
+function heroCard() {
+  const nw = netWorthParts();
+  const dates = [...new Set(S.data.snapshots.map((x) => x.date))].sort();
+  const tot = (d) => sum(S.data.snapshots.filter((x) => x.date === d), (x) => x.soldeEur);
+  const last = dates[dates.length - 1], prev = dates[dates.length - 2];
+  const dv = last && prev ? tot(last) - tot(prev) : null;
+  const hr = new Date().getHours();
+  const act = (ic, label, onClick, href) => { const inner = [h('span', { class: 'circ' }, icon(ic, 24)), h('span', null, label)]; return href ? h('a', { class: 'hero-act', href }, inner) : h('button', { type: 'button', class: 'hero-act', onClick }, inner); };
+  const tinted = !!themeById(S.themeColor).hero;
+  const nImp = (S.data.import_lignes || []).filter((l) => l.statut === 'attente').length;
+  return h('div', { class: 'hero' + (tinted ? ' tinted' : '') },
+    h('div', { class: 'hero-top' }, h('span', { class: 'hero-hello' }, `${hr < 18 ? 'Bonjour' : 'Bonsoir'}${S.P.nom ? ' ' + S.P.nom : ''}`)),
+    h('div', { class: 'hero-label' }, 'Patrimoine total'),
+    h('div', { class: 'hero-amount num' }, eur(nw.global)),
+    dv != null ? h('span', { class: 'hero-delta' + (dv > 0 ? ' up' : '') }, icon(dv >= 0 ? 'up' : 'down', 14), `${dv > 0 ? '+' : dv < 0 ? '−' : ''}${eur(Math.abs(dv))} depuis le ${fmtDate(prev)}`) : null,
+    h('div', { class: 'hero-sub' }, `Comptes ${eur(nw.comptes)} · Bourse ${eur(nw.bourse)} · Immobilier (ma part) ${eur(nw.immo)}`),
+    h('div', { class: 'hero-actions' },
+      act('plus', 'Nouvelle opération', () => openTxForm()),
+      act('inbox', nImp ? `À valider (${nImp})` : 'Importer', null, '#/imports'),
+      act('target', 'Objectifs', null, '#/goals'),
+      eyeButton({ cls: 'hero-act', hero: true })));
 }
 
 // ---------- Trésorerie actuelle ----------
@@ -294,5 +318,5 @@ function renderBourse() {
   const last = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Derniers ordres'), h('div', { class: 'right' }, h('a', { class: 'btn sm ghost', href: '#/bourse' }, 'Tout voir', icon('right', 14)))),
     h('table', { class: 'tbl' }, h('tbody', null, os.map((o) => h('tr', null, h('td', { style: { color: 'var(--ink-3)', width: '90px' } }, fmtDate(o.date).replace(/ \d{4}$/, '')), h('td', null, o.nom || o.symbole, h('span', { class: 'sub' }, `${o.symbole} · ${o.compte}`)),
       h('td', null, h('span', { class: 'pill ' + (o.sens === 'Achat' ? 'info' : o.sens === 'Vente' ? 'warn' : 'good') }, o.sens)), h('td', { class: 'r num' }, o.quantite ? `${o.quantite} × ${o.prix}` : String(o.prix)))))));
-  return [kpis, h('div', { class: 'row2e' }, healthCard(), alloc), h('div', { class: 'row2e' }, perf, last)];
+  return [heroCard(), kpis, h('div', { class: 'row2e' }, healthCard(), alloc), h('div', { class: 'row2e' }, perf, last)];
 }

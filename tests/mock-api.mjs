@@ -133,3 +133,7 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
 }
 
 export const sessionInit = (s, prefs = {}) => { localStorage.setItem('cockpit-auth', JSON.stringify(s)); localStorage.setItem('cockpit.prefs.v1', JSON.stringify(prefs)); };
+
+// Playwright ne transmet qu'UN argument à un script d'initialisation : session + préférences sont donc passées dans un seul objet.
+// (addInitScript(sessionInit, session, prefs) ignorait `prefs` : langue, devise, thème n'étaient jamais appliqués.)
+export const initSession = (ctx, session, prefs = {}) => ctx.addInitScript(({ s, p }) => { localStorage.setItem('cockpit-auth', JSON.stringify(s)); if (!localStorage.getItem('cockpit.prefs.v1')) localStorage.setItem('cockpit.prefs.v1', JSON.stringify(p)); }, { s: session, p: prefs });   // préférences posées seulement au 1er chargement : elles survivent aux rechargements

@@ -2,10 +2,13 @@ import { h, icon, clear, monthLabel, monthLong, addMonths, monthNames, monthShor
 import { S, load, loadPrefs, savePrefs, subscribe, emit, reload, setPeriod, setActivity, startSync, flush, wipeLocal, stopSync, partLabel, immoProjets } from './state.js';
 import { segmented, popover, toast, modal } from './ui.js';
 import { ensureAuth, watchRecovery, logout } from './auth.js';
+import { initLock } from './lock.js';
+import { maybeOfferFaceId } from './views/security-settings.js';
 import { sb } from './supa.js';
 import { computeAlerts } from './core.js';
 import { exportExcel } from './data.js';
 import { enhance, closeMax } from './enhance.js';
+import { applyAppearance, applyPrivacy, togglePrivacy, eyeButton } from './theme.js';
 import { setLang, LANGS } from './i18n.js';
 import { openTxForm } from './txform.js';
 import * as dashboard from './views/dashboard.js';
@@ -19,6 +22,7 @@ import * as bourse from './views/bourse.js';
 import * as imports from './views/imports.js';
 import * as impot from './views/impot.js';
 import * as goals from './views/goals.js';
+import * as news from './views/news.js';
 
 const ROUTES = {
   dashboard: { label: 'Tableau de bord', ic: 'dash', v: dashboard },
@@ -30,18 +34,14 @@ const ROUTES = {
   bourse: { label: 'Bourse', ic: 'trend', v: bourse },
   impot: { label: 'Impôt', ic: 'percent', v: impot },
   goals: { label: 'Objectifs', ic: 'target', v: goals },
+  news: { label: 'Actualités', ic: 'newspaper', v: news },
   recurring: { label: 'Automatismes', ic: 'repeat', v: recurring },
   settings: { label: 'Paramètres', ic: 'sliders', v: settings },
 };
 
-// ---------- thème ----------
-const mq = window.matchMedia('(prefers-color-scheme: dark)');
-export function applyPrivacy() { document.body.classList.toggle('privacy', !!S.privacy); }
-export function applyTheme() {
-  const t = S.theme === 'auto' ? (mq.matches ? 'dark' : 'light') : S.theme;
-  document.documentElement.dataset.theme = t;
-}
-mq.addEventListener('change', applyTheme);
+// ---------- apparence : voir theme.js (mode, thèmes de couleur, mode présentation) ----------
+export const applyTheme = applyAppearance;
+export { applyPrivacy };
 
 // ---------- période ----------
 function periodText() {
@@ -166,8 +166,7 @@ function renderNav() {
     h('div', { class: 'row' },
       h('button', { class: 'btn sm', title: 'Synchroniser maintenant', onClick: () => flush().then(() => toast('Synchronisé')) }, icon('repeat', 15)),
       h('button', { class: 'btn sm', title: 'Exporter toutes les données dans un fichier Excel', onClick: () => exportExcel() }, icon('sheet', 15), 'Excel'),
-      h('button', { class: 'btn sm', title: S.privacy ? 'Afficher les montants' : 'Masquer les montants (mode confidentialité)', onClick: () => { S.privacy = !S.privacy; savePrefs(); applyPrivacy(); renderNav(); } }, icon(S.privacy ? 'eyeoff' : 'eye', 15)),
-      h('button', { class: 'btn sm', title: S.theme === 'dark' ? 'Mode clair' : 'Mode sombre', onClick: () => { S.theme = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark'; savePrefs(); applyTheme(); renderNav(); } }, icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 15))),
+      h('button', { class: 'btn sm', title: S.theme === 'dark' ? 'Mode clair' : 'Mode sombre', onClick: () => { S.theme = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark'; savePrefs(); applyAppearance(); renderNav(); } }, icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 15))),
     h('div', { class: 'prefrow' }, prefSelect(LANGS, S.lang || 'fr', (v) => { S.lang = v; savePrefs(); setLang(v); emit(); }, 'Langue'), prefSelect(CURRENCIES.map((c) => ({ value: c.code, label: c.sym === c.code ? c.code : `${c.sym} ${c.code}` })), S.displayCur || 'EUR', (v) => { S.displayCur = v; savePrefs(); reload(); }, 'Devise d’affichage')),
     h('div', { class: 'userbox' }, icon('user', 16), h('span', { title: S.user ? S.user.email : '' }, S.user ? S.user.email : ''), h('button', { class: 'btn sm', onClick: logout, title: 'Se déconnecter' }, 'Déconnexion')));
   renderTabbar();
@@ -191,6 +190,7 @@ function renderTop() {
     const b = h('button', { class: 'pillbtn', type: 'button', onClick: () => openPeriod(b) }, icon('calendar', 17), periodText(), icon('right', 14));
     refs.top.append(b);
   }
+  refs.top.append(eyeButton({ cls: 'iconbtn top-eye', size: 20 }));   // masquer / afficher les montants (présentation) — sur chaque écran
 }
 
 let renderToken = 0;
@@ -254,9 +254,11 @@ function registerSW() {
 }
 
 (async function init() {
-  loadPrefs(); applyTheme(); applyPrivacy(); setLang(S.lang || 'fr');
+  loadPrefs(); applyAppearance(); applyPrivacy(); setLang(S.lang || 'fr');
   registerSW();
   watchRecovery();
+  initLock();   // verrouillage biométrique : l'écran reste masqué tant que Face ID (ou le code) n'a pas été vérifié
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch { /* ignoré */ }   // la session ne doit pas être effacée par le navigateur
   app.append(h('div', { class: 'loading' }, 'Chargement…'));
   let user;
   try { user = await ensureAuth({ offlineOk: true }); }
@@ -271,6 +273,7 @@ function registerSW() {
   let enhT; new MutationObserver(() => { clearTimeout(enhT); enhT = setTimeout(() => enhance(refs.scroll), 30); }).observe(refs.scroll, { childList: true, subtree: true });
   window.addEventListener('hashchange', route);
   route();
+  setTimeout(maybeOfferFaceId, 1500);
   await startSync();
   setInterval(() => { if (document.visibilityState === 'visible') renderNav(); }, 30000);
 
@@ -287,5 +290,6 @@ function registerSW() {
   document.addEventListener('keydown', (e) => {
     const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'n' && !document.querySelector('.overlay')) { e.preventDefault(); openTxForm(); }
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePrivacy(); }   // P : masquer / afficher les montants
   });
 })();

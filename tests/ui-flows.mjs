@@ -3,7 +3,7 @@
 import { devices } from 'playwright';
 import { launch } from './browser.mjs';
 import { buildMockDb } from './mockdata.mjs';
-import { installMockApi, makeSession, buildDist, serveDist, sessionInit } from './mock-api.mjs';
+import { installMockApi, makeSession, buildDist, serveDist, sessionInit, initSession } from './mock-api.mjs';
 
 const DIST = process.env.DIST_DIR || '/tmp/dist-flows';
 buildDist(DIST);
@@ -16,7 +16,7 @@ async function session(opts = {}, prefs = {}) {
   const ctx = await b.newContext(opts.device || { viewport: { width: 1440, height: 1000 } });
   const db = opts.db || buildMockDb();
   const api = await installMockApi(ctx, db);
-  await ctx.addInitScript(sessionInit, makeSession(), { lang: 'fr', displayCur: 'EUR', ...prefs });
+  await initSession(ctx, makeSession(), { lang: 'fr', displayCur: 'EUR', ...prefs });
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|Failed to fetch|favicon|status of 4/i.test(m.text())) p.errs.push(m.text().slice(0, 200)); });
@@ -138,9 +138,9 @@ try {
       ok(t.includes(sym), `18. devise d'affichage ${cur}`, t);
     }
     await p.selectOption('.prefsel[title="Devise d’affichage"]', 'EUR');
-    await p.click('.filebox button[title^="Masquer"]'); await p.waitForTimeout(200);
+    await p.click('.top [data-eye]'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => document.body.classList.contains('privacy')), '20. mode confidentialité (montants masqués)');
-    await p.click('.filebox button[title^="Afficher"]');
+    await p.click('.top [data-eye]');
     // saisie en USD
     await p.keyboard.press('n'); await p.waitForSelector('.modal');
     const curs = await text(p, '.modal .amount-row .seg button');

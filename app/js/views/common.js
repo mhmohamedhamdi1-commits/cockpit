@@ -2,6 +2,8 @@ import { h, icon, eur, money, num0, num2, curSym } from '../util.js';
 import { S } from '../state.js';
 import { iconOf, weight } from '../calc.js';
 
+// Pastille ronde d'une opération (icône de la catégorie, teintée selon l'activité) — liste « à la Revolut »
+export const txAvatar = (t) => h('span', { class: 'txav ' + t.activite, title: `${t.activite} · ${t.categorie}` }, iconOf(t));
 export const actDot = (a) => h('i', { class: 'adot ' + a, title: a });
 export const catChip = (t) => h('span', { class: 'chip' }, iconOf(t), t.categorie);
 export function amountEl(t, { showEur = true } = {}) {

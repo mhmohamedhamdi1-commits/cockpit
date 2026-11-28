@@ -1,7 +1,7 @@
 import { h, icon, eur, clear, pct, CURRENCIES } from '../util.js';
 import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit } from '../state.js';
 import { modal, field, select, confirmBox, segmented, toast, empty } from '../ui.js';
-import { applyTheme } from '../main.js';
+import { appearanceBlock } from '../theme.js';
 import { sb, isIOS, isStandalone } from '../supa.js';
 import { listFactors, addFactor, verifyFactor, removeFactor, changePassword, logout } from '../auth.js';
 import { exportExcel, importExcel, listRestorePoints, createRestorePoint, backToPoint, openHistory, backupsEnabled, listBackups, downloadBackup, restoreBackup } from '../data.js';
@@ -10,6 +10,8 @@ import { CONFIG } from '../../config.js';
 import { openLot } from './immo.js';
 import { LANGS, setLang } from '../i18n.js';
 import { isMine } from '../state.js';
+import { securityCard } from './security-settings.js';
+import { newsSettingsCard } from './news-settings.js';
 
 export function meta() { return { title: 'Paramètres', sub: 'Compte, notifications, données, taux et catégories', period: false, immoToggle: false }; }
 
@@ -68,13 +70,13 @@ export function render() {
   const pname = (id) => ((S.data.projets || []).find((p) => p.id === id) || {}).nom || '— sans projet —';
   const lotCard = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Lots immobiliers'), h('span', { class: 'sub' }, 'regroupés par projet (Immobilier)'), h('div', { class: 'right' }, h('button', { class: 'btn sm', onClick: () => openLot() }, icon('plus', 15), 'Lot'))),
     h('table', { class: 'tbl' }, h('tbody', null, S.lots.filter(isMine).map((l) => h('tr', { class: 'click', onClick: () => openLot(l) }, h('td', null, l.code), h('td', null, l.nom, h('span', { class: 'sub' }, pname(l.projetId))), h('td', { class: 'r num muted' }, l.loyer ? `${l.loyer} MAD` : ''))))));
-  const theme = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Apparence')),
+  const theme = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Langue et affichage')),
     h('div', { class: 'stack' },
       field('Langue', segmented(LANGS, S.lang || 'fr', (v) => { S.lang = v; savePrefs(); setLang(v); emit(); })),
       field('Devise d’affichage', segmented(CURRENCIES.map((c) => ({ value: c.code, label: c.code })), S.displayCur || 'EUR', async (v) => { S.displayCur = v; savePrefs(); const { reload } = await import('../state.js'); reload(); }), 'Les montants en euros sont convertis au taux du jour'),
-      field('Thème', segmented([{ value: 'auto', label: 'Automatique' }, { value: 'light', label: 'Clair' }, { value: 'dark', label: 'Sombre' }], S.theme, (v) => { S.theme = v; savePrefs(); applyTheme(); })),
       h('button', { class: 'btn ghost', onClick: async () => { const { resetLayout } = await import('../enhance.js'); resetLayout(); emit(); toast('Disposition des tableaux réinitialisée'); } }, 'Réinitialiser cartes repliées et ordre des colonnes')));
-  return [h('div', { class: 'row2e' }, accountCard(), notifCard()), dataCard(), installCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
+  const appearance = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Apparence'), h('span', { class: 'sub' }, 'mode et thème de couleur, propres à cet appareil')), appearanceBlock());
+  return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), newsSettingsCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
 }
 
 // ---------- Compte et sécurité ----------
@@ -124,7 +126,7 @@ const NOTIFS = [
   ['factures', 'Factures en retard / à envoyer'], ['jours', 'Jours travaillés en fin de mois (17 h)'], ['loyers', 'Loyers en retard / à encaisser'],
   ['saisie', 'Rappel de saisie (20 h)'], ['recurrents', 'Opérations récurrentes à générer'], ['releve', 'Relevé de soldes de fin de mois'],
   ['echeances', 'Échéances (URSSAF, impôts, CFE…)'], ['provision', 'Montant à mettre de côté après une facture payée'],
-  ['elec', 'Facture d’électricité de l’immeuble (du 1er au 3 du mois)'], ['imports', 'Opérations importées à valider (lundi)'], ['declarations', 'Échéances de déclaration des entreprises'],
+  ['elec', 'Facture d’électricité de l’immeuble (du 1er au 3 du mois)'], ['imports', 'Opérations importées à valider (lundi)'], ['declarations', 'Échéances de déclaration des entreprises'], ['actus', 'Briefing du matin (politique, sport, finance…)'],
 ];
 function notifCard() {
   const P = Object.fromEntries(S.data.params.map((p) => [p.cle, p.valeur]));

@@ -134,4 +134,7 @@ export const DEFAULT_PARAMS = [
   ['notif_elec_fin', '3', 'Dernier jour du mois du rappel d\'électricité'],
   ['notif_imports', 'Oui', 'Rappeler les opérations importées en attente de validation'],
   ['notif_declarations', 'Oui', 'Rappeler les échéances de déclaration et de paiement des entreprises'],
+  ['notif_actus', 'Oui', 'Briefing du matin : politique, sport, finance… liés à tes projets'],
+  ['actus_categories', 'politique,sport,finance,immobilier,fiscalite,maroc,tech', 'Catégories du briefing du matin'],
+  ['actus_interets', 'LVMH, luxe, Maroc, immobilier, micro-entreprise, URSSAF, impôt sur le revenu, loi de finances, CAC 40, intelligence artificielle, football', 'Mots-clés qui font remonter un article dans le briefing'],
 ];

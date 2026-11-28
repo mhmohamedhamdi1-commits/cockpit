@@ -6,7 +6,7 @@
 import { devices } from 'playwright';
 import { launch } from './browser.mjs';
 import { buildMockDb } from './mockdata.mjs';
-import { installMockApi, makeSession, buildDist, serveDist, sessionInit } from './mock-api.mjs';
+import { installMockApi, makeSession, buildDist, serveDist, sessionInit, initSession } from './mock-api.mjs';
 
 const quick = process.argv.includes('--quick');
 const DIST = process.env.DIST_DIR || '/tmp/dist-ui';
@@ -16,14 +16,14 @@ const APP = srv.url;
 const session = makeSession();
 const b = await launch();
 let fail = 0;
-const routes = ['dashboard', 'ops', 'imports', 'entreprise', 'immo', 'wealth', 'bourse', 'impot', 'goals', 'recurring', 'settings'];
+const routes = ['dashboard', 'ops', 'imports', 'entreprise', 'immo', 'wealth', 'bourse', 'impot', 'goals', 'news', 'recurring', 'settings'];
 const matrix = quick ? [['bureau', { viewport: { width: 1440, height: 900 } }, 'fr', 'EUR']]
   : [['bureau', { viewport: { width: 1440, height: 900 } }, 'fr', 'EUR'], ['bureau', { viewport: { width: 1440, height: 900 } }, 'en', 'MAD'], ['bureau', { viewport: { width: 1440, height: 900 } }, 'ar', 'USD'], ['iphone', devices['iPhone 14'], 'fr', 'GBP'], ['iphone', devices['iPhone 14'], 'en', 'CHF']];
 for (const [dev, opts, lang, cur] of matrix) {
   const ctx = await b.newContext(opts);
   const db = buildMockDb();
   await installMockApi(ctx, db);
-  await ctx.addInitScript(sessionInit, session, { lang, displayCur: cur });
+  await initSession(ctx, session, { lang, displayCur: cur });
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
