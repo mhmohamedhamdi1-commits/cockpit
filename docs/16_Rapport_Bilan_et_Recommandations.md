@@ -33,7 +33,7 @@
 4. **Marche partout, même hors ligne :** iPhone, PC et web avec la même base, synchronisation en temps réel, saisie hors connexion envoyée au retour du réseau.
 5. **Gestion locative complète :** quittances et retards de loyers, relances SMS/WhatsApp en arabe, rappels (électricité, URSSAF, déclarations), lien d’invitation en lecture seule pour un associé.
 6. **Pilotage :** santé financière notée, comparaisons France / Maroc / monde, objectifs, simulateur d’impôt, briefing d’actualités du matin, mode présentation (montants masqués), FR / EN / AR.
-7. **Coût : 0 € par mois** (Supabase gratuit, Cloudflare Pages). Environ 430 contrôles automatiques à chaque version.
+7. **Coût : 0 € par mois** (Supabase gratuit, Cloudflare Pages). Plus de 450 contrôles automatiques à chaque version.
 8. **Nouveau aujourd’hui :** des recommandations personnalisées et expliquées, avec un assistant IA gratuit.
 
 ### Points faibles (honnêtement)
@@ -198,9 +198,9 @@ Selon les hypothèses de l’application (rendement moyen d’environ 6 % par an
 | Tests du moteur de recommandations (plan, analystes, IPO, annonces, zones, IA) | 14/14 |
 | Base de données : cache des recommandations et clé d’IA illisible, MFA exigée | 2/2 |
 | Interface Recommandations + relevé + comptes (ordinateur, iPhone, mode sombre) | 67/67 |
-| Tests unitaires de l’application (PGlite, calculs, imports, impôt…) | 172+ réussis, 0 échec |
+| Tests unitaires de l’application (PGlite, calculs, imports, impôt…) | 174 réussis (4 ignorés volontairement), 0 échec |
 | Parcours d’interface existants (opérations, design, glisser pour supprimer, verrouillage, actualités, impôt, entreprise, imports) | Tous verts |
-| De bout en bout sur la vraie base DEV (comptes jetables) : avis d’analystes réels, 76 valeurs analysées, 22 IPO, clé d’IA invalide refusée | 18/18 |
+| De bout en bout sur les vraies bases DEV puis PRODUCTION (comptes jetables supprimés à la fin) : avis d’analystes réels, 76 valeurs analysées, 22 IPO, clé d’IA invalide refusée | 18/18 en dev, 18/18 en production |
 
 ## 9. À toi de jouer
 

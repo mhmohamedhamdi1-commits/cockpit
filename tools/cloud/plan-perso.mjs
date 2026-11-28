@@ -8,9 +8,10 @@ import IMMO from '../../app/js/reco-immo-data.js';
 
 const env = loadEnv();
 const q = async (s) => { const r = await sql(env, s); if (!Array.isArray(r)) throw new Error(JSON.stringify(r).slice(0, 300)); return r; };
-const users = await q(`select id, email from auth.users where email not like '%@cockpit.test' order by created_at`);
-if (users.length !== 1) { console.log('Utilisateurs réels :', users.length, '— arrêt (attendu : 1).'); process.exit(1); }
-const U = users[0].id;
+// compte analysé : OWNER_ID du .env s'il existe, sinon le compte réel qui a le plus d'opérations
+const users = await q(`select u.id, (select count(*) from public.tx t where t.user_id = u.id)::int n from auth.users u where u.email not like '%@cockpit.test' order by n desc`);
+const U = env.OWNER_ID && users.some((x) => x.id === env.OWNER_ID) ? env.OWNER_ID : (users[0] || {}).id;
+if (!U) { console.log('Aucun compte réel.'); process.exit(1); }
 const today = new Date().toISOString().slice(0, 10), cur = today.slice(0, 7);
 const addM = (k, n) => { const d = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const from = addM(cur, -12), to = addM(cur, -1);
