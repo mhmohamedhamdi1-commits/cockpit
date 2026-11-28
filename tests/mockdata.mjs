@@ -145,3 +145,19 @@ export function demoMarches() {
   return [{ code: '^FCHI', label: 'CAC 40', prix: 8156.09, veille: 8044.84, devise: 'EUR', maj }, { code: '^GSPC', label: 'S&P 500', prix: 7100.2, veille: 7150.5, devise: 'USD', maj },
     { code: '^IXIC', label: 'Nasdaq', prix: 24129.5, veille: 23879.2, devise: 'USD', maj }, { code: 'EURMAD=X', label: 'EUR/MAD', prix: 10.961, veille: 10.9, devise: 'MAD', maj }, { code: 'EURUSD=X', label: 'EUR/USD', prix: 1.0939, veille: 1.0972, devise: 'USD', maj }];
 }
+
+// Recommandations : consensus d'analystes, idées et IPO fictifs (fonction « bourse », actions analysts / ideas / ipos)
+const an = (symbole, nom, prix, cible, n, m, haut52, extra = {}) => ({ symbole, nom, devise: extra.devise || 'EUR', place: '', prix, cible, cibleHaute: cible * 1.2, cibleBasse: cible * 0.8, nbAnalystes: n, reco: m <= 2 ? 'buy' : m <= 3 ? 'hold' : 'sell', recoMoyenne: m,
+  tendance: { achatFort: 3, achat: 10, conserver: 5, vente: 1, venteForte: 0 }, haut52, bas52: prix * 0.8, per: 22, rendementDiv: 0.015, marge: extra.marge ?? 0.12, croissanceCA: extra.croissanceCA ?? 0.06, secteur: extra.secteur || 'Industrials' });
+export const MOCK_ANALYSTS = [
+  an('AIR.PA', 'Airbus SE', 194.36, 215, 24, 1.9, 200),
+  an('GOOGL', 'Alphabet Inc.', 310.2, 330, 50, 1.6, 320, { devise: 'USD', secteur: 'Communication Services' }),
+  an('MC.PA', 'LVMH Moët Hennessy Louis Vuitton', 400.95, 487.5, 27, 2.0, 560, { secteur: 'Consumer Cyclical' }),
+  an('NKE', 'Nike, Inc.', 62, 82, 33, 2.1, 98, { devise: 'USD', secteur: 'Consumer Cyclical' }),
+  an('ASML.AS', 'ASML Holding', 640, 820, 30, 1.7, 700, { secteur: 'Technology' }),
+  an('TEP.PA', 'Teleperformance', 70, 60, 15, 3.6, 120, { secteur: 'Industrials' }),
+  an('KER.PA', 'Kering', 180, 200, 22, 2.9, 260, { secteur: 'Consumer Cyclical' }),
+];
+export const MOCK_IPOS = { maj: new Date().toISOString(), source: 'Nasdaq (calendrier des IPO, Nasdaq + NYSE)',
+  recentes: [{ symbole: 'ANT', nom: 'Anthropic, PBC', place: 'NASDAQ Global Select', prixIntro: 83, montant: 81.34e9, date: '2026-11-19', prix: 101, perf: 101 / 83 - 1 }, { symbole: 'TINY', nom: 'Tiny Bio Inc.', place: 'NASDAQ Capital', prixIntro: 4, montant: 8e6, date: '2026-11-10', prix: 2.5, perf: -0.375 }],
+  aVenir: [{ symbole: 'NEWC', nom: 'NewCo Robotics', place: 'NYSE', fourchette: '18.00-20.00', montant: 450e6, date: '2026-12-04' }], deposees: [] };

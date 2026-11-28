@@ -266,3 +266,12 @@ function entreprisesBlock(ents, mod) {
         h('td', { class: 'r num' }, E(e.ca || 0)), h('td', { class: 'r num' }, E((e.bnc || 0) + (e.bic || 0))), h('td', { class: 'r num' }, E(e.salaireNetImposable || 0)), h('td', { class: 'r num' }, E(e.dividendesBruts || 0)))))));
   return wrap;
 }
+
+// Tranche marginale estimée de l'année en cours (utilisée par les recommandations : intérêt du PER). null si incalculable.
+export function tmiEstimee() {
+  try {
+    loadTable(); loadEntreprise();
+    const { res } = compute(curYear());
+    return res && typeof res.tmi === 'number' ? res.tmi : null;
+  } catch { return null; }
+}

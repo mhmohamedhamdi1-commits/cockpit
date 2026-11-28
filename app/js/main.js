@@ -23,6 +23,7 @@ import * as imports from './views/imports.js';
 import * as impot from './views/impot.js';
 import * as goals from './views/goals.js';
 import * as news from './views/news.js';
+import * as reco from './views/reco.js';
 
 const ROUTES = {
   dashboard: { label: 'Tableau de bord', ic: 'dash', v: dashboard },
@@ -32,6 +33,7 @@ const ROUTES = {
   immo: { label: 'Immobilier', ic: 'building', v: immo },
   wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
   bourse: { label: 'Bourse', ic: 'trend', v: bourse },
+  reco: { label: 'Recommandations', ic: 'bulb', v: reco },
   impot: { label: 'Impôt', ic: 'percent', v: impot },
   goals: { label: 'Objectifs', ic: 'target', v: goals },
   news: { label: 'Actualités', ic: 'newspaper', v: news },

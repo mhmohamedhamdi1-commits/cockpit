@@ -23,7 +23,7 @@ function lastAndPrev(compte) {
 function openSnapshotForm() {
   const date = h('input', { type: 'date', value: S.today });
   const accs = [...S.data.accounts].sort((a, b) => a.ordre - b.ordre);
-  const inputs = accs.map((a) => { const [l] = lastAndPrev(a.nom); return { a, el: h('input', { type: 'text', inputmode: 'decimal', placeholder: l ? num2(l.solde).replace(/ /g, ' ') : '0', value: '', class: 'num', style: { textAlign: 'right' } }), last: l }; });
+  const inputs = accs.map((a) => { const [l] = lastAndPrev(a.nom); return { a, el: h('input', { type: 'text', inputmode: 'decimal', placeholder: l ? num2(l.solde).replace(/ /g, ' ') : '0', value: '', class: 'num', 'aria-label': `Solde ${a.nom}` }), last: l }; });
   const tot = h('b', { class: 'num' });
   const upd = () => { tot.textContent = eur(sum(inputs, (x) => { const v = x.el.value.trim() === '' ? (x.last ? x.last.solde : 0) : parseAmount(x.el.value); return v * rate(x.a.devise); })); };
   inputs.forEach((x) => x.el.addEventListener('input', upd)); upd();
@@ -38,8 +38,11 @@ function openSnapshotForm() {
     if (!list.length) return toast('Saisis au moins un solde.', 'error');
     if (await ops(list, 'Relevé enregistré')) m.close();
   };
-  const m = modal({ title: 'Nouveau relevé de soldes', sub: 'Laisse vide un compte inchangé : le dernier solde est reporté', width: 560,
-    body: [field('Date du relevé', date), h('table', { class: 'tbl' }, h('tbody', null, inputs.map((x) => h('tr', null, h('td', null, x.a.nom, h('span', { class: 'sub' }, `${x.a.dispo === 'Oui' ? 'Disponible' : 'Bloqué / placé'}${x.last ? ` · dernier : ${money(x.last.solde, x.a.devise, 2)}` : ''}`)), h('td', { style: { width: '170px' } }, x.el), h('td', { class: 'muted', style: { width: '42px' } }, curSym(x.a.devise))))))],
+  const m = modal({ title: 'Nouveau relevé de soldes', sub: 'Laisse vide un compte inchangé : le dernier solde est reporté', width: 520,
+    body: [field('Date du relevé', date), h('div', { class: 'relist' }, inputs.map((x) => h('label', { class: 'relrow' },
+      h('span', { class: 'rel-name' }, h('b', null, x.a.nom),
+        h('small', null, h('i', { class: 'rel-dot ' + (x.a.dispo === 'Oui' ? 'ok' : 'lock') }), x.a.dispo === 'Oui' ? 'Disponible' : 'Bloqué', x.last ? ` · dernier ${money(x.last.solde, x.a.devise, 2)}` : '')),
+      h('span', { class: 'rel-amt' + (curSym(x.a.devise).length > 1 ? ' long' : '') }, x.el, h('em', null, curSym(x.a.devise))))))],
     footer: [h('span', null, 'Total : ', tot), h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary lg', onClick: go }, 'Enregistrer le relevé')] });
 }
 
@@ -49,17 +52,23 @@ function openAccounts() {
   const box = h('div');
   const draw = () => {
     clear(box);
-    box.append(h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Compte'), h('th', null, 'Devise'), h('th', null, 'Disponible ?'), h('th', null))),
-      h('tbody', null, rows.map((r, i) => {
-        const n = h('input', { type: 'text', value: r.nom, placeholder: 'Nom du compte' }); n.addEventListener('input', () => { r.nom = n.value; });
-        const d = select(CUR_CODES, r.devise); d.addEventListener('change', () => { r.devise = d.value; });
-        const v = select([{ value: 'Oui', label: 'Oui' }, { value: 'Non', label: 'Non (bloqué / placé)' }], r.dispo); v.addEventListener('change', () => { r.dispo = v.value; });
-        return h('tr', null, h('td', null, n), h('td', { style: { width: '90px' } }, d), h('td', { style: { width: '190px' } }, v),
-          h('td', null, h('button', { class: 'btn sm ghost danger', onClick: () => { if (r.id) removed.push(r.id); rows.splice(i, 1); draw(); } }, icon('trash', 14))));
-      }))), h('button', { class: 'btn sm', style: { marginTop: '10px' }, onClick: () => { rows.push({ id: 0, nom: '', devise: 'EUR', dispo: 'Oui', ordre: rows.length + 1 }); draw(); } }, icon('plus', 14), 'Ajouter un compte'));
+    box.append(h('div', { class: 'acclist' }, h('div', { class: 'acc-head', 'aria-hidden': 'true' }, h('span', null, 'Compte'), h('span', null, 'Devise'), h('span', null, 'Disponible'), h('span')),
+      rows.map((r, i) => {
+        const n = h('input', { type: 'text', value: r.nom, placeholder: 'Nom du compte', 'aria-label': 'Nom du compte' }); n.addEventListener('input', () => { r.nom = n.value; });
+        const d = select(CUR_CODES, r.devise, { 'aria-label': 'Devise' }); d.addEventListener('change', () => { r.devise = d.value; });
+        // Disponible : Oui / Non (un compte « Non » = épargne bloquée ou placée, exclue du disponible)
+        const seg = h('div', { class: 'seg sm acc-dispo', role: 'radiogroup', 'aria-label': 'Disponible ?' }, ['Oui', 'Non'].map((v) => {
+          const btn = h('button', { type: 'button', role: 'radio', class: r.dispo === v ? 'on' : '', 'aria-checked': String(r.dispo === v), title: v === 'Oui' ? 'Argent disponible' : 'Bloqué / placé' }, v);
+          btn.addEventListener('click', () => { r.dispo = v; seg.querySelectorAll('button').forEach((x) => { const on = x === btn; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); });
+          return btn;
+        }));
+        return h('div', { class: 'accrow' }, h('div', { class: 'acc-name' }, n), d, seg,
+          h('button', { type: 'button', class: 'btn sm ghost danger acc-del', 'aria-label': `Supprimer ${r.nom || 'ce compte'}`, onClick: () => { if (r.id) removed.push(r.id); rows.splice(i, 1); draw(); } }, icon('trash', 14)));
+      })), h('button', { class: 'btn sm', style: { marginTop: '10px' }, onClick: () => { rows.push({ id: 0, nom: '', devise: 'EUR', dispo: 'Oui', ordre: rows.length + 1 }); draw(); } }, icon('plus', 14), 'Ajouter un compte'),
+      h('div', { class: 'note', style: { marginTop: '10px' } }, 'Disponible « Non » = argent bloqué ou placé (caution, épargne bloquée…) : compté dans le patrimoine, pas dans le disponible.'));
   };
   draw();
-  const m = modal({ title: 'Mes comptes', width: 640, body: [box],
+  const m = modal({ title: 'Mes comptes', width: 600, body: [box],
     footer: [h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary lg', onClick: async () => {
       const list = removed.map((id) => del('account', id));
       rows.filter((r) => r.nom.trim()).forEach((r, i) => list.push(upsert('account', { ...r, nom: r.nom.trim(), ordre: i + 1 })));
