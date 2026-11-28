@@ -56,6 +56,8 @@ export function inputs() {
 export function plan() { const x = inputs(); return { ...x, p: planArgent(x.i) }; }
 
 // Carte « Ton argent » pour le tableau de bord
+// Action du moment (la première qui n'est pas déjà « OK ») : affichée dans « À faire » sur l'accueil
+export function topAction() { try { return plan().p.actions.find((y) => y.kind !== 'good') || null; } catch { return null; } }
 export function dashboardCard() {
   let x; try { x = plan(); } catch { return null; }
   const a = x.p.actions.find((y) => y.kind !== 'good') || x.p.actions[0];

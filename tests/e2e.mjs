@@ -80,6 +80,8 @@ async function login(p, u = T1) {
   await p.fill('input.otp', totp(u.secret));
   await p.waitForSelector('.page', { timeout: 30000 });
 }
+// affichage simple (par défaut) : déplie les réglages / analyses repliés de l'écran courant
+const showAdv = async (p) => { await p.waitForSelector('.page .card'); const b = await p.$('.advtoggle[aria-expanded="false"]'); if (b) { await b.click(); await p.waitForTimeout(300); } };
 const waitText = (p, text, timeout = 15000) => p.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout });
 const waitNoText = (p, text, timeout = 15000) => p.waitForFunction((t) => !document.body.innerText.includes(t), text, { timeout });
 async function newTx(p, { amount, label, mobile }) {
@@ -117,7 +119,8 @@ await step('Les 7 écrans s’affichent sans erreur avec les vraies données (PC
     assert.deepEqual(d.page.errors, [], d.name + ' erreurs JS');
   }
   await A.page.goto(APP + '/#/ops');
-  await A.page.selectOption('.filters select >> nth=0', '');
+  await A.page.waitForSelector('.page .card');
+  if (await A.page.$('.filters:not([hidden]) select')) await A.page.selectOption('.filters select >> nth=0', '');
   const txt = await A.page.innerText('.page');
   assert.ok(/opérations?/.test(txt));
 });
@@ -192,6 +195,7 @@ await step('Suppression sur un appareil → disparaît de l’autre ; récupéra
   await A.page.fill('input[type=search]', `E2E café ${tag}`);
   await waitText(A.page, 'Aucune opération', 20000);
   await A.page.goto(APP + '/#/settings');
+  await showAdv(A.page);
   await A.page.click('text=Historique des modifications');
   await A.page.waitForSelector('text=Suppression · Opération');
   await A.page.click('tr:has-text("Suppression · Opération") >> text=Récupérer');
@@ -205,7 +209,8 @@ const closeModals = async (p) => { for (let i = 0; i < 4 && await p.$('.overlay'
 await step('Export Excel complet depuis l’application, relu sans erreur', async () => {
   await closeModals(A.page);
   await A.page.goto(APP + '/#/settings');
-  const [dl] = await Promise.all([A.page.waitForEvent('download'), A.page.click('text=Exporter en Excel')]);
+  await showAdv(A.page);
+  const [dl] = await Promise.all([A.page.waitForEvent('download'), A.page.click('.page >> text=Exporter en Excel')]);
   const file = '/tmp/e2e-export.xlsx'; await dl.saveAs(file);
   const r = parseWorkbook(XLSX, fs.readFileSync(file));
   assert.deepEqual(r.errors, []);
@@ -306,6 +311,7 @@ await step('Nouvel utilisateur par l’interface : inscription, code de sécurit
 await step('Taux de change réel affiché et appliqué aux nouvelles opérations en MAD', async () => {
   await A.page.keyboard.press('Escape');
   await A.page.goto(APP + '/#/settings');
+  await showAdv(A.page);
   await waitText(A.page, 'Taux réel du');
   const [fx] = await sql(env, "select rate from public.fx_rates where pair = 'MAD/EUR' order by date desc limit 1");
   const { error } = await T1.client.rpc('apply_ops', { p_ops: [{ e: 'tx', op: 'upsert', item: { date: new Date().toISOString().slice(0, 10), activite: 'Immobilier', sens: 'Revenu', categorie: 'Loyer', montant: 1000, devise: 'MAD', libelle: `E2E taux ${tag}` } }] });

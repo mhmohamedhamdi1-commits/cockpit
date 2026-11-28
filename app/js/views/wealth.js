@@ -1,11 +1,12 @@
 import { h, icon, eur, money, pct, fmtDate, sum, clear, monthLabel, parseAmount, num2, CUR_CODES, curSym } from '../util.js';
-import { S, ops, upsert, del, rateToEur } from '../state.js';
+import { S, ops, upsert, del, rateToEur, isSimple } from '../state.js';
 import { lineChart } from '../charts.js';
 import { modal, field, select, confirmBox, empty, toast } from '../ui.js';
 import { kpi, delta } from './common.js';
 import { portfolioNow, ensureQuotes, valueAt, netWorthParts, eligibleAccounts, comptesAt } from '../market.js';
 import { donut, PALETTE } from '../charts.js';
 
+export function advLabel() { return 'la répartition du patrimoine'; }
 export function meta() { return { title: 'Patrimoine', sub: 'Soldes de tes comptes à chaque relevé', immoToggle: false }; }
 
 const rate = (cur) => rateToEur(cur);
@@ -126,5 +127,6 @@ export function render() {
   const items = classes.map(([label, value], i) => ({ label, value, color: PALETTE[i % PALETTE.length] }));
   const allocCard = items.length ? h('div', { class: 'card' }, h('header', null, h('h2', null, 'Répartition du patrimoine'), h('span', { class: 'sub' }, 'par classe d’actifs, immobilier compté à ma part (valeur estimée ou prix de revient)')),
     h('div', { class: 'alloc' }, donut(items, { center: eur(nwp.global) }), h('div', { class: 'legendv' }, items.map((i) => h('div', null, h('i', { style: { background: i.color } }), h('span', null, i.label), h('b', { class: 'num' }, pct(i.value / (nwp.global || 1)) + ' · ' + eur(i.value))))))) : null;
+  if (isSimple()) { if (allocCard) allocCard.classList.add('adv'); return [kpis, tbl, chart, allocCard]; }
   return [kpis, chart, allocCard, tbl];
 }

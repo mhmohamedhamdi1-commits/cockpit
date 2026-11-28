@@ -11,7 +11,7 @@ const srv = await serveDist(Number(arg('port', 8796)), DIST);
 const b = await launch();
 const ctx = await b.newContext(mobile ? devices['iPhone 14'] : { viewport: { width: 1440, height: Number(arg('h', 2600)) } });
 const db = buildMockDb(); await installMockApi(ctx, db);
-await initSession(ctx, makeSession(), { lang: arg('lang', 'fr'), displayCur: arg('cur', 'EUR'), activity: arg('act', 'Tout'), ...(arg('theme', '') ? { theme: arg('theme') } : {}), ...(arg('tc', '') ? { themeColor: arg('tc') } : {}), ...(arg('privacy', '') ? { privacy: true } : {}) });
+await initSession(ctx, makeSession(), { uiMode: arg('ui', 'simple'), lang: arg('lang', 'fr'), displayCur: arg('cur', 'EUR'), activity: arg('act', 'Tout'), ...(arg('theme', '') ? { theme: arg('theme') } : {}), ...(arg('tc', '') ? { themeColor: arg('tc') } : {}), ...(arg('privacy', '') ? { privacy: true } : {}) });
 const p = await ctx.newPage(); const errs = [];
 p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|Failed to fetch|favicon/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
 await p.goto(srv.url + '/'); await p.waitForSelector('.page .card', { timeout: 20000 });

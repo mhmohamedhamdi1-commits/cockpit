@@ -1,5 +1,5 @@
 import { h, icon, eur, clear, pct, CURRENCIES } from '../util.js';
-import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit } from '../state.js';
+import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit, isSimple } from '../state.js';
 import { modal, field, select, confirmBox, segmented, toast, empty } from '../ui.js';
 import { appearanceBlock } from '../theme.js';
 import { sb, isIOS, isStandalone } from '../supa.js';
@@ -13,6 +13,7 @@ import { isMine } from '../state.js';
 import { securityCard } from './security-settings.js';
 import { newsSettingsCard } from './news-settings.js';
 
+export function advLabel() { return 'les réglages avancés (données, actualités, paramètres, catégories)'; }
 export function meta() { return { title: 'Paramètres', sub: 'Compte, notifications, données, taux et catégories', period: false, immoToggle: false }; }
 
 function paramInput(label, key, { pctMode = false, step = 'any', hint, type = 'number' } = {}) {
@@ -76,6 +77,10 @@ export function render() {
       field('Devise d’affichage', segmented(CURRENCIES.map((c) => ({ value: c.code, label: c.code })), S.displayCur || 'EUR', async (v) => { S.displayCur = v; savePrefs(); const { reload } = await import('../state.js'); reload(); }), 'Les montants en euros sont convertis au taux du jour'),
       h('button', { class: 'btn ghost', onClick: async () => { const { resetLayout } = await import('../enhance.js'); resetLayout(); emit(); toast('Disposition des tableaux réinitialisée'); } }, 'Réinitialiser cartes repliées et ordre des colonnes')));
   const appearance = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Apparence'), h('span', { class: 'sub' }, 'mode et thème de couleur, propres à cet appareil')), appearanceBlock());
+  if (isSimple()) {
+    const adv = (el) => { if (el) el.classList.add('adv'); return el; };
+    return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), adv(newsSettingsCard()), adv(general), adv(fisc), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
+  }
   return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), newsSettingsCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
 }
 

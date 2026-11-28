@@ -66,7 +66,7 @@ export function confirmTyped(message, expected, { ok = 'Supprimer définitivemen
 }
 
 // ---------- Popover ----------
-export function popover(anchor, content, { align = 'left' } = {}) {
+export function popover(anchor, content, { align = 'left', up = false } = {}) {
   document.querySelectorAll('.pop').forEach((p) => p.remove());
   const p = h('div', { class: 'pop' }, content);
   document.body.append(p);
@@ -74,7 +74,7 @@ export function popover(anchor, content, { align = 'left' } = {}) {
   const pw = p.offsetWidth;
   let left = align === 'right' ? r.right - pw : r.left;
   left = Math.max(10, Math.min(left, window.innerWidth - pw - 10));
-  p.style.left = left + 'px'; p.style.top = (r.bottom + 8) + 'px';
+  p.style.left = left + 'px'; p.style.top = (up ? Math.max(10, r.top - p.offsetHeight - 8) : r.bottom + 8) + 'px';
   const off = (e) => { if (!p.contains(e.target) && !anchor.contains(e.target)) { p.remove(); document.removeEventListener('mousedown', off, true); } };
   setTimeout(() => document.addEventListener('mousedown', off, true), 0);
   p.close = () => { p.remove(); document.removeEventListener('mousedown', off, true); };

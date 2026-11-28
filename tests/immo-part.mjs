@@ -43,7 +43,7 @@ await ctx.route(`${SB}/**`, async (route) => {
 });
 await ctx.addInitScript(([s, m]) => {
   localStorage.setItem('cockpit-auth', JSON.stringify(s));
-  if (!localStorage.getItem('cockpit.prefs.v1')) localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ lang: 'fr', displayCur: 'MAD', period: { from: m, to: m }, immoView: 'mine', immoProjet: '' }));
+  if (!localStorage.getItem('cockpit.prefs.v1')) localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ uiMode: 'complet', lang: 'fr', displayCur: 'MAD', period: { from: m, to: m }, immoView: 'mine', immoProjet: '' }));
 }, [session, month]);
 const p = await ctx.newPage();
 const errs = []; p.on('pageerror', (e) => errs.push(e.message));
@@ -103,7 +103,7 @@ await ctx2.route(`${SB}/**`, async (route) => {
 });
 await ctx2.addInitScript(([s, m]) => {
   localStorage.setItem('cockpit-auth', JSON.stringify(s));
-  localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ lang: 'fr', displayCur: 'MAD', period: { from: m, to: m }, immoView: 'full', immoProjet: '', activity: 'Tout' }));
+  localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ uiMode: 'complet', lang: 'fr', displayCur: 'MAD', period: { from: m, to: m }, immoView: 'full', immoProjet: '', activity: 'Tout' }));
 }, [session, month]);
 const p2 = await ctx2.newPage();
 const errs2 = []; p2.on('pageerror', (e) => errs2.push(e.message));

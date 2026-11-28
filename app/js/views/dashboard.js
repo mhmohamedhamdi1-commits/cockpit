@@ -1,9 +1,9 @@
 import { h, icon, eur, pct, monthLong, monthLabel, addMonths, monthsBetween, sum, fmtDate, daysBetween, mad, num0, monthShort } from '../util.js';
-import { S, todayMonth, ops, action, upsert, setParam } from '../state.js';
+import { S, todayMonth, ops, action, upsert, setParam, isSimple } from '../state.js';
 import { txs, summarize, prevPeriod, seriesByBucket, topCategories, eurOf, buckets, bucketOf, groupOf, byDateDesc } from '../calc.js';
 import * as core from '../core.js';
 import { barChart, spark, barList, seriesChart, scoreRing, donut, PALETTE } from '../charts.js';
-import { segmented, modal, confirmBox } from '../ui.js';
+import { segmented, modal, confirmBox, pill } from '../ui.js';
 import { partOf, isMine, savePrefs, emit, immoProjets, entreprises, assocOpts } from '../state.js';
 import { empty } from '../ui.js';
 import { portfolioNow, ensureQuotes, sectorOf, netWorthParts, comptesAt, valueAt } from '../market.js';
@@ -12,11 +12,12 @@ import { openTxForm } from '../txform.js';
 import { swipeTxRow } from '../swipe.js';
 import { actDot, catChip, amountEl, kpi, delta, natureBadge, txAvatar } from './common.js';
 import { eyeButton, themeById } from '../theme.js';
-import { dashboardCard as recoCard } from './reco.js';
+import { dashboardCard as recoCard, topAction } from './reco.js';
 
+export function advLabel() { return 'l’analyse détaillée (santé, trésorerie, comparaisons, suivi mensuel)'; }
 export function meta() {
   const sub = { Tout: 'Perso + Immobilier (tes parts) — l’entreprise est suivie à part, jamais additionnée', Perso: 'Ta vie courante', Entreprise: 'Activité de l’entreprise (100 % de l’entreprise)', Immobilier: 'Immobilier — tes parts des projets', Bourse: 'Ton portefeuille valorisé aux cours du marché' };
-  return { title: 'Tableau de bord', sub: sub[S.activity] || sub.Tout, activity: true, immoToggle: false };
+  return { title: isSimple() ? 'Accueil' : 'Tableau de bord', sub: sub[S.activity] || sub.Tout, activity: true, immoToggle: false };
 }
 
 // ---------- alertes (logique partagée avec les notifications : core.js) ----------
@@ -78,12 +79,12 @@ export function render() {
     kpi({ title: 'Dépenses', ic: 'up', value: eur(sm.dep), spark: spark(pts.map((p) => p.dep)), sub: [delta(sm.dep, prev.dep, { inverse: true }), vs] }),
     kpi({ title: 'Résultat net', ic: 'wallet', value: h('span', { class: sm.res >= 0 ? '' : 'neg' }, (sm.res > 0 ? '+' : '') + eur(sm.res)), spark: spark(pts.map((p) => p.res)),
       sub: [sm.rate != null ? h('span', { class: 'delta ' + (sm.rate >= 0.2 ? 'good' : sm.rate >= 0 ? 'flat' : 'bad') }, `Épargne ${pct(sm.rate)}`) : null, delta(sm.res, prev.res)] }),
-    kpi({ title: 'Investi', ic: 'chart', value: eur(sm.inv), sub: [h('span', null, S.activity === 'Tout' ? 'Bourse, apports immobilier…' : 'Hors résultat')] }));
+    isSimple() ? null : kpi({ title: 'Investi', ic: 'chart', value: eur(sm.inv), sub: [h('span', null, S.activity === 'Tout' ? 'Bourse, apports immobilier…' : 'Hors résultat')] }));
 
   // Graphique
   const chartCard = h('div', { class: 'card' },
     h('header', null, h('h2', null, S.chartType === 'evol' ? 'Évolution' : 'Revenus et dépenses'), h('span', { class: 'sub' }, ser.mode === 'm' ? 'par mois' : ser.mode === 'q' ? 'par trimestre' : 'par année')),
-    h('div', { class: 'chartctl' },
+    isSimple() ? null : h('div', { class: 'chartctl' },
       segmented([{ value: 'auto', label: 'Auto' }, { value: 'm', label: 'Mois' }, { value: 'q', label: 'Trim.' }, { value: 'y', label: 'Année' }], S.chartGran || 'auto', (v) => { S.chartGran = v; savePrefs(); emit(); }, 'sm'),
       segmented([{ value: 'bar', label: 'Barres' }, { value: 'line', label: 'Courbes' }, { value: 'area', label: 'Aires' }, { value: 'evol', label: 'Évolution' }], S.chartType || 'bar', (v) => { S.chartType = v; savePrefs(); emit(); }, 'sm')),
     list.length ? mainChart(pts, ser.mode) : empty('Aucune opération sur cette période', 'Change la période ou ajoute une opération.'));
@@ -127,11 +128,22 @@ export function render() {
   const c5 = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Dernières opérations'), h('div', { class: 'right' }, h('a', { class: 'btn sm ghost', href: '#/ops' }, 'Tout voir', icon('right', 14)))),
     recent.length ? h('table', { class: 'tbl txlist' }, h('tbody', null, recent.map((t) =>
       swipeTxRow(h('tr', { class: 'click' + (t._pending ? ' pending' : ''), onClick: () => openTxForm(t) },
-        h('td', { class: 'c-lib' }, h('span', { class: 'lib' }, txAvatar(t), h('span', { class: 'txt' }, t.libelle, h('small', null, [fmtDate(t.date).replace(/ \d{4}$/, ''), t.categorie, t.tiers, t.lot].filter(Boolean).join(' · ')))), natureBadge(t)),
+        h('td', { class: 'c-lib' }, h('span', { class: 'lib' }, txAvatar(t), h('span', { class: 'txt' }, t.libelle, h('small', null, [fmtDate(t.date).replace(/ \d{4}$/, ''), t.categorie, t.tiers, t.lot].filter(Boolean).join(' · ')))), isSimple() ? null : natureBadge(t)),
         h('td', { class: 'r c-amt' }, amountEl(t))), t)))) : empty('Rien à afficher', ''));
 
   const monthly = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Suivi mensuel'), h('span', { class: 'sub' }, 'revenus et dépenses courantes, mois par mois')),
     list.length ? monthlyTable(list) : empty('Aucune opération sur cette période', ''));
+  if (isSimple()) {
+    // Accueil simple : patrimoine + cashflow, 3 chiffres du mois, ce qu'il faut faire, un graphique, les dernières opérations ;
+    // le reste (santé, trésorerie détaillée, comparaisons, suivi mensuel…) est replié dans « l'analyse détaillée »
+    const recent5 = c5.querySelectorAll('tbody tr'); recent5.forEach((tr, k) => { if (k >= 5) tr.remove(); });
+    const stat = (label, value, d, cls = '') => h('div', { class: 'st' }, h('small', null, label), h('b', { class: 'num ' + cls }, value), d);
+    const stats = h('div', { class: 'card stats3' },
+      stat('Revenus', eur(sm.rev), delta(sm.rev, prev.rev)), stat('Dépenses', eur(sm.dep), delta(sm.dep, prev.dep, { inverse: true })),
+      stat('Résultat', (sm.res > 0 ? '+' : '') + eur(sm.res), sm.rate != null ? h('span', { class: 'delta ' + (sm.rate >= 0.2 ? 'good' : sm.rate >= 0 ? 'flat' : 'bad') }, `épargne ${pct(sm.rate)}`) : null, sm.res >= 0 ? 'pos' : 'neg'));
+    return [heroCard(), stats, todoCard(), h('div', { class: 'row2' }, chartCard, c4), c5,
+      adv(h('div', { class: 'row2e' }, healthCard(), cashCard())), adv(compareCard()), adv(c3), adv(monthly)];
+  }
   return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? reconCard() : null, S.activity === 'Tout' || S.activity === 'Perso' ? recoCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
 }
 
@@ -170,18 +182,47 @@ function heroCard() {
   const act = (ic, label, onClick, href) => { const inner = [h('span', { class: 'circ' }, icon(ic, 24)), h('span', null, label)]; return href ? h('a', { class: 'hero-act', href }, inner) : h('button', { type: 'button', class: 'hero-act', onClick }, inner); };
   const tinted = !!themeById(S.themeColor).hero;
   const nImp = (S.data.import_lignes || []).filter((l) => l.statut === 'attente').length;
+  const simple = isSimple();
+  // cashflow disponible théorique (formule Excel) avec son état, un clic ouvre le contrôle détaillé
+  const cashLine = () => {
+    const rc = core.cashReconciliation(S);
+    if (rc.status !== 'ok') return h('a', { class: 'hero-cash', href: '#/wealth' }, 'Cashflow disponible : fais un relevé de soldes pour l’activer');
+    return h('button', { type: 'button', class: 'hero-cash', onClick: openRecon, title: 'Cashflow disponible théorique (formule de ton Excel) comparé au disponible du dernier relevé' }, h('span', { class: 'hc-l' }, 'Cashflow disponible'), h('b', { class: 'num' }, eur(rc.theorique)),
+      rc.level === 'good' ? h('span', { class: 'hc-ok' }, icon('check', 13), 'cohérent') : h('span', { class: 'hc-bad' }, icon('alert', 13), `écart ${sg0(rc.ecart)}`));
+  };
   return h('div', { class: 'hero' + (tinted ? ' tinted' : '') },
     h('div', { class: 'hero-top' }, h('span', { class: 'hero-hello' }, `${hr < 18 ? 'Bonjour' : 'Bonsoir'}${S.P.nom ? ' ' + S.P.nom : ''}`)),
     h('div', { class: 'hero-label' }, 'Patrimoine total'),
     h('div', { class: 'hero-amount num' }, eur(nw.global)),
     dv != null ? h('span', { class: 'hero-delta' + (dv > 0 ? ' up' : '') }, icon(dv >= 0 ? 'up' : 'down', 14), `${dv > 0 ? '+' : dv < 0 ? '−' : ''}${eur(Math.abs(dv))} depuis le ${fmtDate(prev)}`) : null,
-    h('div', { class: 'hero-sub' }, `Comptes ${eur(nw.comptes)} + Bourse ${eur(nw.bourse)} + Immobilier (ma part) ${eur(nw.immo)}`),
-    h('a', { class: 'hero-how', href: '#/wealth' }, 'Voir le détail du calcul'),
+    simple ? cashLine() : h('div', { class: 'hero-sub' }, `Comptes ${eur(nw.comptes)} + Bourse ${eur(nw.bourse)} + Immobilier (ma part) ${eur(nw.immo)}`),
+    simple ? null : h('a', { class: 'hero-how', href: '#/wealth' }, 'Voir le détail du calcul'),
     h('div', { class: 'hero-actions' },
       act('plus', 'Nouvelle opération', () => openTxForm()),
       act('inbox', nImp ? `À valider (${nImp})` : 'Importer', null, '#/imports'),
-      act('target', 'Objectifs', null, '#/goals'),
-      eyeButton({ cls: 'hero-act', hero: true })));
+      simple ? act('bulb', 'Conseils', null, '#/reco') : act('target', 'Objectifs', null, '#/goals'),
+      simple ? null : eyeButton({ cls: 'hero-act', hero: true })));
+}
+
+const adv = (el) => { if (el) el.classList.add('adv'); return el; };
+const sg0 = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
+function openRecon() {
+  const m = modal({ title: 'Contrôle de trésorerie', sub: 'Cashflow théorique (formule de ton Excel) comparé au disponible de ton dernier relevé', width: 680, body: [h('div', { class: 'flatcard' }, reconCard())] });
+  return m;
+}
+// « À faire » : un seul endroit pour ce qui demande une action (écart de trésorerie, loyers, factures, rappels, conseil du moment)
+function todoCard() {
+  const items = [];
+  const rc = core.cashReconciliation(S);
+  if (rc.status === 'ok' && rc.level !== 'good') items.push({ kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${sg0(rc.ecart)}`, sub: 'Le cashflow théorique ne correspond pas au disponible de ton dernier relevé.', label: 'Comprendre', act: openRecon });
+  for (const a of computeAlerts()) if (a.id !== 'ecart_dispo') items.push(a);
+  const t = topAction();
+  if (t) items.push({ kind: t.kind === 'bad' ? 'warn' : t.kind, ic: 'bulb', title: t.titre, sub: t.texte.length > 150 ? t.texte.slice(0, 147).replace(/\s\S*$/, '') + '…' : t.texte, label: 'Mon plan', go: '#/reco' });
+  const shown = items.slice(0, 5);
+  return h('div', { class: 'card todo' }, h('header', null, h('h2', null, 'À faire'), items.length > shown.length ? h('span', { class: 'sub' }, `${items.length} points`) : null),
+    shown.length ? h('div', { class: 'alerts' }, shown.map((a) => h('div', { class: 'alert ' + a.kind }, h('div', { class: 'ic' }, icon(a.ic || 'info', 17)), h('div', { class: 'tx' }, a.title, a.sub ? h('small', null, a.sub) : null),
+      a.label ? h('button', { class: 'btn sm', onClick: () => (a.act ? a.act() : (location.hash = a.go)) }, a.label) : null)))
+      : h('div', { class: 'alert good' }, h('div', { class: 'ic' }, icon('check', 17)), h('div', { class: 'tx' }, 'Tout est à jour', h('small', null, 'Aucun loyer en retard, aucune facture en attente, trésorerie cohérente.'))));
 }
 
 // ---------- Contrôle : patrimoine total et cashflow disponible théorique (formule de ton Excel, ligne CashFlow) ----------

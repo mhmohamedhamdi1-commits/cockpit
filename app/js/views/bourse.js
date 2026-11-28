@@ -1,13 +1,14 @@
 // Bourse : portefeuille d'actions / ETF saisi par l'utilisateur, valorisé aux cours du marché.
 // Volontairement séparé des totaux (tableau de bord, trésorerie).
 import { h, icon, eur, money, pct, num2, fmtDate, clear, debounce, sum, parseAmount, monthShort } from '../util.js';
-import { S, ops, upsert, del, emit } from '../state.js';
+import { S, ops, upsert, del, emit, isSimple } from '../state.js';
 import { M, fxOf, ordres, call, refreshQuotes, sectorOf, SECTEURS, SECTEURS_FR } from '../market.js';
 import { modal, field, select, confirmBox, empty, toast, segmented } from '../ui.js';
 import { kpi } from './common.js';
 import { seriesChart, donut, barList, PALETTE } from '../charts.js';
 import { portfolio, simulateSale } from '../core.js';
 
+export function advLabel() { return 'les analyses (évolution, répartition, dividendes, performance, frais, ordres)'; }
 export function meta() { return { title: 'Bourse', sub: 'Portefeuille valorisé aux cours du marché — séparé des autres totaux', period: false, immoToggle: false }; }
 
 const V = { by: 'titre', range: 'all', type: 'area', timer: null };   // état propre à l'écran (les cours sont partagés : market.js)
@@ -114,12 +115,19 @@ export function render() {
   const divTot = [...divBy.values()].reduce((a, b) => a + b, 0);
   const divCard = divTot > 0 ? h('div', { class: 'card' }, h('header', null, h('h2', null, 'Dividendes'), h('span', { class: 'sub' }, `${eur(divTot)} sur 12 mois · rendement ${t.value ? pct(divTot / t.value, 1) : '—'} de la valeur`)),
     seriesChart({ labels: dm.map((k) => ({ key: k, label: monthShort(k), sub: k.endsWith('-01') ? k.slice(0, 4) : '', full: k })), type: 'bar', title: 'Dividendes par mois', series: [{ name: 'Dividendes', color: 'var(--flow-in)', values: dm.map((k) => divBy.get(k)) }] })) : null;
-  return [head, kpis, h('div', { class: 'row2' }, evCard, allocCard), divCard, h('div', { class: 'row2e' }, perfCard, h('div', { class: 'card' }, h('header', null, h('h2', null, 'Frais et fiscalité')),
+  const fraisRow = (() => { const all = [head, kpis, h('div', { class: 'row2' }, evCard, allocCard), divCard, h('div', { class: 'row2e' }, perfCard, h('div', { class: 'card' }, h('header', null, h('h2', null, 'Frais et fiscalité')),
     h('div', { class: 'cashlist' },
       h('div', { class: 'cashrow' }, h('div', null, h('b', null, 'Frais payés'), h('span', { class: 'sub' }, 'courtage, tous ordres')), h('div', { class: 'num v' }, eur(t.fees, 2))),
       h('div', { class: 'cashrow' }, h('div', null, h('b', null, 'Plus-values réalisées'), h('span', { class: 'sub' }, 'méthode du prix moyen pondéré')), h('div', { class: 'num v ' + cls(t.realized) }, signed(t.realized))),
       h('div', { class: 'cashrow total' }, h('div', null, h('b', null, 'Impôt estimé si tout est vendu'), h('span', { class: 'sub' }, 'PFU 30 % sur la plus-value latente (CTO) — indicatif')), h('div', { class: 'num v' }, eur(Math.max(0, t.latent) * 0.3)))))),
-    posCard, ordCard];
+    posCard, ordCard]; return all; })();
+  if (isSimple()) {
+    // affichage simple : chiffres clés et positions ; graphiques, dividendes, performance, frais et historique des ordres repliés
+    const [hd, kp, row2, dv, row2e, pos, ord] = fraisRow;
+    [row2, dv, row2e, ord].forEach((el) => el && el.classList.add('adv'));
+    return [hd, kp, pos, row2, dv, row2e, ord];
+  }
+  return fraisRow;
 }
 
 // ---------- détail d'une position + simulation de vente ----------
