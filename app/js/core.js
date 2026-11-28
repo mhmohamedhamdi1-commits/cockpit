@@ -105,6 +105,39 @@ export function lastBusinessDay(month) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// =====================================================================================
+// Contrôle de trésorerie : cashflow disponible THÉORIQUE = disponible au relevé de fin du mois précédent + revenus − dépenses du mois
+// (tous les flux perso : courants, investissements, financements) ; il doit être égal au « Disponible » du dernier relevé.
+// Comptes comptés : comptes « disponibles » existants, hors comptes portant le nom d'un projet immobilier.
+// =====================================================================================
+export function cashReconciliation(ctx) {
+  const d = ctx.data;
+  const projNames = new Set((d.projets || []).filter((p) => (p.type || 'Immobilier') === 'Immobilier').map((p) => String(p.nom).trim().toLowerCase()));
+  const names = new Set(d.accounts.filter((a) => a.dispo === 'Oui' && !projNames.has(String(a.nom).trim().toLowerCase())).map((a) => a.nom));
+  const snaps = d.snapshots.filter((s) => names.has(s.compte));
+  const dates = [...new Set(snaps.map((s) => s.date))].sort();
+  if (!dates.length) return { status: 'nodata', reason: 'Aucun relevé de soldes : enregistre-en un pour activer le contrôle.' };
+  const at = (date) => { const m = new Map(); for (const s of [...snaps].filter((x) => x.date <= date).sort((a, b) => (a.date < b.date ? -1 : 1))) m.set(s.compte, s); return [...m.values()].reduce((t, s) => t + s.soldeEur, 0); };
+  const L = dates[dates.length - 1];
+  const monthStart = ctx.today.slice(0, 7) + '-01';
+  let anchor = dates.filter((x) => x < monthStart).pop(), basis = 'fin du mois précédent';
+  if (!anchor) { anchor = dates.filter((x) => x < L).pop(); basis = 'relevé précédent'; }
+  if (!anchor) return { status: 'nodata', reason: 'Il faut un relevé de la fin du mois précédent (ou deux relevés) pour calculer le cashflow théorique.' };
+  const flows = d.tx.filter((t) => t.activite === 'Perso' && t.date > anchor && t.date <= L);
+  const sg = (t) => (t.sens === 'Revenu' ? 1 : -1) * t.montantEur;
+  const sumF = (f) => flows.filter(f).reduce((s, t) => s + sg(t), 0);
+  const revenus = sumF((t) => t.nature === 'Courant' && t.sens === 'Revenu');
+  const depenses = -sumF((t) => t.nature === 'Courant' && t.sens === 'Dépense');
+  const invest = sumF((t) => t.nature === 'Investissement'), financement = sumF((t) => t.nature === 'Financement');
+  const base = at(anchor), disponible = at(L);
+  const theorique = base + revenus - depenses + invest + financement;
+  const ecart = disponible - theorique;
+  const tolerance = Math.max(20, Math.abs(disponible) * 0.005);
+  const abs = Math.abs(ecart);
+  return { status: 'ok', anchor, basis, last: L, base, revenus, depenses, invest, financement, theorique, disponible, ecart, tolerance, level: abs <= tolerance ? 'good' : abs <= tolerance * 5 ? 'warn' : 'bad', nFlows: flows.length,
+    after: d.tx.filter((t) => t.activite === 'Perso' && t.date > L).length };
+}
+
 // Rappel « facture d'électricité » : du jour `elec_debut` au jour `elec_fin` de chaque mois (1 → 3), tant qu'aucune dépense
 // « Eau & électricité » du mois n'est saisie dans l'immobilier.
 export function elecDue(ctx) {
@@ -139,6 +172,8 @@ export function computeAlerts(ctx) {
   for (const u of upcomingRappels(ctx, 15)) {
     out.push({ id: 'rappel:' + u.r.id, kind: u.inDays <= 3 ? 'warn' : 'info', ic: 'calendar', title: u.r.titre, sub: u.inDays === 0 ? 'aujourd’hui' : `le ${fmtDate(u.date)} (dans ${u.inDays} j)`, go: '#/recurring', label: 'Voir' });
   }
+  const rc = cashReconciliation(ctx);
+  if (rc.status === 'ok' && rc.level !== 'good') out.push({ id: 'ecart_dispo', kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${rc.ecart > 0 ? '+' : '−'}${eur(Math.abs(rc.ecart))}`, sub: `Disponible au relevé ${eur(rc.disponible)} ≠ cashflow théorique ${eur(rc.theorique)} : opération manquante ou solde inexact ?`, go: '#/dashboard', label: 'Contrôler' });
   const el = elecDue(ctx);
   if (el.due) out.push({ id: 'elec', kind: 'warn', ic: 'alert', title: 'Facture d’électricité à payer', sub: `Du ${el.from} au ${el.to} du mois : pense à régler la facture (immeuble).`, go: '#/ops?new=1', label: 'Saisir' });
   const pend = (d.import_lignes || []).filter((l) => l.statut === 'attente').length;

@@ -130,7 +130,7 @@ export function render() {
 
   const monthly = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Suivi mensuel'), h('span', { class: 'sub' }, 'revenus et dépenses courantes, mois par mois')),
     list.length ? monthlyTable(list) : empty('Aucune opération sur cette période', ''));
-  return [heroCard(), kpis, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
+  return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? reconCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
 }
 
 // ---------- Graphique principal (granularité et type choisis par l'utilisateur) ----------
@@ -180,6 +180,30 @@ function heroCard() {
       act('inbox', nImp ? `À valider (${nImp})` : 'Importer', null, '#/imports'),
       act('target', 'Objectifs', null, '#/goals'),
       eyeButton({ cls: 'hero-act', hero: true })));
+}
+
+// ---------- Contrôle : patrimoine total et cashflow disponible théorique ----------
+function reconCard() {
+  const rc = core.cashReconciliation(S), nw = netWorthParts();
+  const head = h('header', null, h('h2', null, 'Cashflow disponible théorique'), h('span', { class: 'sub' }, 'contrôle : doit être égal au « Disponible » de ton dernier relevé'));
+  if (rc.status !== 'ok') return h('div', { class: 'card' }, head, h('div', { class: 'infobox' }, rc.reason), h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé')));
+  const sg = (v, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v), d)}`;
+  const row = (label, value, sub, cls = '') => h('div', { class: 'cashrow ' + cls }, h('div', null, h('b', null, label), sub ? h('span', { class: 'sub' }, sub) : null), h('div', { class: 'num v' }, value));
+  const verdict = rc.level === 'good' ? h('span', { class: 'pill good' }, icon('check', 13), 'Cohérent') : h('span', { class: 'pill ' + (rc.level === 'bad' ? 'bad' : 'warn') }, icon('alert', 13), `Écart ${sg(rc.ecart)}`);
+  return h('div', { class: 'card' }, head,
+    rc.level !== 'good' ? h('div', { class: 'owe' }, icon('alert', 18), h('span', null, `Écart de ${sg(rc.ecart)} entre ton cashflow théorique et ton relevé du ${fmtDate(rc.last)}`,
+      h('span', { class: 'sub', style: { display: 'block', fontWeight: 500, fontSize: '12.5px' } }, rc.ecart < 0 ? 'Il y a moins d’argent sur tes comptes que prévu : une dépense n’est pas saisie, ou un solde du relevé est faux.' : 'Il y a plus d’argent sur tes comptes que prévu : un revenu n’est pas saisi, ou un solde du relevé est faux.'))) : null,
+    h('div', { class: 'cashlist' },
+      row('Patrimoine total', h('b', null, eur(nw.global)), `comptes ${eur(nw.comptes)} + bourse ${eur(nw.bourse)} + immobilier ${eur(nw.immo)}`),
+      row(`Disponible ${rc.basis === 'fin du mois précédent' ? 'fin du mois précédent' : 'au relevé précédent'}`, eur(rc.base), `relevé du ${fmtDate(rc.anchor)}`),
+      row('+ Revenus', h('span', { class: 'pos' }, sg(rc.revenus)), `${monthLong(rc.last.slice(0, 7))} (jusqu’au ${fmtDate(rc.last)})`),
+      row('− Dépenses courantes', sg(-rc.depenses)),
+      rc.invest ? row('± Investissements', sg(rc.invest), 'bourse, apports…') : null,
+      rc.financement ? row('± Financements', sg(rc.financement), 'prêts, distributions…') : null,
+      row('= Cashflow disponible théorique', h('b', null, eur(rc.theorique)), `${rc.nFlows} opération${rc.nFlows > 1 ? 's' : ''} prises en compte`, 'total'),
+      row('Disponible (relevé du ' + fmtDate(rc.last) + ')', [h('b', null, eur(rc.disponible)), ' ', verdict], `tolérance ±${eur(rc.tolerance)}`)),
+    rc.after ? h('div', { class: 'note', style: { marginTop: '8px' } }, `${rc.after} opération${rc.after > 1 ? 's' : ''} perso postérieure${rc.after > 1 ? 's' : ''} au relevé ne sont pas comptées : fais un nouveau relevé pour les inclure.`) : null,
+    h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé'), h('a', { class: 'btn ghost', href: '#/ops' }, 'Voir les opérations')));
 }
 
 // ---------- Trésorerie actuelle ----------
