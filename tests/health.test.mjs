@@ -76,30 +76,44 @@ test('rappel facture d\'électricité : du 1 au 3, jusqu\'à saisie du paiement,
   assert.ok(core.computeAlerts(mk('2026-11-02')).some((a) => a.id === 'elec'));
 });
 
-test('contrôle de trésorerie : cashflow théorique = disponible fin de mois précédent + revenus − dépenses ± investissements ; alerte si écart', () => {
-  const mk = (relNov, extra = {}) => {
+test('cashflow : formule du classeur (Résultat − Projets & Investissement + cashflow précédent − Impôts dès 2023), cumul depuis le 1er mois', () => {
+  const t = (date, sens, categorie, v) => ({ date, sens, categorie, montantEur: v });
+  const ser = core.cashflowSeries([
+    t('2022-01-05', 'Revenu', 'Salaire & primes', 3000), t('2022-01-10', 'Dépense', 'Courses', 500), t('2022-01-20', 'Dépense', 'La bourse', 1000), t('2022-01-25', 'Dépense', 'Impôts', 200),   // 2022 : impôts non déduits (comme l'Excel)
+    t('2022-03-05', 'Revenu', 'Salaire & primes', 3000),                                                                                                                                         // février 2022 sans opération : le cashflow est reporté
+    t('2023-01-05', 'Revenu', 'Salaire & primes', 3000), t('2023-01-10', 'Dépense', 'Courses', 500), t('2023-01-12', 'Dépense', 'Immobilier', 700), t('2023-01-25', 'Dépense', 'Impôts', 200), t('2023-01-26', 'Dépense', 'Voyages', 100)]);
+  const by = Object.fromEntries(ser.map((x) => [x.month, x]));
+  assert.equal(by['2022-01'].cashflow, 1500);                       // 3000 − 500 − 1000 (impôts 2022 ignorés)
+  assert.equal(by['2022-02'].cashflow, 1500);
+  assert.equal(by['2022-03'].cashflow, 4500);
+  assert.equal(by['2023-01'].precedent, 4500);
+  assert.equal(by['2023-01'].cashflow, 4500 + 3000 - 600 - 700 - 200);   // 6000
+  assert.equal(ser.length, 13);
+});
+
+test('contrôle de trésorerie : cashflow théorique du mois (formule Excel) vs Disponible du dernier relevé ; alerte si écart', () => {
+  const mk = (releveNov, extra = []) => {
     const d = buildMockDb({ withBackup: false });
-    d.accounts = [{ ...d.accounts[0], nom: 'Courant', dispo: 'Oui' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Bloqué', dispo: 'Non' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Amal 1', dispo: 'Oui' }];
+    d.accounts = [{ ...d.accounts[0], nom: 'Courant', dispo: 'Oui' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Caution', dispo: 'Non' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Amal 1', dispo: 'Oui' }];
     const snap = (date, compte, v) => ({ ...d.snapshots[0], id: crypto.randomUUID(), date, compte, solde: v, solde_eur: v, devise: 'EUR' });
-    d.snapshots = [snap('2026-10-31', 'Courant', 1000), snap('2026-10-31', 'Bloqué', 5000), snap('2026-10-31', 'Amal 1', 99999), snap('2026-11-28', 'Courant', relNov), snap('2026-11-28', 'Bloqué', 5000)];
-    const base = d.tx.find((t) => t.activite === 'Perso');
-    const t = (date, sens, nature, categorie, m) => ({ ...base, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite: 'Perso', sens, nature, categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
-    d.tx = d.tx.filter((x) => x.date < '2026-10-31').concat([t('2026-11-05', 'Revenu', 'Courant', 'Salaire & primes', 3000), t('2026-11-10', 'Dépense', 'Courant', 'Courses', 800), t('2026-11-12', 'Dépense', 'Investissement', 'La bourse', 500), t('2026-11-01', 'Dépense', 'Courant', 'Loyer', 0.01), ...(extra.tx || [])]);
+    d.snapshots = [snap('2026-09-30', 'Courant', 99999), snap('2026-11-28', 'Courant', releveNov), snap('2026-11-28', 'Caution', 1200), snap('2026-11-28', 'Amal 1', 50000)];
+    const base = d.tx.find((x) => x.activite === 'Perso');
+    const tx = (date, sens, categorie, m) => ({ ...base, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite: 'Perso', sens, nature: sens === 'Revenu' ? 'Courant' : 'Courant', categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
+    d.tx = [tx('2026-10-05', 'Revenu', 'Salaire & primes', 5000), tx('2026-10-08', 'Dépense', 'Courses', 1000), tx('2026-11-05', 'Revenu', 'Salaire & primes', 3000), tx('2026-11-10', 'Dépense', 'Courses', 800), tx('2026-11-12', 'Dépense', 'La bourse', 500), tx('2026-11-15', 'Dépense', 'Impôts', 100), ...extra];
     return ctxFrom(d, '2026-11-28');
   };
-  const ok = core.cashReconciliation(mk(2700));
-  assert.equal(ok.status, 'ok'); assert.equal(ok.basis, 'fin du mois précédent'); assert.equal(ok.anchor, '2026-10-31');
-  assert.equal(ok.base, 1000, 'le compte « Amal 1 » (nom du projet) et le compte bloqué ne comptent pas dans le disponible');
-  assert.equal(Math.round(ok.revenus), 3000); assert.equal(Math.round(ok.depenses), 800); assert.equal(Math.round(ok.invest), -500);
-  assert.equal(Math.round(ok.theorique), 2700); assert.equal(Math.round(ok.ecart), 0); assert.equal(ok.level, 'good');
-  assert.ok(!core.computeAlerts(mk(2700)).some((a) => a.id === 'ecart_dispo'));
-  const bad = core.cashReconciliation(mk(2300));
-  assert.equal(Math.round(bad.ecart), -400); assert.notEqual(bad.level, 'good');
-  const al = core.computeAlerts(mk(2300)).find((a) => a.id === 'ecart_dispo');
-  assert.ok(al && /400/.test(al.title) && al.kind !== 'good', 'alerte d\'écart sur le tableau de bord');
-  // petit écart toléré
-  assert.equal(core.cashReconciliation(mk(2710)).level, 'good');
-  // pas de relevé exploitable
+  // cashflow : octobre 4000 ; novembre 4000 + 3000 − 800 − 500 − 100 = 5600
+  const ok = core.cashReconciliation(mk(5600));
+  assert.equal(ok.status, 'ok'); assert.equal(ok.precedent, 4000);
+  assert.equal(Math.round(ok.revenus), 3000); assert.equal(Math.round(ok.depenses), 800); assert.equal(Math.round(ok.invest), 500); assert.equal(Math.round(ok.impots), 100);
+  assert.equal(Math.round(ok.theorique), 5600); assert.equal(ok.disponible, 5600, 'seuls les comptes disponibles existants comptent (ni Caution, ni le compte « Amal 1 », ni les anciens relevés)');
+  assert.equal(ok.level, 'good'); assert.ok(!core.computeAlerts(mk(5600)).some((a) => a.id === 'ecart_dispo'));
+  const bad = core.cashReconciliation(mk(5000));
+  assert.equal(Math.round(bad.ecart), -600); assert.notEqual(bad.level, 'good');
+  const al = core.computeAlerts(mk(5000)).find((a) => a.id === 'ecart_dispo');
+  assert.ok(al && /600/.test(al.title), 'alerte d\'écart sur le tableau de bord');
+  assert.equal(core.cashReconciliation(mk(5610)).level, 'good', 'petit écart toléré');
+  assert.equal(core.cashReconciliation(mk(5600, [{ ...buildMockDb({ withBackup: false }).tx[0], id: crypto.randomUUID(), activite: 'Entreprise', sens: 'Revenu', date: '2026-11-20', montant_eur: 9999, projet_id: null }])).level, 'good', 'l\'entreprise n\'entre pas dans le cashflow perso');
   const none = buildMockDb({ withBackup: false }); none.snapshots = [];
   assert.equal(core.cashReconciliation(ctxFrom(none)).status, 'nodata');
 });
