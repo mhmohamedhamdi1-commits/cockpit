@@ -2,11 +2,12 @@ import { h, icon, clear, append } from './util.js';
 
 // ---------- Toasts ----------
 let toastBox;
-export function toast(msg, kind = 'ok', ms = 3200) {
+export function toast(msg, kind = 'ok', ms = 3200, action = null) {
   if (!toastBox) { toastBox = h('div', { class: 'toasts' }); document.body.append(toastBox); }
-  const t = h('div', { class: 'toast ' + kind }, icon(kind === 'error' ? 'alert' : 'check', 17), h('span', null, msg));
+  const t = h('div', { class: 'toast ' + kind }, icon(kind === 'error' ? 'alert' : 'check', 17), h('span', null, msg),
+    action ? h('button', { type: 'button', class: 'toast-act', onClick: () => { t.remove(); action.onClick(); } }, action.label) : null);
   toastBox.append(t);
-  setTimeout(() => t.remove(), kind === 'error' ? Math.max(ms, 6500) : ms);
+  setTimeout(() => t.remove(), action ? Math.max(ms, 7000) : kind === 'error' ? Math.max(ms, 6500) : ms);
 }
 
 // ---------- Modal ----------

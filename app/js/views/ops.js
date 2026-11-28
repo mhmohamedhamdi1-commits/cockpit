@@ -3,6 +3,7 @@ import { S } from '../state.js';
 import { txs, eurOf, byDateDesc, summable } from '../calc.js';
 import { empty, select } from '../ui.js';
 import { openTxForm } from '../txform.js';
+import { swipeTxRow } from '../swipe.js';
 import { actDot, catChip, amountEl, natureBadge, txAvatar } from './common.js';
 
 export function meta() { return { title: 'Opérations', sub: 'Toutes les entrées et sorties', activity: 'ops', immoToggle: false }; }
@@ -26,10 +27,10 @@ export function render() {
     const shown = list.slice(0, F.limit);
     body.append(h('table', { class: 'tbl txlist' },
       h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Libellé'), h('th', null, 'Catégorie'), h('th', null, 'Activité'), h('th', null), h('th', { class: 'r' }, 'Montant'))),
-      h('tbody', null, shown.map((t) => h('tr', { class: 'click' + (t._pending ? ' pending' : ''), onClick: () => openTxForm(t) },
+      h('tbody', null, shown.map((t) => swipeTxRow(h('tr', { class: 'click' + (t._pending ? ' pending' : ''), onClick: () => openTxForm(t) },
         h('td', { class: 'c-date', style: { whiteSpace: 'nowrap', color: 'var(--ink-2)' } }, fmtDate(t.date)),
         h('td', { class: 'c-lib' }, h('span', { class: 'lib' }, txAvatar(t), h('span', { class: 'txt' }, t.libelle, h('small', null, [h('span', { class: 'm-only' }, [fmtDate(t.date), t.categorie].join(' · ') + ([t.tiers, t.lot, t.detail].some(Boolean) ? ' · ' : '')), [t.tiers, t.lot, t.detail].filter(Boolean).join(' · ')])))),
-        h('td', { class: 'c-cat' }, catChip(t)), h('td', { class: 'c-act', style: { whiteSpace: 'nowrap' } }, actDot(t.activite), t.activite), h('td', { class: 'c-nat' }, natureBadge(t)), h('td', { class: 'r c-amt' }, amountEl(t))))),
+        h('td', { class: 'c-cat' }, catChip(t)), h('td', { class: 'c-act', style: { whiteSpace: 'nowrap' } }, actDot(t.activite), t.activite), h('td', { class: 'c-nat' }, natureBadge(t)), h('td', { class: 'r c-amt' }, amountEl(t))), t))),
       h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, `${list.length} opération${list.length > 1 ? 's' : ''}`), h('td', { class: 'r', colspan: 2 }, `${S.activity === 'Tout' && sm.length < list.length ? 'Hors Entreprise : ' : ''}Revenus ${eur(rev)} · Dépenses ${eur(dep)} · Résultat `, h('span', { class: rev - dep >= 0 ? 'pos' : 'neg' }, (rev - dep >= 0 ? '+' : '') + eur(rev - dep)))))));
     if (list.length > shown.length) body.append(h('div', { style: { textAlign: 'center', padding: '14px' } }, h('button', { class: 'btn', onClick: () => { F.limit += 200; draw(); } }, `Afficher plus (${list.length - shown.length} restantes)`)));
   };

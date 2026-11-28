@@ -649,3 +649,15 @@ tr.apart td { color: var(--ink-3); border-top: 1px dashed var(--line); }
 .lockcard .brand { justify-content: center; padding: 0 0 8px; }
 .lockcard h1 { font-size: 24px; letter-spacing: -.02em; }
 html.is-locked body { overflow: hidden; }
+
+/* ============ glisser pour supprimer ============ */
+.swipe-row { position: relative; touch-action: pan-y; background: var(--surface); transition: transform .22s cubic-bezier(.2, .8, .2, 1); user-select: none; -webkit-user-select: none; }
+.swipe-row.dragging { transition: none; }
+.swipe-row > td { background: var(--surface); }
+.swipe-del { position: absolute; top: 0; bottom: 0; width: 96px; border: 0; background: #e5352b; color: #fff; font: inherit; font-weight: 700; font-size: 13px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
+.swipe-del.left { right: 100%; border-radius: 14px 0 0 14px; }
+.swipe-del.right { left: 100%; border-radius: 0 14px 14px 0; }
+.swipe-row.show-left > .swipe-del.left, .swipe-row.show-right > .swipe-del.right { display: flex; }
+.swipe-row.swiped { z-index: 2; }
+.card:has(.swipe-row) { overflow-x: clip; }
+.toast .toast-act { margin-inline-start: 12px; font: inherit; font-weight: 750; color: inherit; background: rgba(255, 255, 255, .18); border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
