@@ -9,6 +9,7 @@ import { empty } from '../ui.js';
 import { portfolioNow, ensureQuotes, sectorOf, netWorthParts, comptesAt, valueAt } from '../market.js';
 import { partnerBalances, capitalRecovery, occupancy } from '../immo-calc.js';
 import { openTxForm } from '../txform.js';
+import { swipeTxRow } from '../swipe.js';
 import { actDot, catChip, amountEl, kpi, delta, natureBadge, txAvatar } from './common.js';
 import { eyeButton, themeById } from '../theme.js';
 
@@ -124,9 +125,9 @@ export function render() {
   const recent = [...list].sort(byDateDesc).slice(0, 8);
   const c5 = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Dernières opérations'), h('div', { class: 'right' }, h('a', { class: 'btn sm ghost', href: '#/ops' }, 'Tout voir', icon('right', 14)))),
     recent.length ? h('table', { class: 'tbl txlist' }, h('tbody', null, recent.map((t) =>
-      h('tr', { class: 'click' + (t._pending ? ' pending' : ''), onClick: () => openTxForm(t) },
+      swipeTxRow(h('tr', { class: 'click' + (t._pending ? ' pending' : ''), onClick: () => openTxForm(t) },
         h('td', { class: 'c-lib' }, h('span', { class: 'lib' }, txAvatar(t), h('span', { class: 'txt' }, t.libelle, h('small', null, [fmtDate(t.date).replace(/ \d{4}$/, ''), t.categorie, t.tiers, t.lot].filter(Boolean).join(' · ')))), natureBadge(t)),
-        h('td', { class: 'r c-amt' }, amountEl(t)))))) : empty('Rien à afficher', ''));
+        h('td', { class: 'r c-amt' }, amountEl(t))), t)))) : empty('Rien à afficher', ''));
 
   const monthly = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Suivi mensuel'), h('span', { class: 'sub' }, 'revenus et dépenses courantes, mois par mois')),
     list.length ? monthlyTable(list) : empty('Aucune opération sur cette période', ''));
