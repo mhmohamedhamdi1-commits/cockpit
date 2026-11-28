@@ -49,6 +49,7 @@ async function deploySupabase() {
   const keys = await apiKeys(env);
   if (!env[k('SUPABASE_PUBLISHABLE_KEY')]) { setEnv(k('SUPABASE_PUBLISHABLE_KEY'), keys.publishable); env[k('SUPABASE_PUBLISHABLE_KEY')] = keys.publishable; }
   for (const f of ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql']) { await sql(env, read('supabase/migrations/' + f)); log('Migration', f); }
+  await sql(env, "notify pgrst, 'reload schema'");   // l'API REST découvre les nouvelles tables tout de suite
   await sql(env, `do $$ begin
     if exists (select 1 from vault.secrets where name = 'cockpit_cron_secret') then
       perform vault.update_secret((select id from vault.secrets where name = 'cockpit_cron_secret'), '${env.CRON_SECRET}');
