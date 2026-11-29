@@ -42,3 +42,14 @@
 - `tests/editions-ui.mjs` : 51/51. Couvre Finance, Finance Pro et Cockpit sur ordinateur et iPhone : noms, icônes, menus, écrans, activités, accueil, patrimoine, récurrents et notifications.
 - `tests/simple-ui.mjs` : 36/36. Suites existantes vertes : opérations 61, design 90, conseils 67, glisser pour supprimer 29, verrouillage 15, actualités 22, impôt, entreprise, imports. 174 tests unitaires.
 - De bout en bout sur Cockpit : 18/18 en dev et en production.
+- De bout en bout sur **Finance et Finance Pro publiées** (`tests/e2e-editions.mjs`) : **11/11 en dev et en production**. Couvre la connexion, l'accueil, les activités, une saisie dans chaque app visible dans Cockpit et pas dans l'autre app, les fonctions serveur et les sauvegardes depuis les nouvelles adresses, l'iPhone et le rattachement des notifications.
+
+## Adresses
+
+| Application | Production | Développement |
+|---|---|---|
+| Finance | https://finance-mh.pages.dev | https://finance-mh-dev.pages.dev |
+| Finance Pro | https://finance-pro-mh.pages.dev | https://finance-pro-mh-dev.pages.dev |
+| Cockpit | https://cockpit-finances.pages.dev | https://cockpit-finances-dev.pages.dev |
+
+Les projets Cloudflare Pages suivent le même dépôt Git : `main` met à jour les trois apps dev, `release` les trois apps de production.
