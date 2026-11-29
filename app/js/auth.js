@@ -1,6 +1,7 @@
 // Connexion : e-mail + mot de passe, puis code de sécurité (MFA TOTP) obligatoire.
 // Tant que la session n'est pas au niveau « aal2 », la base ne renvoie aucune donnée (RLS restrictive).
 import { h, clear, icon } from './util.js';
+import { ED } from './edition.js';
 import { sb, isIOS } from './supa.js';
 import { CONFIG } from '../config.js';
 import { toast } from './ui.js';
@@ -12,7 +13,7 @@ const app = () => document.getElementById('app');
 function screen(title, sub, body) {
   const root = app(); clear(root);
   root.append(h('div', { class: 'auth' }, h('div', { class: 'auth-card card' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('chart', 17)), 'Cockpit', langPick()),
+    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon(ED.glyph, 17)), ED.name, langPick()),
     h('h1', null, title), sub ? h('p', { class: 'sec' }, sub) : null, body)));
 }
 function langPick() {

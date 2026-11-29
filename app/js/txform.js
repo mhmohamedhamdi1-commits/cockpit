@@ -1,4 +1,5 @@
 import { h, clear, icon, eur, parseAmount, norm, addDays, fmtDate, CURRENCIES, curSym } from './util.js';
+import { allowsActivity } from './edition.js';
 import { S, ops, upsert, del, catsFor, savePrefs, isMine, projetOfLot, rateToEur, immoProjets, entreprises } from './state.js';
 import { modal, segmented, field, select, confirmBox, toast } from './ui.js';
 import { activeTenants } from './calc.js';
@@ -7,7 +8,7 @@ const ACTS = [
   { value: 'Perso', label: 'Perso', dot: 'bg-Perso' },
   { value: 'Entreprise', label: 'Entreprise', dot: 'bg-Entreprise' },
   { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' },
-];
+].filter((a) => allowsActivity(a.value));   // Finance : Perso seulement ; Finance Pro : Immobilier et Entreprise
 
 function history(act, sens) {
   const m = new Map();
@@ -33,7 +34,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   const f = {
     id: initial.id || 0,
     sens: initial.sens || 'Dépense',
-    activite: initial.activite || (S.activity !== 'Tout' ? S.activity : S.lastActivity || 'Perso'),
+    activite: initial.activite || (S.activity !== 'Tout' && allowsActivity(S.activity) ? S.activity : allowsActivity(S.lastActivity) ? S.lastActivity : ACTS[0].value),
     montant: initial.montant || '',
     devise: initial.devise || '',
     categorie: initial.categorie || '',
@@ -197,7 +198,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   const body = [
     sensSeg,
     h('div', null, h('div', { class: 'amount-row' }, amountIn, devSeg), h('div', { style: { height: '8px' } }), convEl),
-    h('div', null, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Activité'), actSeg),
+    ACTS.length > 1 ? h('div', null, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Activité'), actSeg) : null,
     catsBox,
     h('div', { class: 'grid2' }, h('div', { class: 'field rel' }, h('label', null, 'Libellé'), libIn, sugBox), field('Date', dateRow)),
     extras,

@@ -6,6 +6,7 @@
 //   facteur WebAuthn : le code à 6 chiffres reste le 2ᵉ facteur serveur, demandé UNE fois par appareil (la session est conservée).
 // Limite assumée : le verrouillage est une barrière locale (comme le verrouillage d'une appli bancaire), pas une preuve côté serveur.
 import { h, icon, clear } from './util.js';
+import { ED } from './edition.js';
 import { sb } from './supa.js';
 
 const KEY = 'cockpit.lock.v1';
@@ -93,7 +94,7 @@ export function showLock({ auto = true } = {}) {
     disableLock(); try { await sb.auth.signOut(); } catch { /* hors ligne */ } location.reload();
   } }, 'Utiliser mon mot de passe');
   overlay = h('div', { class: 'lockscreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cockpit verrouillé' },
-    h('div', { class: 'lockcard' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('chart', 17)), 'Cockpit'),
+    h('div', { class: 'lockcard' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon(ED.glyph, 17)), ED.name),
       h('h1', null, 'Cockpit est verrouillé'), h('p', { class: 'sec' }, `Vérifie ton identité avec ${biometricName()} (ou le code de l’appareil) pour ouvrir l’application.`), btn, status, out));
   document.body.append(overlay);
   if (auto) setTimeout(() => attempt(status, btn), 250);

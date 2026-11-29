@@ -76,7 +76,9 @@ export default {
     ctx.waitUntil(runBackup(env));
   },
   async fetch(req, env) {
-    const cors = { 'Access-Control-Allow-Origin': env.APP_ORIGIN, 'Access-Control-Allow-Headers': 'authorization', 'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin' };
+    // APP_ORIGIN : une ou plusieurs adresses séparées par des virgules (Cockpit, Finance, Finance Pro)
+    const allowed = String(env.APP_ORIGIN || '*').split(',').map((x) => x.trim()).filter(Boolean), o = req.headers.get('origin') || '';
+    const cors = { 'Access-Control-Allow-Origin': allowed.includes('*') ? '*' : allowed.includes(o) ? o : allowed[0], 'Access-Control-Allow-Headers': 'authorization', 'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     const url = new URL(req.url);
     const json = (b, s = 200) => new Response(typeof b === 'string' ? b : JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });

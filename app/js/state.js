@@ -4,6 +4,7 @@
 // - conflits : fusion automatique si les champs modifiés diffèrent, sinon choix de l'utilisateur
 // - temps réel : chaque modification faite ailleurs déclenche une synchro
 import { toast, confirmBox } from './ui.js';
+import { ED, normActivity } from './edition.js';
 import { addMonths, debounce } from './util.js';
 import { sb, deviceLabel } from './supa.js';
 import { TABLES, BY_KEY, BY_ENTITY, fromDb, toDb } from './schema.js';
@@ -30,11 +31,14 @@ export const emit = () => listeners.forEach((f) => f());
 const KEY = 'cockpit.prefs.v1';
 export function loadPrefs() {
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ignore */ }
+  // v6 : l'affichage par défaut dépend de l'application (Finance = simple, Cockpit et Finance Pro = complet) ; l'ancien choix automatique est oublié
+  if (S.uiV !== 2) { delete S.uiMode; S.uiV = 2; }
+  S.activity = normActivity(S.activity);
 }
 // Affichage « simple » (par défaut : l'essentiel, analyses détaillées repliées) ou « complet » (tout est affiché)
-export const isSimple = () => (S.uiMode || 'simple') !== 'complet';
+export const isSimple = () => (S.uiMode || ED.defaultUi) === 'simple';
 export function savePrefs() {
-  localStorage.setItem(KEY, JSON.stringify({ period: S.period, activity: S.activity, immoView: S.immoView, theme: S.theme, themeColor: S.themeColor || 'classique', lastActivity: S.lastActivity, immoProjet: S.immoProjet || '', chartGran: S.chartGran || 'auto', chartType: S.chartType || 'bar', collapsed: S.collapsed || {}, colOrder: S.colOrder || {}, lang: S.lang || 'fr', displayCur: S.displayCur || 'EUR', privacy: !!S.privacy, uiMode: S.uiMode || 'simple', navMore: !!S.navMore }));
+  localStorage.setItem(KEY, JSON.stringify({ period: S.period, activity: S.activity, immoView: S.immoView, theme: S.theme, themeColor: S.themeColor || 'classique', lastActivity: S.lastActivity, immoProjet: S.immoProjet || '', chartGran: S.chartGran || 'auto', chartType: S.chartType || 'bar', collapsed: S.collapsed || {}, colOrder: S.colOrder || {}, lang: S.lang || 'fr', displayCur: S.displayCur || 'EUR', privacy: !!S.privacy, uiMode: S.uiMode || '', uiV: 2, navMore: !!S.navMore }));
 }
 
 // ---------- stockage local ----------
@@ -407,7 +411,7 @@ export function setPeriod(from, to) {
   if (from > to) [from, to] = [to, from];
   S.period = { from, to }; savePrefs(); emit();
 }
-export function setActivity(a) { S.activity = a; savePrefs(); emit(); }
+export function setActivity(a) { S.activity = normActivity(a); savePrefs(); emit(); }
 
 export const catsFor = (act, sens) => S.data.categories.filter((c) => c.activite === act && c.sens === sens);
 export const todayMonth = () => S.today.slice(0, 7);

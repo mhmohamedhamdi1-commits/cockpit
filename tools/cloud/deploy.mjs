@@ -42,13 +42,18 @@ async function publishableKey() {
   return pk;
 }
 
+// Adresses des trois applications (même base) : Cockpit (complète), Finance (perso), Finance Pro (projets)
+const APP_ORIGINS = [...new Set([env[k('COCKPIT_APP_URL')], ...(ENV_NAME === 'dev'
+  ? ['https://cockpit-finances-dev.pages.dev', 'https://finance-mh-dev.pages.dev', 'https://finance-pro-mh-dev.pages.dev']
+  : ['https://cockpit-finances.pages.dev', 'https://finance-mh.pages.dev', 'https://finance-pro-mh.pages.dev'])].filter(Boolean).map((u) => u.replace(/\/$/, '')))];
+
 // ---------------------------------------------------------------- Supabase
 async function deploySupabase() {
   need(env, 'SUPABASE_ACCESS_TOKEN');
   ensureGenerated();
   const keys = await apiKeys(env);
   if (!env[k('SUPABASE_PUBLISHABLE_KEY')]) { setEnv(k('SUPABASE_PUBLISHABLE_KEY'), keys.publishable); env[k('SUPABASE_PUBLISHABLE_KEY')] = keys.publishable; }
-  for (const f of ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0009_reco.sql']) { await sql(env, read('supabase/migrations/' + f)); log('Migration', f); }
+  for (const f of ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0009_reco.sql', '0010_editions.sql']) { await sql(env, read('supabase/migrations/' + f)); log('Migration', f); }
   await sql(env, "notify pgrst, 'reload schema'");   // l'API REST découvre les nouvelles tables tout de suite
   await sql(env, `do $$ begin
     if exists (select 1 from vault.secrets where name = 'cockpit_cron_secret') then
@@ -59,7 +64,7 @@ async function deploySupabase() {
   await mgmt(env, 'POST', `/v1/projects/${REF}/secrets`, [
     { name: 'VAPID_PUBLIC_KEY', value: env.VAPID_PUBLIC_KEY }, { name: 'VAPID_PRIVATE_KEY', value: env.VAPID_PRIVATE_KEY },
     { name: 'CRON_SECRET', value: env.CRON_SECRET }, { name: 'CK_SERVICE_KEY', value: keys.service },
-    { name: 'APP_URL', value: env[k('COCKPIT_APP_URL')] || '' }, { name: 'VAPID_CONTACT', value: env.COCKPIT_CONTACT || 'cockpit@example.com' },
+    { name: 'APP_URL', value: env[k('COCKPIT_APP_URL')] || '' }, { name: 'APP_ORIGINS', value: APP_ORIGINS.join(',') }, { name: 'VAPID_CONTACT', value: env.COCKPIT_CONTACT || 'cockpit@example.com' },
   ]);
   log('Secrets de la fonction enregistrés');
   const shared = path.join(ROOT, 'supabase/functions/_shared');
@@ -76,7 +81,7 @@ async function authConfig(lock) {
   const cur = await mgmt(env, 'GET', `/v1/projects/${REF}/config/auth`);
   const want = {
     site_url: env[k('COCKPIT_APP_URL')] || cur.site_url,
-    uri_allow_list: [env[k('COCKPIT_APP_URL')], env[k('COCKPIT_APP_URL')] && env[k('COCKPIT_APP_URL')] + '/**', 'http://localhost:8788', 'http://localhost:8788/**'].filter(Boolean).join(','),
+    uri_allow_list: [...APP_ORIGINS.flatMap((o) => [o, o + '/**']), 'http://localhost:8788', 'http://localhost:8788/**'].filter(Boolean).join(','),
     mailer_autoconfirm: true,               // pas d'e-mail de confirmation : l'inscription est fermée juste après
     password_min_length: 12,
     mfa_totp_enroll_enabled: true,
@@ -166,7 +171,7 @@ id = "${ns.id}"
 [vars]
 SUPABASE_URL = "${SB_URL}"
 SUPABASE_PUBLISHABLE_KEY = "${await publishableKey()}"
-APP_ORIGIN = "${env[k('COCKPIT_APP_URL')] || '*'}"
+APP_ORIGIN = "${APP_ORIGINS.join(',') || '*'}"
 `);
   const cfEnv = { CLOUDFLARE_API_TOKEN: env.CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID: acc };
   spawnSync('npx', ['wrangler', 'deploy', '--config', path.join(dir, 'wrangler.toml')], { cwd: dir, stdio: 'inherit', env: { ...process.env, ...cfEnv } });
