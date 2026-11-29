@@ -59,11 +59,15 @@ try {
     F = await openApp('perso');
     assert.equal((await txt(F.p, '.side .brand')).trim(), 'Finance');
   });
-  await step('Finance : accueil perso (cashflow, revenus / dépenses), menu réduit, aucune erreur', async () => {
+  await step('Finance : accueil perso, menu avec Reporting, reporting façon Excel, aucune erreur', async () => {
     const t = await txt(F.p, '.page');
     assert.ok(/Patrimoine total/.test(t) && /Cashflow disponible théorique/.test(t) && /Revenus/.test(t), 'accueil perso');
     const nav = await F.p.$$eval('.nav > a', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-    assert.deepEqual(nav, ['Accueil', 'Opérations', 'Patrimoine', 'Automatismes', 'Paramètres']);
+    assert.deepEqual(nav, ['Accueil', 'Reporting', 'Opérations', 'Patrimoine', 'Automatismes', 'Paramètres']);
+    await F.p.goto(URLS.perso + '/#/report'); await F.p.waitForSelector('table.rp');
+    const rt = await txt(F.p, 'table.rp');
+    assert.ok(['Revenu', 'Dépense totale', 'Résultat', 'CashFlow', 'Patrimoine', '% Épargne'].every((l) => rt.includes(l)), 'reporting perso');
+    await F.p.screenshot({ path: '/tmp/e2e-ed-report.png' });
     assert.deepEqual(F.p.errors, []);
   });
   await step('Finance : opérations Perso uniquement ; saisie d’une dépense', async () => {
