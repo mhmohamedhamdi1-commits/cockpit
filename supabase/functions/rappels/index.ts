@@ -172,7 +172,7 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
     if (P.notif('recurrents') && day <= 3) {
       const all = core.missingRecurring(ctx, month);
       // deux notifications : récurrents perso (Finance) et récurrents des projets (Finance Pro) ; Cockpit reçoit les deux
-      for (const [suffix, tag, list] of [['perso', 'recurrents-perso', all.filter((r: any) => (r.activite || 'Perso') === 'Perso')], ['projets', 'recurrents-projets', all.filter((r: any) => (r.activite || 'Perso') !== 'Perso')]] as any[]) {
+      for (const [suffix, tag, list] of [['perso', 'recurrents-perso', all.filter((r: any) => (r.activite || 'Perso') === 'Perso')], ['immo', 'recurrents-immo', all.filter((r: any) => r.activite === 'Immobilier')], ['projets', 'recurrents-pro', all.filter((r: any) => r.activite === 'Entreprise')]] as any[]) {
         const miss = list;
         if (miss.length) notes.push({ key: `recurrents:${suffix}:${month}`, title: `${miss.length} opération${miss.length > 1 ? 's' : ''} récurrente${miss.length > 1 ? 's' : ''} à générer`, body: `${miss.slice(0, 4).map((r: any) => r.libelle).join(', ')} — pour ${monthLong(month)}`, url: '/#/recurring', tag });
       }
@@ -239,11 +239,13 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
 // Application destinataire d'une notification selon son étiquette : Finance (perso), Finance Pro (projets) ou les deux.
 // Cockpit (application complète) reçoit tout.
 const PERSO_TAGS = /^(saisie|releve|ecart|imports|recurrents-perso)$/;
-const BOTH_TAGS = /^(test|recurrents)$/;
+const IMMO_TAGS = /^(loyers|loyers-mois|elec|recurrents-immo)$/;
+const ALL_TAGS = /^(test|recurrents)$/;
 function appsFor(tag: string, rappelCat = '') {
-  if (tag.startsWith('rappel-')) return /fiscal|imp[oô]t|entreprise|immo|urssaf|tva/i.test(rappelCat) ? ['pro'] : ['perso'];
+  if (tag.startsWith('rappel-')) return /immo|loyer|locataire|syndic|amal/i.test(rappelCat) ? ['immo'] : /fiscal|imp[oô]t|entreprise|urssaf|tva|cfe/i.test(rappelCat) ? ['pro'] : ['perso'];
   if (PERSO_TAGS.test(tag)) return ['perso'];
-  if (BOTH_TAGS.test(tag)) return ['perso', 'pro'];
+  if (IMMO_TAGS.test(tag)) return ['immo'];
+  if (ALL_TAGS.test(tag)) return ['perso', 'pro', 'immo'];
   return ['pro'];
 }
 async function sendTo(uid: string, payload: Record<string, unknown>, onlyApp = '') {
@@ -304,8 +306,8 @@ Deno.serve(async (req) => {
   try { aal = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal; } catch { /* ignore */ }
   if (aal !== 'aal2') return json({ error: 'MFA requise' }, 403);
   if (body.test) {
-    const app = ['full', 'perso', 'pro'].includes(body.app) ? body.app : '';
-    const sent = await sendTo(u.user.id, { title: app === 'perso' ? 'Finance ✓' : app === 'pro' ? 'Finance Pro ✓' : 'Cockpit ✓', body: 'Les notifications fonctionnent sur cet appareil.', url: '/#/settings', tag: 'test' }, app);
+    const app = ['full', 'perso', 'pro', 'immo'].includes(body.app) ? body.app : '';
+    const sent = await sendTo(u.user.id, { title: app === 'perso' ? 'Finance ✓' : app === 'pro' ? 'Finance Pro ✓' : app === 'immo' ? 'Finance Immo ✓' : 'Cockpit ✓', body: 'Les notifications fonctionnent sur cet appareil.', url: '/#/settings', tag: 'test' }, app);
     return json({ ok: true, sent });
   }
   if (body.refresh_actus) {   // bouton « Actualiser » de l'écran Actualités (au plus une collecte toutes les 10 minutes)

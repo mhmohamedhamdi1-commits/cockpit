@@ -15,7 +15,7 @@ const url = (e.SUPABASE_URL || '').trim().replace(/\/$/, '');
 const key = (e.SUPABASE_PUBLISHABLE_KEY || '').trim();
 const vapid = (e.VAPID_PUBLIC_KEY || '').trim();
 const backupUrl = (e.BACKUP_URL || '').trim().replace(/\/$/, '');
-const edition = ['perso', 'pro'].includes((e.EDITION || '').trim()) ? e.EDITION.trim() : 'full';
+const edition = ['perso', 'pro', 'immo'].includes((e.EDITION || '').trim()) ? e.EDITION.trim() : 'full';
 
 if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)) fail('SUPABASE_URL absente ou invalide');
 if (!/^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(key)) fail('SUPABASE_PUBLISHABLE_KEY absente ou invalide (doit commencer par sb_publishable_)');
@@ -40,7 +40,8 @@ export const CONFIG = ${JSON.stringify({ url, key, vapid, backupUrl: backupUrl |
 if (edition !== 'full') {
   const ID = {
     perso: { name: 'Finance', long: 'Finance — revenus, dépenses, patrimoine', desc: 'Suivi perso : revenus, dépenses, résultat, cashflow et patrimoine', shortcuts: [{ name: 'Nouvelle opération', url: '/#/ops?new=1' }, { name: 'Patrimoine', url: '/#/wealth' }] },
-    pro: { name: 'Finance Pro', long: 'Finance Pro — projets, bourse, conseils', desc: 'Projets : immobilier, entreprise, bourse, conseils et recommandations', shortcuts: [{ name: 'Immobilier', url: '/#/immo' }, { name: 'Bourse', url: '/#/bourse' }, { name: 'Conseils', url: '/#/reco' }] },
+    pro: { name: 'Finance Pro', long: 'Finance Pro — entreprise, bourse, conseils', desc: 'Projets : entreprise, bourse, conseils, impôt et recommandations', shortcuts: [{ name: 'Entreprise', url: '/#/entreprise' }, { name: 'Bourse', url: '/#/bourse' }, { name: 'Conseils', url: '/#/reco' }] },
+    immo: { name: 'Finance Immo', long: 'Finance Immo — mes biens immobiliers', desc: 'Immobilier : projets, loyers, locataires, associés et reporting', shortcuts: [{ name: 'Encaisser les loyers', url: '/#/immo' }, { name: 'Reporting', url: '/#/report' }, { name: 'Nouvelle opération', url: '/#/ops?new=1' }] },
   }[edition];
   const icon = (n) => `/icons/${edition}-${n}-noir.png`;
   const mf = JSON.parse(fs.readFileSync(path.join(DIST, 'manifest.webmanifest'), 'utf8'));
@@ -83,4 +84,4 @@ for (const f of ['config.js', 'sw.js']) {
   const left = (t.match(/__[A-Z_]+__/g) || []).filter((x) => x !== '__BACKUP_URL__');
   if (left.length) fail(`${f} contient encore des placeholders : ${[...new Set(left)].join(', ')}`);
 }
-console.log(`Site construit dans dist/ — ${edition === 'full' ? 'Cockpit' : edition === 'perso' ? 'Finance' : 'Finance Pro'}, build ${buildId}, ${assets.length} fichiers, projet ${url.slice(8, 28)}…, inscriptions ${e.SIGNUP_LOCKED === '1' ? 'fermées' : 'ouvertes'}`);
+console.log(`Site construit dans dist/ — ${{ full: 'Cockpit', perso: 'Finance', pro: 'Finance Pro', immo: 'Finance Immo' }[edition]}, build ${buildId}, ${assets.length} fichiers, projet ${url.slice(8, 28)}…, inscriptions ${e.SIGNUP_LOCKED === '1' ? 'fermées' : 'ouvertes'}`);

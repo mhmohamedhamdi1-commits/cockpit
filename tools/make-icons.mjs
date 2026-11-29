@@ -7,6 +7,7 @@ import { launch } from '../tests/browser.mjs';
 const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../app/icons');
 const GLYPH = {
   perso: 'M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4M21 12v4h-4a2 2 0 0 1 0-4z',
+  immo: 'M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18zM6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4',
   pro: 'M2 9a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20',
 };
 // rx : coins (0 pour les versions plein cadre : iOS et « maskable » arrondissent eux-mêmes) ; pad : marge autour du symbole
