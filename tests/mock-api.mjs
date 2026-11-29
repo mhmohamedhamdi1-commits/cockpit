@@ -13,8 +13,8 @@ const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 // Construit dist/ avec une configuration factice (le navigateur ne contactera jamais ce domaine : tout est intercepté)
-export function buildDist(dir = path.join(ROOT, 'dist')) {
-  execFileSync('node', [path.join(ROOT, 'tools/cloud/pages-build.mjs')], { cwd: ROOT, stdio: 'pipe', env: { ...process.env, DIST_DIR: dir, SUPABASE_URL: FAKE_URL, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mockmockmockmockmockmock', VAPID_PUBLIC_KEY: 'BMockMockMockMockMockMock' } });
+export function buildDist(dir = path.join(ROOT, 'dist'), edition = 'full') {
+  execFileSync('node', [path.join(ROOT, 'tools/cloud/pages-build.mjs')], { cwd: ROOT, stdio: 'pipe', env: { ...process.env, EDITION: edition, DIST_DIR: dir, SUPABASE_URL: FAKE_URL, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mockmockmockmockmockmock', VAPID_PUBLIC_KEY: 'BMockMockMockMockMockMock' } });
 }
 export function serveDist(port = 8788, dir = path.join(ROOT, 'dist')) {
   const DIST = path.resolve(dir);
@@ -145,9 +145,9 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
   return { log, fx };
 }
 
-export const sessionInit = (s, prefs = {}) => { localStorage.setItem('cockpit-auth', JSON.stringify(s)); localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ uiMode: 'complet', ...prefs })); };
+export const sessionInit = (s, prefs = {}) => { localStorage.setItem('cockpit-auth', JSON.stringify(s)); localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ uiMode: 'complet', uiV: 2, ...prefs })); };
 
 // Playwright ne transmet qu'UN argument à un script d'initialisation : session + préférences sont donc passées dans un seul objet.
 // (addInitScript(sessionInit, session, prefs) ignorait `prefs` : langue, devise, thème n'étaient jamais appliqués.)
 // affichage « complet » par défaut dans les tests fonctionnels existants (ils vérifient toutes les cartes) ; tests/simple-ui.mjs teste l'affichage simple
-export const initSession = (ctx, session, prefs = {}) => ctx.addInitScript(({ s, p }) => { localStorage.setItem('cockpit-auth', JSON.stringify(s)); if (!localStorage.getItem('cockpit.prefs.v1')) localStorage.setItem('cockpit.prefs.v1', JSON.stringify(p)); }, { s: session, p: { uiMode: 'complet', ...prefs } });   // préférences posées seulement au 1er chargement : elles survivent aux rechargements
+export const initSession = (ctx, session, prefs = {}) => ctx.addInitScript(({ s, p }) => { localStorage.setItem('cockpit-auth', JSON.stringify(s)); if (!localStorage.getItem('cockpit.prefs.v1')) localStorage.setItem('cockpit.prefs.v1', JSON.stringify(p)); }, { s: session, p: { uiMode: 'complet', uiV: 2, ...prefs } });   // préférences posées seulement au 1er chargement : elles survivent aux rechargements

@@ -1,4 +1,5 @@
 import { h, icon, eur, clear, pct, CURRENCIES } from '../util.js';
+import { notifVisible, isPerso, ED } from '../edition.js';
 import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit, isSimple } from '../state.js';
 import { modal, field, select, confirmBox, segmented, toast, empty } from '../ui.js';
 import { appearanceBlock } from '../theme.js';
@@ -79,9 +80,9 @@ export function render() {
   const appearance = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Apparence'), h('span', { class: 'sub' }, 'mode et thème de couleur, propres à cet appareil')), appearanceBlock());
   if (isSimple()) {
     const adv = (el) => { if (el) el.classList.add('adv'); return el; };
-    return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), adv(newsSettingsCard()), adv(general), adv(fisc), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
+    return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), isPerso ? null : adv(newsSettingsCard()), adv(general), adv(fisc), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
   }
-  return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), newsSettingsCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
+  return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), isPerso ? null : newsSettingsCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
 }
 
 // ---------- Compte et sécurité ----------
@@ -137,7 +138,7 @@ function notifCard() {
   const P = Object.fromEntries(S.data.params.map((p) => [p.cle, p.valeur]));
   const devBox = h('div', { class: 'stack' }, h('div', { class: 'muted' }, 'Vérification…'));
   const card = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Notifications'), h('span', { class: 'sub' }, 'sur iPhone, Windows et navigateur')), devBox,
-    h('div', { class: 'toggles' }, NOTIFS.map(([k, label]) => h('label', { class: 'tg' }, h('span', null, label),
+    h('div', { class: 'toggles' }, NOTIFS.filter(([k]) => notifVisible(k)).map(([k, label]) => h('label', { class: 'tg' }, h('span', null, label),
       (() => { const t = h('button', { type: 'button', class: 'toggle' + ((P['notif_' + k] ?? 'Oui') !== 'Non' ? ' on' : ''), role: 'switch' });
         t.addEventListener('click', async () => { const on = !t.classList.contains('on'); t.classList.toggle('on', on); await ops([setParam('notif_' + k, on ? 'Oui' : 'Non')]); }); return t; })()))),
     h('div', { class: 'grid3', style: { marginTop: '12px' } }, paramInput('Heure du point du matin', 'notif_heure', { step: 1 }), paramInput('Loyer en retard à partir du', 'notif_loyer_jour', { step: 1, hint: 'jour du mois' }), paramInput('Rappel de saisie après', 'notif_saisie_jours', { step: 1, hint: 'jours sans saisie' })));

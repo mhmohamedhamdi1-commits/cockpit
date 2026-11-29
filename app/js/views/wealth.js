@@ -5,6 +5,7 @@ import { modal, field, select, confirmBox, empty, toast } from '../ui.js';
 import { kpi, delta } from './common.js';
 import { portfolioNow, ensureQuotes, valueAt, netWorthParts, eligibleAccounts, comptesAt } from '../market.js';
 import { donut, PALETTE } from '../charts.js';
+import { isPerso, isPro } from '../edition.js';
 
 export function advLabel() { return 'la répartition du patrimoine'; }
 export function meta() { return { title: 'Patrimoine', sub: 'Soldes de tes comptes à chaque relevé', immoToggle: false }; }
@@ -112,12 +113,12 @@ export function render() {
       h('td', { class: 'r num' }, l ? money(l.solde, a.devise, 2) : '—'), h('td', { class: 'r num' }, l ? eur(l.soldeEur) : '—'),
       h('td', { class: 'r num ' + (dv > 0 ? 'pos' : dv < 0 ? 'neg' : 'muted') }, dv == null ? '—' : (dv > 0 ? '+' : '') + eur(dv)));
   });
-  if (bourse) rows.push(h('tr', { class: 'click', onClick: () => { location.hash = '#/bourse'; } }, h('td', null, 'Portefeuille de bourse', h('span', { class: 'sub' }, `${pf.open.length} ligne${pf.open.length > 1 ? 's' : ''} · valorisé aux cours du marché`)), h('td', null, h('span', { class: 'pill info' }, 'Automatique')),
+  if (bourse) rows.push(h('tr', isPerso ? {} : { class: 'click', onClick: () => { location.hash = '#/bourse'; } }, h('td', null, 'Portefeuille de bourse', h('span', { class: 'sub' }, `${pf.open.length} ligne${pf.open.length > 1 ? 's' : ''} · valorisé aux cours du marché`)), h('td', null, h('span', { class: 'pill info' }, 'Automatique')),
     h('td', { class: 'r num' }, eur(bourse)), h('td', { class: 'r num' }, eur(bourse)), h('td', { class: 'r num ' + (pf.total.latent >= 0 ? 'pos' : 'neg') }, `${pf.total.latent >= 0 ? '+' : ''}${eur(pf.total.latent)} latent`)));
-  for (const p of nw0.immoList) rows.push(h('tr', { class: 'click', onClick: () => { location.hash = '#/immo'; } }, h('td', null, `${p.nom} (ma part ${Math.round(p.part * 100)} %)`, h('span', { class: 'sub' }, `${p.estimee ? 'valeur estimée' : 'prix de revient'} ${Math.round(p.valeurMad).toLocaleString('fr-FR')} MAD${p.detteMad ? ` − dettes ${Math.round(p.detteMad).toLocaleString('fr-FR')}` : ''} + trésorerie du projet`)), h('td', null, h('span', { class: 'pill info' }, 'Automatique')),
+  for (const p of nw0.immoList) rows.push(h('tr', isPerso ? {} : { class: 'click', onClick: () => { location.hash = '#/immo'; } }, h('td', null, `${p.nom} (ma part ${Math.round(p.part * 100)} %)`, h('span', { class: 'sub' }, `${p.estimee ? 'valeur estimée' : 'prix de revient'} ${Math.round(p.valeurMad).toLocaleString('fr-FR')} MAD${p.detteMad ? ` − dettes ${Math.round(p.detteMad).toLocaleString('fr-FR')}` : ''} + trésorerie du projet`)), h('td', null, h('span', { class: 'pill info' }, 'Automatique')),
     h('td', { class: 'r num' }, '—'), h('td', { class: 'r num' }, eur(p.mineEur)), h('td', { class: 'r num muted' }, '—')));
   const ignored = S.data.accounts.filter((a) => !eligible.has(a.nom));
-  const tbl = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mes comptes'), h('div', { class: 'right' }, h('button', { class: 'btn sm', onClick: openAccounts }, icon('sliders', 14), 'Gérer les comptes'), h('button', { class: 'btn primary', onClick: openSnapshotForm }, icon('plus', 16), 'Nouveau relevé'))),
+  const tbl = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mes comptes'), isPro ? h('span', { class: 'sub' }, 'lecture seule — les relevés se saisissent dans Finance') : h('div', { class: 'right' }, h('button', { class: 'btn sm', onClick: openAccounts }, icon('sliders', 14), 'Gérer les comptes'), h('button', { class: 'btn primary', onClick: openSnapshotForm }, icon('plus', 16), 'Nouveau relevé'))),
     h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Compte'), h('th', null, 'Statut'), h('th', { class: 'r' }, 'Solde'), h('th', { class: 'r' }, 'En euros'), h('th', { class: 'r' }, 'Variation'))),
       h('tbody', null, rows),
       h('tfoot', null, h('tr', null, h('td', { colspan: 3 }, 'Patrimoine total'), h('td', { class: 'r num' }, eur(total)), h('td')))),
@@ -127,6 +128,12 @@ export function render() {
   const items = classes.map(([label, value], i) => ({ label, value, color: PALETTE[i % PALETTE.length] }));
   const allocCard = items.length ? h('div', { class: 'card' }, h('header', null, h('h2', null, 'Répartition du patrimoine'), h('span', { class: 'sub' }, 'par classe d’actifs, immobilier compté à ma part (valeur estimée ou prix de revient)')),
     h('div', { class: 'alloc' }, donut(items, { center: eur(nwp.global) }), h('div', { class: 'legendv' }, items.map((i) => h('div', null, h('i', { style: { background: i.color } }), h('span', null, i.label), h('b', { class: 'num' }, pct(i.value / (nwp.global || 1)) + ' · ' + eur(i.value))))))) : null;
-  if (isSimple()) { if (allocCard) allocCard.classList.add('adv'); return [kpis, tbl, chart, allocCard]; }
+  const posCard = isPerso && pf.open.length ? h('div', { class: 'card' }, h('header', null, h('h2', null, 'Ma bourse'), h('span', { class: 'sub' }, 'positions aux cours du marché — ordres et conseils dans Finance Pro')),
+    h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Titre'), h('th', { class: 'r' }, 'Valeur'), h('th', { class: 'r' }, 'Plus-value latente'))),
+      h('tbody', null, pf.open.map((p) => h('tr', null, h('td', null, p.nom || p.symbole, h('span', { class: 'sub' }, `${p.symbole}${p.compte ? ' · ' + p.compte : ''}`)), h('td', { class: 'r num' }, eur(p.value ?? p.cost)),
+        h('td', { class: 'r num ' + (p.latent > 0 ? 'pos' : p.latent < 0 ? 'neg' : 'muted') }, p.latent == null ? '—' : `${p.latent >= 0 ? '+' : ''}${eur(p.latent)}${p.latentPct != null ? ` (${p.latentPct >= 0 ? '+' : ''}${pct(p.latentPct)})` : ''}`)))),
+      h('tfoot', null, h('tr', null, h('td', null, 'Total'), h('td', { class: 'r num' }, eur(bourse)), h('td', { class: 'r num ' + (pf.total.latent >= 0 ? 'pos' : 'neg') }, `${pf.total.latent >= 0 ? '+' : ''}${eur(pf.total.latent)}`))))) : null;
+  if (isSimple()) { if (allocCard) allocCard.classList.add('adv'); return [kpis, tbl, posCard, chart, allocCard]; }
+  if (posCard) return [kpis, chart, allocCard, tbl, posCard];
   return [kpis, chart, allocCard, tbl];
 }

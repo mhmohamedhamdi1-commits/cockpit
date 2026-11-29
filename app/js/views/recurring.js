@@ -1,4 +1,5 @@
 import { h, icon, eur, money, monthLong, fmtDate, clear, sum, addMonths, CUR_CODES } from '../util.js';
+import { ED, isFull, allowsActivity } from '../edition.js';
 import { S, ops, upsert, del, action, todayMonth, catsFor, emit } from '../state.js';
 import { modal, field, select, confirmBox, empty, pill, toast, toggle } from '../ui.js';
 import * as core from '../core.js';
@@ -38,22 +39,24 @@ function openForm(r = {}) {
       h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary lg', onClick: save }, 'Enregistrer')] });
 }
 
+// récurrents de l'application : Finance = Perso ; Finance Pro = immobilier et entreprise ; Cockpit = tous
+const recs = () => S.data.recurring.filter((r) => allowsActivity(r.activite || 'Perso'));
 export function render() {
   const have = new Set(S.data.tx.map((t) => t.ref).filter(Boolean));
   if (!st.month) {
     const cur = todayMonth(), nxt = addMonths(cur, 1);
-    const pend = (m) => S.data.recurring.some((r) => r.actif !== 'Non' && (!r.debut || r.debut <= m + '-31') && (!r.fin || r.fin >= m + '-01') && !have.has(`REC${r.id}:${m}`));
+    const pend = (m) => recs().some((r) => r.actif !== 'Non' && (!r.debut || r.debut <= m + '-31') && (!r.fin || r.fin >= m + '-01') && !have.has(`REC${r.id}:${m}`));
     st.month = !pend(cur) && pend(nxt) ? nxt : cur;
   }
   const applies = (r) => r.actif !== 'Non' && (!r.debut || r.debut <= st.month + '-31') && (!r.fin || r.fin >= st.month + '-01');
-  const todo = S.data.recurring.filter((r) => applies(r) && !have.has(`REC${r.id}:${st.month}`));
+  const todo = recs().filter((r) => applies(r) && !have.has(`REC${r.id}:${st.month}`));
   const mi = h('input', { type: 'month', value: st.month, style: { width: '170px' } });
   mi.addEventListener('change', () => { st.month = mi.value || todayMonth(); emit(); });
-  const gen = h('button', { class: 'btn primary lg', disabled: !todo.length, onClick: async () => { const n = S.data.tx.length; if (await ops([action('generate_recurring', { month: st.month })])) toast(`${S.data.tx.length - n} opération(s) ajoutée(s) pour ${monthLong(st.month)}`); } },
+  const gen = h('button', { class: 'btn primary lg', disabled: !todo.length, onClick: async () => { const n = S.data.tx.length; if (await ops([action('generate_recurring', { month: st.month, ...(isFull ? {} : { activites: ED.activities }) })])) toast(`${S.data.tx.length - n} opération(s) ajoutée(s) pour ${monthLong(st.month)}`); } },
     icon('repeat', 17), todo.length ? `Générer ${todo.length} opération${todo.length > 1 ? 's' : ''}` : 'Tout est déjà généré');
   const head = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Générer le mois'), h('span', { class: 'sub' }, 'une seule fois : pas de doublon possible')),
     h('div', { class: 'split', style: { flexWrap: 'wrap' } }, mi, gen, h('span', { class: 'note' }, 'Les opérations sont créées à la date prévue, tu peux ensuite les corriger si le montant change.')));
-  const rows = S.data.recurring;
+  const rows = recs();
   const list = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mes automatismes'), h('span', { class: 'sub' }, `${rows.length}`), h('div', { class: 'right' }, h('button', { class: 'btn', onClick: () => openForm() }, icon('plus', 16), 'Nouvel automatisme'))),
     rows.length ? h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['Libellé', 'Catégorie', 'Jour', 'Période', 'Montant', 'Ce mois-ci'].map((x, i) => h('th', { class: i === 4 ? 'r' : '' }, x)))),
       h('tbody', null, rows.map((r) => h('tr', { class: 'click' + (r.actif === 'Non' ? ' dim' : ''), onClick: () => openForm(r) },

@@ -17,7 +17,9 @@ const APP_URL = (Deno.env.get('APP_URL') || '').replace(/\/$/, '');
 webpush.setVapidDetails(`mailto:${Deno.env.get('VAPID_CONTACT') || 'cockpit@example.com'}`, Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!);
 const admin = createClient(SB_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-const CORS = { 'Access-Control-Allow-Origin': APP_URL || '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+// Cockpit, Finance et Finance Pro appellent cette fonction : l'origine de la requête est renvoyée si elle fait partie des applications
+const ORIGINS = (Deno.env.get('APP_ORIGINS') || APP_URL).split(',').map((x) => x.trim()).filter(Boolean);
+const CORS: Record<string, string> = { 'Access-Control-Allow-Origin': ORIGINS[0] || '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 function paris(d = new Date()) {
@@ -130,7 +132,7 @@ async function briefingFor(ctx: any, today: string) {
   return actus.composeBriefing({ marches: marches || [], pfDay, items: rows, keywords: kw, categories: cats.length ? cats : null, today });
 }
 
-type Note = { key: string; title: string; body: string; url: string; tag?: string };
+type Note = { key: string; title: string; body: string; url: string; tag?: string; cat?: string };
 
 async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: number) {
   const data = await loadData(uid);
@@ -168,8 +170,12 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
       if (day === 1) { const due = byId('loyers_mois'); if (due) notes.push({ key: `loyers_mois:${month}`, title: due.title, body: due.sub, url: '/#/immo', tag: 'loyers-mois' }); }
     }
     if (P.notif('recurrents') && day <= 3) {
-      const miss = core.missingRecurring(ctx, month);
-      if (miss.length) notes.push({ key: `recurrents:${month}`, title: `${miss.length} opération${miss.length > 1 ? 's' : ''} récurrente${miss.length > 1 ? 's' : ''} à générer`, body: `${miss.slice(0, 4).map((r: any) => r.libelle).join(', ')} — pour ${monthLong(month)}`, url: '/#/recurring', tag: 'recurrents' });
+      const all = core.missingRecurring(ctx, month);
+      // deux notifications : récurrents perso (Finance) et récurrents des projets (Finance Pro) ; Cockpit reçoit les deux
+      for (const [suffix, tag, list] of [['perso', 'recurrents-perso', all.filter((r: any) => (r.activite || 'Perso') === 'Perso')], ['projets', 'recurrents-projets', all.filter((r: any) => (r.activite || 'Perso') !== 'Perso')]] as any[]) {
+        const miss = list;
+        if (miss.length) notes.push({ key: `recurrents:${suffix}:${month}`, title: `${miss.length} opération${miss.length > 1 ? 's' : ''} récurrente${miss.length > 1 ? 's' : ''} à générer`, body: `${miss.slice(0, 4).map((r: any) => r.libelle).join(', ')} — pour ${monthLong(month)}`, url: '/#/recurring', tag });
+      }
     }
     if (P.notif('releve') && today === core.lastBusinessDay(month)) {
       notes.push({ key: `releve:${month}`, title: 'Relevé de soldes de fin de mois', body: 'Note les soldes de tes comptes pour suivre ton patrimoine (1 minute).', url: '/#/wealth', tag: 'releve' });
@@ -180,8 +186,8 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
         const next = core.nextOccurrence(r, today);
         if (!next) continue;
         const inDays = daysBetween(today, next);
-        if (inDays === 0) notes.push({ key: `rappel:${r.id}:${next}:J`, title: `Aujourd’hui : ${r.titre}`, body: r.note || 'Échéance du jour.', url: '/#/recurring', tag: 'rappel-' + r.id });
-        else if (r.avance > 0 && inDays === r.avance) notes.push({ key: `rappel:${r.id}:${next}:avant`, title: `Dans ${inDays} jours : ${r.titre}`, body: `Échéance le ${next.split('-').reverse().join('/')}. ${r.note || ''}`.trim(), url: '/#/recurring', tag: 'rappel-' + r.id });
+        if (inDays === 0) notes.push({ key: `rappel:${r.id}:${next}:J`, title: `Aujourd’hui : ${r.titre}`, body: r.note || 'Échéance du jour.', url: '/#/recurring', tag: 'rappel-' + r.id, cat: `${r.categorie || ''} ${r.titre || ''}` });
+        else if (r.avance > 0 && inDays === r.avance) notes.push({ key: `rappel:${r.id}:${next}:avant`, title: `Dans ${inDays} jours : ${r.titre}`, body: `Échéance le ${next.split('-').reverse().join('/')}. ${r.note || ''}`.trim(), url: '/#/recurring', tag: 'rappel-' + r.id, cat: `${r.categorie || ''} ${r.titre || ''}` });
       }
     }
     { const ec = byId('ecart_dispo'); if (ec) notes.push({ key: `ecart_dispo:${week}`, title: ec.title, body: ec.sub, url: '/#/dashboard', tag: 'ecart' }); }   // contrôle de trésorerie : une fois par semaine
@@ -230,10 +236,22 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
   return { notes, badge };
 }
 
-async function sendTo(uid: string, payload: Record<string, unknown>) {
-  const { data: subs } = await admin.from('push_subscriptions').select('*').eq('user_id', uid);
+// Application destinataire d'une notification selon son étiquette : Finance (perso), Finance Pro (projets) ou les deux.
+// Cockpit (application complète) reçoit tout.
+const PERSO_TAGS = /^(saisie|releve|ecart|imports|recurrents-perso)$/;
+const BOTH_TAGS = /^(test|recurrents)$/;
+function appsFor(tag: string, rappelCat = '') {
+  if (tag.startsWith('rappel-')) return /fiscal|imp[oô]t|entreprise|immo|urssaf|tva/i.test(rappelCat) ? ['pro'] : ['perso'];
+  if (PERSO_TAGS.test(tag)) return ['perso'];
+  if (BOTH_TAGS.test(tag)) return ['perso', 'pro'];
+  return ['pro'];
+}
+async function sendTo(uid: string, payload: Record<string, unknown>, onlyApp = '') {
+  const { data: subs0 } = await admin.from('push_subscriptions').select('*').eq('user_id', uid);
+  const targets = onlyApp ? [onlyApp] : appsFor(String(payload.tag || ''), String(payload.cat || ''));
+  const subs = (subs0 || []).filter((s: any) => onlyApp ? (s.app || 'full') === onlyApp : ((s.app || 'full') === 'full' || targets.includes(s.app)));
   let sent = 0;
-  for (const s of subs || []) {
+  for (const s of subs) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 86400, urgency: 'normal' });
       sent++;
@@ -248,6 +266,7 @@ async function sendTo(uid: string, payload: Record<string, unknown>) {
 }
 
 Deno.serve(async (req) => {
+  { const o = req.headers.get('origin') || ''; CORS['Access-Control-Allow-Origin'] = ORIGINS.includes(o) || o.startsWith('http://localhost') ? o : (ORIGINS[0] || '*'); }
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   const body = await req.json().catch(() => ({}));
@@ -268,7 +287,7 @@ Deno.serve(async (req) => {
         for (const note of notes) {
           const { error } = await admin.from('notif_log').insert({ user_id: uid, key: note.key, title: note.title, body: note.body });
           if (error) continue;   // déjà envoyée (clé unique)
-          n += await sendTo(uid, { title: note.title, body: note.body, url: note.url, tag: note.tag, badge });
+          n += await sendTo(uid, { title: note.title, body: note.body, url: note.url, tag: note.tag, cat: note.cat || '', badge });
         }
         report.push({ notes: notes.length, sent: n });
       } catch (e: any) { console.error(e); report.push({ error: e.message }); }
@@ -285,7 +304,8 @@ Deno.serve(async (req) => {
   try { aal = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal; } catch { /* ignore */ }
   if (aal !== 'aal2') return json({ error: 'MFA requise' }, 403);
   if (body.test) {
-    const sent = await sendTo(u.user.id, { title: 'Cockpit ✓', body: 'Les notifications fonctionnent sur cet appareil.', url: '/#/settings', tag: 'test' });
+    const app = ['full', 'perso', 'pro'].includes(body.app) ? body.app : '';
+    const sent = await sendTo(u.user.id, { title: app === 'perso' ? 'Finance ✓' : app === 'pro' ? 'Finance Pro ✓' : 'Cockpit ✓', body: 'Les notifications fonctionnent sur cet appareil.', url: '/#/settings', tag: 'test' }, app);
     return json({ ok: true, sent });
   }
   if (body.refresh_actus) {   // bouton « Actualiser » de l'écran Actualités (au plus une collecte toutes les 10 minutes)

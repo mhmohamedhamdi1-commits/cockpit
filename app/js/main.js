@@ -24,15 +24,17 @@ import * as impot from './views/impot.js';
 import * as goals from './views/goals.js';
 import * as news from './views/news.js';
 import * as reco from './views/reco.js';
+import * as proHome from './views/pro-home.js';
+import { EDITION, ED, hasRoute, isPro, isPerso, alertVisible } from './edition.js';
 
 // main : sections principales (toujours visibles) ; les autres sont regroupées sous « Plus » dans le menu
-const ROUTES = {
-  dashboard: { label: 'Accueil', ic: 'dash', v: dashboard, main: true },
-  ops: { label: 'Opérations', ic: 'list', v: opsView, main: true },
+const ALL_ROUTES = {
+  dashboard: { label: 'Accueil', ic: 'dash', v: isPro ? proHome : dashboard },
+  ops: { label: 'Opérations', ic: 'list', v: opsView },
   imports: { label: 'À valider', ic: 'inbox', v: imports },
-  immo: { label: 'Immobilier', ic: 'building', v: immo, main: true },
-  wealth: { label: 'Patrimoine', ic: 'bank', v: wealth, main: true },
-  reco: { label: 'Conseils', ic: 'bulb', v: reco, main: true },
+  immo: { label: 'Immobilier', ic: 'building', v: immo },
+  wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
+  reco: { label: 'Conseils', ic: 'bulb', v: reco },
   entreprise: { label: 'Entreprise', ic: 'brief', v: entreprise },
   bourse: { label: 'Bourse', ic: 'trend', v: bourse },
   impot: { label: 'Impôt', ic: 'percent', v: impot },
@@ -41,6 +43,9 @@ const ROUTES = {
   recurring: { label: 'Automatismes', ic: 'repeat', v: recurring },
   settings: { label: 'Paramètres', ic: 'sliders', v: settings },
 };
+// routes de l'application publiée (Cockpit, Finance ou Finance Pro) ; « main » = toujours visibles dans le menu
+const ROUTES = Object.fromEntries(Object.entries(ALL_ROUTES).filter(([k]) => hasRoute(k)).map(([k, r]) => [k, { ...r, main: ED.main.includes(k) }]));
+if (isPerso && ROUTES.wealth) ROUTES.wealth = { ...ROUTES.wealth, label: 'Patrimoine' };
 
 // ---------- apparence : voir theme.js (mode, thèmes de couleur, mode présentation) ----------
 export const applyTheme = applyAppearance;
@@ -104,7 +109,7 @@ function buildShell() {
   const filebox = h('div', { class: 'filebox' });
   refs.filebox = filebox;
   const side = h('aside', { class: 'side' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('chart', 17)), 'Cockpit'),
+    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon(ED.glyph, 17)), ED.name),
     h('button', { class: 'btn primary', style: { margin: '0 4px 12px', justifyContent: 'center', padding: '10px 14px' }, type: 'button', onClick: () => openTxForm(), title: 'Raccourci : N' }, icon('plus', 17), 'Nouvelle opération', h('kbd', null, 'N')),
     nav, h('div', { class: 'spacer' }), filebox);
   refs.top = h('header', { class: 'top' });
@@ -113,9 +118,9 @@ function buildShell() {
   app.append(h('div', { class: 'app' }, side, h('main', { class: 'main' }, refs.top, refs.scroll), refs.tabbar));
 }
 
-const TABS = ['dashboard', 'ops', '+', 'immo', 'more'];
+const TABS = ED.tabs;
 function openMore() {
-  const items = Object.entries(ROUTES).filter(([k]) => !['dashboard', 'ops', 'immo'].includes(k));
+  const items = Object.entries(ROUTES).filter(([k]) => !TABS.includes(k));
   const m = modal({ title: 'Menu', body: h('div', { class: 'morelist' }, items.map(([k, r]) => {
     const badge = r.v.badge ? r.v.badge() : 0;
     return h('a', { href: '#/' + k, class: S.route === k ? 'on' : '', onClick: () => m.close() }, icon(r.ic, 20), r.label, badge ? h('span', { class: 'count' }, badge) : null, icon('right', 16));
@@ -127,8 +132,8 @@ function renderTabbar() {
   for (const k of TABS) {
     if (k === '+') { refs.tabbar.append(h('button', { class: 'fab', type: 'button', 'aria-label': 'Nouvelle opération', onClick: () => openTxForm() }, icon('plus', 26))); continue; }
     if (k === 'more') {
-      const inMore = !['dashboard', 'ops', 'immo'].includes(S.route);
-      const n = Object.entries(ROUTES).filter(([x]) => !['dashboard', 'ops', 'immo'].includes(x)).reduce((a, [, r]) => a + (r.v.badge ? r.v.badge() : 0), 0);
+      const inMore = !TABS.includes(S.route);
+      const n = Object.entries(ROUTES).filter(([x]) => !TABS.includes(x)).reduce((a, [, r]) => a + (r.v.badge ? r.v.badge() : 0), 0);
       refs.tabbar.append(h('button', { type: 'button', class: inMore ? 'on' : '', onClick: openMore }, icon('more', 22), h('span', null, 'Plus'), n ? h('i', { class: 'dotn' }, n) : null));
       continue;
     }
@@ -167,14 +172,14 @@ function renderNav() {
   const entries = Object.entries(ROUTES);
   // « À valider » remonte dans les sections principales dès qu'un relevé importé attend une validation
   const isMain = ([k, r]) => r.main || (k === 'imports' && r.v.badge && r.v.badge() > 0);
-  const main = entries.filter(isMain), more = entries.filter((e) => !isMain(e));
+  const main = entries.filter(isMain).sort((a, b) => (ED.main.indexOf(a[0]) + 99) % 99 - (ED.main.indexOf(b[0]) + 99) % 99), more = entries.filter((e) => !isMain(e) && !(isPerso && e[0] === 'imports'));
   for (const [k, r] of main) refs.nav.append(navLink(k, r));
   const open = !!S.navMore || more.some(([k]) => k === S.route);
   const moreBadge = more.reduce((a, [, r]) => a + (r.v.badge ? r.v.badge() : 0), 0);
   const tog = h('button', { type: 'button', class: 'navmore' + (open ? ' open' : ''), 'aria-expanded': String(open), onClick: () => { S.navMore = !open; savePrefs(); renderNav(); } },
     icon('more', 18), 'Plus', moreBadge && !open ? h('span', { class: 'count' }, moreBadge) : null, icon(open ? 'chevup' : 'chevdown', 15));
-  refs.nav.append(tog);
-  if (open) refs.nav.append(h('div', { class: 'navsub' }, more.map(([k, r]) => navLink(k, r))));
+  if (more.length) refs.nav.append(tog);
+  if (open && more.length) refs.nav.append(h('div', { class: 'navsub' }, more.map(([k, r]) => navLink(k, r))));
   // pied du menu : état de la synchro + un seul bouton « compte » (export, apparence, langue, devise, affichage, déconnexion)
   clear(refs.filebox);
   const acct = h('button', { type: 'button', class: 'acctbtn', 'aria-haspopup': 'menu', title: 'Mon compte et réglages rapides', onClick: () => openAccountMenu(acct) },
@@ -214,9 +219,10 @@ function renderTop() {
     const pid = S.immoProjet && immoProjets().some((p) => p.id === S.immoProjet) ? S.immoProjet : '';
     refs.top.append(segmented([{ value: 'mine', label: partLabel(pid) }, { value: 'full', label: 'Total (100 %)' }], S.immoView, (v) => { S.immoView = v; savePrefs(); emit(); }));
   }
-  if (meta.activity && !isSimple()) {   // affichage simple : filtre d'activité dans « Filtres » (Opérations), accueil = vue d'ensemble
-    const all = [{ value: 'Tout', label: 'Tout' }, { value: 'Perso', label: 'Perso', dot: 'bg-Perso' }, { value: 'Entreprise', label: 'Entreprise', dot: 'bg-Entreprise' }, { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' }, { value: 'Bourse', label: 'Bourse', dot: 'bg-Bourse' }];
-    const items = meta.activity === 'ops' ? all.filter((a) => a.value !== 'Bourse') : all;     // la bourse n'a pas d'opérations : filtre réservé au tableau de bord
+  if (meta.activity && !isSimple() && !isPerso) {   // affichage simple : filtre d'activité dans « Filtres » (Opérations), accueil = vue d'ensemble
+    const all = [{ value: 'Tout', label: 'Tout' }, { value: 'Perso', label: 'Perso', dot: 'bg-Perso' }, { value: 'Entreprise', label: 'Entreprise', dot: 'bg-Entreprise' }, { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' }, { value: 'Bourse', label: 'Bourse', dot: 'bg-Bourse' }]
+      .filter((a) => a.value === 'Tout' || a.value === 'Bourse' || ED.activities.includes(a.value));
+    const items = meta.activity === 'ops' || isPro ? all.filter((a) => a.value !== 'Bourse') : all;     // la bourse n'a pas d'opérations : filtre réservé au tableau de bord
     refs.top.append(segmented(items, items.some((a) => a.value === S.activity) ? S.activity : 'Tout', setActivity));
   }
   if (meta.period !== false) {
@@ -250,8 +256,8 @@ function renderView() {
 }
 function renderAll() {
   document.documentElement.dataset.ui = isSimple() ? 'simple' : 'complet';
-  if (isSimple() && S.route === 'dashboard' && S.activity !== 'Tout') S.activity = 'Tout';   // accueil simple : vue d'ensemble (le filtre par activité est dans Opérations)
-  renderNav(); renderTop(); renderView(); document.title = `${ROUTES[S.route].label} — Cockpit`; updateBadge(); }
+  if (isSimple() && !isPerso && S.route === 'dashboard' && S.activity !== 'Tout') S.activity = 'Tout';   // accueil simple : vue d'ensemble (le filtre par activité est dans Opérations)
+  renderNav(); renderTop(); renderView(); document.title = `${ROUTES[S.route].label} — ${ED.name}`; updateBadge(); }
 
 async function acceptInvitation(code) {
   history.replaceState(null, '', '#/immo');
@@ -269,7 +275,7 @@ function route() {
   const [k0, qs0] = (location.hash || '#/dashboard').replace('#/', '').split('?');
   if (k0 === 'invitation') { const code = new URLSearchParams(qs0 || '').get('i'); if (code) { acceptInvitation(code); return; } }
   const [k, qs] = (location.hash || '#/dashboard').replace('#/', '').split('?');
-  S.route = ROUTES[k] ? k : (k === 'freelance' ? 'entreprise' : 'dashboard');   // anciens liens (notifications) : Freelance -> Entreprise
+  S.route = ROUTES[k] ? k : (k === 'freelance' && ROUTES.entreprise ? 'entreprise' : 'dashboard');   // anciens liens (notifications) : Freelance -> Entreprise
   S.args = Object.fromEntries(new URLSearchParams(qs || ''));
   renderAll();
   refs.scroll.scrollTop = 0;
@@ -279,7 +285,7 @@ function route() {
 
 function updateBadge() {
   try {
-    const n = computeAlerts(S).filter((a) => a.kind === 'bad' || a.kind === 'warn').length;
+    const n = computeAlerts(S).filter(alertVisible).filter((a) => a.kind === 'bad' || a.kind === 'warn').length;
     if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   } catch { /* ignore */ }
 }

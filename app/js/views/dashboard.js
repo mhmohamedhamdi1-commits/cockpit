@@ -13,6 +13,7 @@ import { swipeTxRow } from '../swipe.js';
 import { actDot, catChip, amountEl, kpi, delta, natureBadge, txAvatar } from './common.js';
 import { eyeButton, themeById } from '../theme.js';
 import { dashboardCard as recoCard, topAction } from './reco.js';
+import { isPerso, isFull, alertVisible, ED, allowsActivity } from '../edition.js';
 
 export function advLabel() { return 'l’analyse détaillée (santé, trésorerie, comparaisons, suivi mensuel)'; }
 export function meta() {
@@ -22,7 +23,11 @@ export function meta() {
 
 // ---------- alertes (logique partagée avec les notifications : core.js) ----------
 export function computeAlerts() {
-  return core.computeAlerts(S).map((a) => (a.action ? { ...a, act: async () => { await ops([action(a.action.key, { month: a.action.month })], 'Opérations récurrentes ajoutées'); } } : a));
+  return core.computeAlerts(S).filter(alertVisible).map((a) => {
+    if (isFull || !String(a.id).startsWith('recurrents:')) return a;
+    const miss = core.missingRecurring(S, a.id.split(':')[1]).filter((r) => allowsActivity(r.activite || 'Perso'));   // seulement les récurrents de cette application
+    return miss.length ? { ...a, title: `${miss.length} opération${miss.length > 1 ? 's' : ''} récurrente${miss.length > 1 ? 's' : ''} à générer` } : null;
+  }).filter(Boolean).map((a) => (a.action ? { ...a, act: async () => { await ops([action(a.action.key, { month: a.action.month, ...(isFull ? {} : { activites: ED.activities }) })], 'Opérations récurrentes ajoutées'); } } : a));
 }
 export function badge() { try { return computeAlerts().filter((a) => a.kind === 'bad' || a.kind === 'warn').length; } catch { return 0; } }
 
@@ -141,10 +146,12 @@ export function render() {
     const stats = h('div', { class: 'card stats3' },
       stat('Revenus', eur(sm.rev), delta(sm.rev, prev.rev)), stat('Dépenses', eur(sm.dep), delta(sm.dep, prev.dep, { inverse: true })),
       stat('Résultat', (sm.res > 0 ? '+' : '') + eur(sm.res), sm.rate != null ? h('span', { class: 'delta ' + (sm.rate >= 0.2 ? 'good' : sm.rate >= 0 ? 'flat' : 'bad') }, `épargne ${pct(sm.rate)}`) : null, sm.res >= 0 ? 'pos' : 'neg'));
+    if (isPerso) return [heroCard(), stats, reconCard(), todoCard(), h('div', { class: 'row2' }, chartCard, c4), h('div', { class: 'row2e' }, c3, c5),
+      adv(h('div', { class: 'row2e' }, healthCard(), cashCard())), adv(compareCard()), adv(monthly)];
     return [heroCard(), stats, todoCard(), h('div', { class: 'row2' }, chartCard, c4), c5,
       adv(h('div', { class: 'row2e' }, healthCard(), cashCard())), adv(compareCard()), adv(c3), adv(monthly)];
   }
-  return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? reconCard() : null, S.activity === 'Tout' || S.activity === 'Perso' ? recoCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
+  return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? reconCard() : null, isFull && (S.activity === 'Tout' || S.activity === 'Perso') ? recoCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
 }
 
 // ---------- Graphique principal (granularité et type choisis par l'utilisateur) ----------
@@ -200,7 +207,7 @@ function heroCard() {
     h('div', { class: 'hero-actions' },
       act('plus', 'Nouvelle opération', () => openTxForm()),
       act('inbox', nImp ? `À valider (${nImp})` : 'Importer', null, '#/imports'),
-      simple ? act('bulb', 'Conseils', null, '#/reco') : act('target', 'Objectifs', null, '#/goals'),
+      isPerso ? act('bank', 'Relevé', null, '#/wealth') : simple ? act('bulb', 'Conseils', null, '#/reco') : act('target', 'Objectifs', null, '#/goals'),
       simple ? null : eyeButton({ cls: 'hero-act', hero: true })));
 }
 
@@ -214,15 +221,15 @@ function openRecon() {
 function todoCard() {
   const items = [];
   const rc = core.cashReconciliation(S);
-  if (rc.status === 'ok' && rc.level !== 'good') items.push({ kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${sg0(rc.ecart)}`, sub: 'Le cashflow théorique ne correspond pas au disponible de ton dernier relevé.', label: 'Comprendre', act: openRecon });
+  if (!isPerso && rc.status === 'ok' && rc.level !== 'good') items.push({ kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${sg0(rc.ecart)}`, sub: 'Le cashflow théorique ne correspond pas au disponible de ton dernier relevé.', label: 'Comprendre', act: openRecon });
   for (const a of computeAlerts()) if (a.id !== 'ecart_dispo') items.push(a);
-  const t = topAction();
+  const t = isFull ? topAction() : null;
   if (t) items.push({ kind: t.kind === 'bad' ? 'warn' : t.kind, ic: 'bulb', title: t.titre, sub: t.texte.length > 150 ? t.texte.slice(0, 147).replace(/\s\S*$/, '') + '…' : t.texte, label: 'Mon plan', go: '#/reco' });
   const shown = items.slice(0, 5);
   return h('div', { class: 'card todo' }, h('header', null, h('h2', null, 'À faire'), items.length > shown.length ? h('span', { class: 'sub' }, `${items.length} points`) : null),
     shown.length ? h('div', { class: 'alerts' }, shown.map((a) => h('div', { class: 'alert ' + a.kind }, h('div', { class: 'ic' }, icon(a.ic || 'info', 17)), h('div', { class: 'tx' }, a.title, a.sub ? h('small', null, a.sub) : null),
       a.label ? h('button', { class: 'btn sm', onClick: () => (a.act ? a.act() : (location.hash = a.go)) }, a.label) : null)))
-      : h('div', { class: 'alert good' }, h('div', { class: 'ic' }, icon('check', 17)), h('div', { class: 'tx' }, 'Tout est à jour', h('small', null, 'Aucun loyer en retard, aucune facture en attente, trésorerie cohérente.'))));
+      : h('div', { class: 'alert good' }, h('div', { class: 'ic' }, icon('check', 17)), h('div', { class: 'tx' }, 'Tout est à jour', h('small', null, isPerso ? 'Rien à valider, relevés et opérations récurrentes à jour.' : 'Aucun loyer en retard, aucune facture en attente, trésorerie cohérente.'))));
 }
 
 // ---------- Contrôle : patrimoine total et cashflow disponible théorique (formule de ton Excel, ligne CashFlow) ----------

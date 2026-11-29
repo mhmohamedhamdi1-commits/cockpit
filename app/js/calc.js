@@ -1,4 +1,5 @@
 import { S, partOf } from './state.js';
+import { allowsActivity, isPro } from './edition.js';
 import { addMonths, monthsBetween, sum } from './util.js';
 import * as core from './core.js';
 
@@ -12,7 +13,7 @@ export const eurOf = (t) => t.montantEur * weight(t);
 export function txs({ period = S.period, activity = S.activity, entreprise } = {}) {
   if (activity === 'Bourse') activity = 'Tout';      // la bourse n'est pas une activité d'opérations (portefeuille à part)
   if (entreprise == null) entreprise = activity !== 'Tout';
-  return S.data.tx.filter((t) => inRange(t.date, period) && (activity === 'Tout' ? (entreprise || t.activite !== 'Entreprise') : t.activite === activity));
+  return S.data.tx.filter((t) => inRange(t.date, period) && allowsActivity(t.activite) && (activity === 'Tout' ? (entreprise || isPro || t.activite !== 'Entreprise') : t.activite === activity));
 }
 export const summable = (t, activity = S.activity) => activity !== 'Tout' || t.activite !== 'Entreprise';
 export function groupOf(t) { const c = S.catMap[`${t.activite}|${t.sens}|${t.categorie}`]; return c ? c.groupe : 'Autres'; }
