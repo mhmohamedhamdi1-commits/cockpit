@@ -5,7 +5,7 @@ import { S, emit, ops, action, immoProjets, entreprises } from '../state.js';
 import * as core from '../core.js';
 import { netWorthParts, portfolioNow, ensureQuotes, M } from '../market.js';
 import { openTxForm } from '../txform.js';
-import { alertVisible, ED } from '../edition.js';
+import { alertVisible, ED, appUrl } from '../edition.js';
 import { topAction } from './reco.js';
 import { N, loadNews, personalKeywords, enabledCategories } from './news.js';
 import { forYou, ago } from '../actus.js';
@@ -63,10 +63,13 @@ export function render() {
     h('div', { class: 'hero-sub' }, `Immobilier (ma part) ${eur(nw.immo)} · Bourse ${eur(nw.bourse)} · Comptes ${eur(nw.comptes)}`),
     h('div', { class: 'hero-actions' },
       act('plus', 'Nouvelle opération', () => openTxForm()),
-      act('building', 'Encaisser un loyer', null, '#/immo'),
+      act('trend', 'Bourse', null, '#/bourse'),
       act('bulb', 'Conseils', null, '#/reco')));
 
-  const tiles = h('div', { class: 'protiles' }, immoTile(), entrepriseTile(), bourseTile());
+  // l'immobilier se gère dans Finance Immo : tuile de lien vers l'application
+  const immoLink = h('a', { class: 'card protile', href: appUrl('immo'), target: '_blank', rel: 'noopener' }, h('div', { class: 't' }, icon('building', 16), 'Immobilier', icon('link', 14)),
+    h('div', { class: 'v num' }, eur(nw.immo)), h('div', { class: 'd' }, h('span', null, 'ma part · gestion dans Finance Immo')));
+  const tiles = h('div', { class: 'protiles' }, entrepriseTile(), bourseTile(), immoLink);
 
   const list = alerts().slice(0, 6);
   const t = topAction();

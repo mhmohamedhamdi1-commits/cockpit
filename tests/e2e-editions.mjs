@@ -12,10 +12,10 @@ import { loadEnv, apiKeys, sql, SB_URL, serviceHeaders, ENV_NAME } from '../tool
 import { parseWorkbook } from '../app/js/xlsxio.js';
 
 const S = ENV_NAME === 'dev' ? '-dev' : '';
-const URLS = { perso: `https://finance-mh${S}.pages.dev`, pro: `https://finance-pro-mh${S}.pages.dev`, full: ENV_NAME === 'dev' ? 'https://cockpit-finances-dev.pages.dev' : 'https://cockpit-finances.pages.dev' };
+const URLS = { perso: `https://finance-mh${S}.pages.dev`, pro: `https://finance-pro-mh${S}.pages.dev`, immo: `https://finance-immo-mh${S}.pages.dev`, full: ENV_NAME === 'dev' ? 'https://cockpit-finances-dev.pages.dev' : 'https://cockpit-finances.pages.dev' };
 const env = loadEnv(); const keys = await apiKeys(env);
 const results = [];
-const step = async (name, fn) => { const t = Date.now(); try { await fn(); results.push(['✅', name]); console.log('✅', name); } catch (e) { results.push(['❌', name, e.message]); console.log('❌', name, '\n   ', String(e.message).split('\n')[0]); for (const [i, pg] of pages.entries()) { try { await pg.screenshot({ path: `/tmp/e2e-ed-fail-${i}.png` }); } catch { /* fermée */ } } } };
+const step = async (name, fn) => { try { await fn(); results.push(['✅', name]); console.log('✅', name); } catch (e) { results.push(['❌', name, e.message]); console.log('❌', name, '\n   ', String(e.message).split('\n')[0]); for (const [i, pg] of pages.entries()) { try { await pg.screenshot({ path: `/tmp/e2e-ed-fail-${i}.png` }); } catch { /* fermée */ } } } };
 function totp(secret, t = Date.now()) {
   const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
   for (const c of secret.replace(/=+$/, '').toUpperCase()) bits += alpha.indexOf(c).toString(2).padStart(5, '0');
@@ -101,28 +101,47 @@ try {
     assert.ok(!/indisponible/.test(t), 'aucun service indisponible');
     assert.deepEqual(P.p.errors.filter((e) => /CORS|Access-Control/.test(e)), [], 'aucune erreur CORS');
   });
-  await step('Finance Pro : opérations des projets, saisie immobilière visible aussi dans Cockpit', async () => {
-    await P.p.goto(URLS.pro + '/#/ops'); await P.p.waitForSelector('.txlist');
+  await step('Finance Pro : sans immobilier (opérations entreprise seulement, lien vers Finance Immo)', async () => {
+    await P.p.goto(URLS.pro + '/#/ops'); await P.p.waitForSelector('.page .card');
     const acts = await P.p.$$eval('.txlist .txav', (els) => [...new Set(els.map((e) => e.className.replace('txav', '').trim()))]);
-    assert.ok(!acts.includes('Perso'), 'pas d’opération perso : ' + acts.join(','));
-    await P.p.click('.side .btn.primary'); await P.p.waitForSelector('.modal input.amount');
-    await P.p.click('.modal .seg.block button:has-text("Immobilier")');
-    await P.p.fill('.modal input.amount', '321'); await P.p.click('.modal .catgrid .cat >> nth=0');
-    await P.p.fill('.modal input[aria-label="Libellé"]', `E2E Pro ${tag}`); await P.p.click('.modal footer .btn.primary');
-    await P.p.waitForSelector('.modal', { state: 'detached' });
-    for (let i = 0; i < 20; i++) { const { data } = await client.from('tx').select('activite').eq('libelle', `E2E Pro ${tag}`); if (data && data.length) { assert.equal(data[0].activite, 'Immobilier'); break; } await new Promise((r) => setTimeout(r, 700)); }
+    assert.ok(acts.every((a) => a === 'Entreprise'), 'activités : ' + acts.join(','));
+    await P.p.goto(URLS.pro + '/'); await P.p.waitForSelector('.protile');
+    assert.ok((await P.p.$eval('.protile >> nth=2', (e) => e.href)).startsWith(URLS.immo), 'lien vers Finance Immo');
+  });
+  let I;
+  await step('Finance Immo : connexion, marque, accueil immobilier, reporting immobilier', async () => {
+    const mf = await (await fetch(URLS.immo + '/manifest.webmanifest')).json();
+    assert.equal(mf.short_name, 'Finance Immo'); assert.equal((await fetch(URLS.immo + mf.icons[0].src)).status, 200);
+    I = await openApp('immo');
+    assert.equal((await txt(I.p, '.side .brand')).trim(), 'Finance Immo');
+    await I.p.goto(URLS.immo + '/#/report'); await I.p.waitForSelector('table.rp');
+    const t = await txt(I.p, 'table.rp');
+    assert.ok(/Revenu locatif/.test(t) && /Trésorerie du projet/.test(t), 'reporting immobilier');
+    assert.deepEqual(I.p.errors, []);
+  });
+  await step('Finance Immo : saisie immobilière visible aussi dans Cockpit', async () => {
+    await I.p.goto(URLS.immo + '/#/ops'); await I.p.waitForSelector('.page .card');
+    await I.p.click('.side .btn.primary'); await I.p.waitForSelector('.modal input.amount');
+    await I.p.fill('.modal input.amount', '321'); await I.p.click('.modal .catgrid .cat >> nth=0');
+    await I.p.fill('.modal input[aria-label="Libellé"]', `E2E Pro ${tag}`); await I.p.click('.modal footer .btn.primary');
+    await I.p.waitForSelector('.modal', { state: 'detached' });
+    for (let i = 0; i < 20; i++) { const { data } = await client.from('tx').select('activite,devise').eq('libelle', `E2E Pro ${tag}`); if (data && data.length) { assert.equal(data[0].activite, 'Immobilier'); assert.equal(data[0].devise, 'MAD'); break; } await new Promise((r) => setTimeout(r, 700)); }
     const C = await openApp('full');
     await C.p.goto(URLS.full + '/#/ops'); await C.p.fill('input[type=search]', tag);
     await waitText(C.p, `E2E Pro ${tag}`); await waitText(C.p, `E2E Finance ${tag}`);
     await C.ctx.close();
+  });
+  await step('Finance Pro : la saisie immobilière n’y apparaît pas', async () => {
+    await P.p.goto(URLS.pro + '/#/ops'); await P.p.waitForSelector('.page .card'); await P.p.waitForTimeout(1500);
+    assert.ok(!(await txt(P.p, '.page')).includes(`E2E Pro ${tag}`));
   });
   await step('Finance : la saisie faite dans Finance Pro n’apparaît pas (immobilier)', async () => {
     await F.p.goto(URLS.perso + '/#/ops'); await F.p.fill('input[type=search]', tag); await F.p.waitForTimeout(1500);
     const t = await txt(F.p, '.page');
     assert.ok(t.includes(`E2E Finance ${tag}`) && !t.includes(`E2E Pro ${tag}`));
   });
-  await step('iPhone : Finance et Finance Pro s’affichent sans erreur', async () => {
-    for (const app of ['perso', 'pro']) {
+  await step('iPhone : Finance, Finance Pro et Finance Immo s’affichent sans erreur', async () => {
+    for (const app of ['perso', 'pro', 'immo']) {
       const { ctx, p } = await openApp(app, devices['iPhone 14']);
       await p.waitForSelector('.tabbar .fab');
       await p.screenshot({ path: `/tmp/e2e-ed-${app}-iphone.png` });
@@ -131,10 +150,10 @@ try {
     }
   });
   await step('Notifications : chaque application est reconnue par le serveur (abonnement rattaché)', async () => {
-    const { error } = await client.from('push_subscriptions').insert({ endpoint: `https://example.invalid/${tag}`, p256dh: 'x', auth: 'y', label: 'e2e', app: 'perso' });
+    const { error } = await client.from('push_subscriptions').insert({ endpoint: `https://example.invalid/${tag}`, p256dh: 'x', auth: 'y', label: 'e2e', app: 'immo' });
     assert.ok(!error, error && error.message);
     const { data } = await client.from('push_subscriptions').select('app').eq('endpoint', `https://example.invalid/${tag}`);
-    assert.equal(data[0].app, 'perso');
+    assert.equal(data[0].app, 'immo');
     const bad = await client.from('push_subscriptions').insert({ endpoint: `https://example.invalid/x${tag}`, p256dh: 'x', auth: 'y', label: 'e2e', app: 'autre' });
     assert.ok(bad.error, 'application inconnue refusée');
   });

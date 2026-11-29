@@ -25,11 +25,13 @@ import * as goals from './views/goals.js';
 import * as news from './views/news.js';
 import * as reco from './views/reco.js';
 import * as proHome from './views/pro-home.js';
-import { EDITION, ED, hasRoute, isPro, isPerso, alertVisible } from './edition.js';
+import * as reportView from './views/report.js';
+import { EDITION, ED, hasRoute, isPro, isPerso, isImmo, alertVisible } from './edition.js';
 
 // main : sections principales (toujours visibles) ; les autres sont regroupées sous « Plus » dans le menu
 const ALL_ROUTES = {
   dashboard: { label: 'Accueil', ic: 'dash', v: isPro ? proHome : dashboard },
+  report: { label: 'Reporting', ic: 'sheet', v: reportView },
   ops: { label: 'Opérations', ic: 'list', v: opsView },
   imports: { label: 'À valider', ic: 'inbox', v: imports },
   immo: { label: 'Immobilier', ic: 'building', v: immo },
@@ -45,7 +47,7 @@ const ALL_ROUTES = {
 };
 // routes de l'application publiée (Cockpit, Finance ou Finance Pro) ; « main » = toujours visibles dans le menu
 const ROUTES = Object.fromEntries(Object.entries(ALL_ROUTES).filter(([k]) => hasRoute(k)).map(([k, r]) => [k, { ...r, main: ED.main.includes(k) }]));
-if (isPerso && ROUTES.wealth) ROUTES.wealth = { ...ROUTES.wealth, label: 'Patrimoine' };
+if (isImmo && ROUTES.immo) ROUTES.immo = { ...ROUTES.immo, label: 'Accueil' };   // Finance Immo : l'écran Immobilier est l'accueil
 
 // ---------- apparence : voir theme.js (mode, thèmes de couleur, mode présentation) ----------
 export const applyTheme = applyAppearance;
@@ -139,7 +141,7 @@ function renderTabbar() {
     }
     const r = ROUTES[k];
     const badge = r.v.badge ? r.v.badge() : 0;
-    refs.tabbar.append(h('a', { href: '#/' + k, class: S.route === k ? 'on' : '' }, icon(r.ic, 22), h('span', null, k === 'dashboard' ? 'Accueil' : r.label), badge ? h('i', { class: 'dotn' }, badge) : null));
+    refs.tabbar.append(h('a', { href: '#/' + k, class: S.route === k ? 'on' : '' }, icon(r.ic, 22), h('span', null, k === 'dashboard' || k === ED.home ? 'Accueil' : r.label), badge ? h('i', { class: 'dotn' }, badge) : null));
   }
 }
 
@@ -219,7 +221,7 @@ function renderTop() {
     const pid = S.immoProjet && immoProjets().some((p) => p.id === S.immoProjet) ? S.immoProjet : '';
     refs.top.append(segmented([{ value: 'mine', label: partLabel(pid) }, { value: 'full', label: 'Total (100 %)' }], S.immoView, (v) => { S.immoView = v; savePrefs(); emit(); }));
   }
-  if (meta.activity && !isSimple() && !isPerso) {   // affichage simple : filtre d'activité dans « Filtres » (Opérations), accueil = vue d'ensemble
+  if (meta.activity && !isSimple() && ED.activities.length > 1) {   // affichage simple : filtre d'activité dans « Filtres » (Opérations), accueil = vue d'ensemble
     const all = [{ value: 'Tout', label: 'Tout' }, { value: 'Perso', label: 'Perso', dot: 'bg-Perso' }, { value: 'Entreprise', label: 'Entreprise', dot: 'bg-Entreprise' }, { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' }, { value: 'Bourse', label: 'Bourse', dot: 'bg-Bourse' }]
       .filter((a) => a.value === 'Tout' || a.value === 'Bourse' || ED.activities.includes(a.value));
     const items = meta.activity === 'ops' || isPro ? all.filter((a) => a.value !== 'Bourse') : all;     // la bourse n'a pas d'opérations : filtre réservé au tableau de bord
@@ -272,10 +274,10 @@ async function acceptInvitation(code) {
 
 function route() {
   closeMax();
-  const [k0, qs0] = (location.hash || '#/dashboard').replace('#/', '').split('?');
+  const [k0, qs0] = (location.hash || '#/' + ED.home).replace('#/', '').split('?');
   if (k0 === 'invitation') { const code = new URLSearchParams(qs0 || '').get('i'); if (code) { acceptInvitation(code); return; } }
-  const [k, qs] = (location.hash || '#/dashboard').replace('#/', '').split('?');
-  S.route = ROUTES[k] ? k : (k === 'freelance' && ROUTES.entreprise ? 'entreprise' : 'dashboard');   // anciens liens (notifications) : Freelance -> Entreprise
+  const [k, qs] = (location.hash || '#/' + ED.home).replace('#/', '').split('?');
+  S.route = ROUTES[k] ? k : (k === 'freelance' && ROUTES.entreprise ? 'entreprise' : ED.home);   // anciens liens (notifications) : Freelance -> Entreprise
   S.args = Object.fromEntries(new URLSearchParams(qs || ''));
   renderAll();
   refs.scroll.scrollTop = 0;

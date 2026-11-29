@@ -44,8 +44,8 @@ async function publishableKey() {
 
 // Adresses des trois applications (même base) : Cockpit (complète), Finance (perso), Finance Pro (projets)
 const APP_ORIGINS = [...new Set([env[k('COCKPIT_APP_URL')], ...(ENV_NAME === 'dev'
-  ? ['https://cockpit-finances-dev.pages.dev', 'https://finance-mh-dev.pages.dev', 'https://finance-pro-mh-dev.pages.dev']
-  : ['https://cockpit-finances.pages.dev', 'https://finance-mh.pages.dev', 'https://finance-pro-mh.pages.dev'])].filter(Boolean).map((u) => u.replace(/\/$/, '')))];
+  ? ['https://cockpit-finances-dev.pages.dev', 'https://finance-mh-dev.pages.dev', 'https://finance-pro-mh-dev.pages.dev', 'https://finance-immo-mh-dev.pages.dev']
+  : ['https://cockpit-finances.pages.dev', 'https://finance-mh.pages.dev', 'https://finance-pro-mh.pages.dev', 'https://finance-immo-mh.pages.dev'])].filter(Boolean).map((u) => u.replace(/\/$/, '')))];
 
 // ---------------------------------------------------------------- Supabase
 async function deploySupabase() {
@@ -53,7 +53,7 @@ async function deploySupabase() {
   ensureGenerated();
   const keys = await apiKeys(env);
   if (!env[k('SUPABASE_PUBLISHABLE_KEY')]) { setEnv(k('SUPABASE_PUBLISHABLE_KEY'), keys.publishable); env[k('SUPABASE_PUBLISHABLE_KEY')] = keys.publishable; }
-  for (const f of ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0009_reco.sql', '0010_editions.sql']) { await sql(env, read('supabase/migrations/' + f)); log('Migration', f); }
+  for (const f of ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0009_reco.sql', '0010_editions.sql', '0011_immo_app.sql']) { await sql(env, read('supabase/migrations/' + f)); log('Migration', f); }
   await sql(env, "notify pgrst, 'reload schema'");   // l'API REST découvre les nouvelles tables tout de suite
   await sql(env, `do $$ begin
     if exists (select 1 from vault.secrets where name = 'cockpit_cron_secret') then

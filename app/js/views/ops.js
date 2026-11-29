@@ -1,4 +1,5 @@
 import { h, icon, eur, fmtDate, norm, clear, sum, num0 } from '../util.js';
+import { ED } from '../edition.js';
 import { S, isSimple, setActivity } from '../state.js';
 import { txs, eurOf, byDateDesc, summable } from '../calc.js';
 import { empty, select, segmented } from '../ui.js';
@@ -71,9 +72,9 @@ export function render() {
   if (isSimple()) {
     // filtres simples : recherche + Tout / Dépenses / Revenus ; catégorie et nature derrière « Filtres »
     const act = ['Perso', 'Entreprise', 'Immobilier'].includes(S.activity) ? S.activity : 'Tout';
-    const actSel = select([{ value: 'Tout', label: 'Toutes activités' }, { value: 'Perso', label: 'Perso' }, { value: 'Entreprise', label: 'Entreprise' }, { value: 'Immobilier', label: 'Immobilier' }], act, { 'aria-label': 'Activité' });
-    actSel.addEventListener('change', () => { F.more = true; setActivity(actSel.value); });
-    const nAdv = (F.cat ? 1 : 0) + (F.nature ? 1 : 0) + (act !== 'Tout' ? 1 : 0);
+    const actSel = ED.activities.length > 1 ? select([{ value: 'Tout', label: 'Toutes activités' }, ...ED.activities.map((a) => ({ value: a, label: a }))], act, { 'aria-label': 'Activité' }) : null;
+    if (actSel) actSel.addEventListener('change', () => { F.more = true; setActivity(actSel.value); });
+    const nAdv = (F.cat ? 1 : 0) + (F.nature ? 1 : 0) + (actSel && act !== 'Tout' ? 1 : 0);
     const advBox = h('div', { class: 'filters opsadv', hidden: !(F.more || nAdv) }, actSel, catSel, natSel);
     const advBtn = h('button', { type: 'button', class: 'btn sm' + (nAdv ? ' on' : ''), 'aria-expanded': String(!advBox.hidden), onClick: () => { F.more = advBox.hidden; advBox.hidden = !advBox.hidden; advBtn.setAttribute('aria-expanded', String(!advBox.hidden)); } },
       icon('sliders', 15), nAdv ? `Filtres (${nAdv})` : 'Filtres');
