@@ -63,7 +63,7 @@ try {
     const t = await txt(F.p, '.page');
     assert.ok(/Patrimoine total/.test(t) && /Cashflow disponible/.test(t) && /Revenus/.test(t) && /Mes moyennes/.test(t), 'accueil perso');
     const nav = await F.p.$$eval('.nav > a', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-    assert.deepEqual(nav, ['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Automatismes', 'Paramètres']);
+    assert.deepEqual(nav, ['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Automatismes', 'Paramètres']);
     await F.p.goto(URLS.perso + '/#/report'); await F.p.waitForSelector('table.rp');
     const rt = await txt(F.p, 'table.rp');
     assert.ok(['Revenu', 'Dépense totale', 'Résultat', 'CashFlow', 'Patrimoine', '% Épargne'].every((l) => rt.includes(l)), 'reporting perso');

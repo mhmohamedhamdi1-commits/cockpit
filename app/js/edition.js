@@ -1,6 +1,6 @@
 // Éditions de l'application : un seul code, trois applications publiées (même compte, mêmes données) :
 //   • full  : Cockpit (application complète historique, cockpit-finances.pages.dev)
-//   • perso : Finance — suivi perso simple : revenus, dépenses, résultat, cashflow, patrimoine (bourse et immobilier en lecture)
+//   • perso : Finance — suivi perso simple : revenus, dépenses, résultat, cashflow, patrimoine (bourse : page dédiée ; immobilier en lecture)
 //   • pro   : Finance Pro — projets : entreprise, bourse, conseils, impôt, objectifs, actualités
 //   • immo  : Finance Immo — immobilier uniquement : projets, loyers, locataires, associés, reporting immobilier
 // L'édition est fixée au build (variable EDITION de Cloudflare Pages → config.js).
@@ -13,7 +13,7 @@ const DEF = {
   full: { name: 'Cockpit', glyph: 'chart', defaultUi: 'complet', activities: ['Perso', 'Entreprise', 'Immobilier'], home: 'dashboard',
     routes: null, main: ['dashboard', 'ops', 'immo', 'wealth', 'reco'], tabs: ['dashboard', 'ops', '+', 'immo', 'more'] },
   perso: { name: 'Finance', glyph: 'wallet', defaultUi: 'simple', activities: ['Perso'], home: 'dashboard',
-    routes: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'recurring', 'settings'], main: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'recurring', 'settings'], tabs: ['dashboard', 'report', '+', 'ops', 'more'] },
+    routes: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'recurring', 'settings'], main: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'recurring', 'settings'], tabs: ['dashboard', 'report', '+', 'ops', 'more'] },
   pro: { name: 'Finance Pro', glyph: 'brief', defaultUi: 'complet', activities: ['Entreprise'], home: 'dashboard',
     routes: ['dashboard', 'entreprise', 'bourse', 'reco', 'ops', 'impot', 'goals', 'news', 'wealth', 'recurring', 'settings'], main: ['dashboard', 'entreprise', 'bourse', 'reco'], tabs: ['dashboard', 'entreprise', '+', 'bourse', 'more'] },
   immo: { name: 'Finance Immo', glyph: 'building', defaultUi: 'complet', activities: ['Immobilier'], home: 'immo',

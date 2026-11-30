@@ -37,7 +37,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(/<title>Finance<\/title>/.test(fs.readFileSync(dir + '/index.html', 'utf8')) && fs.readFileSync(dir + '/config.js', 'utf8').includes('"edition": "perso"'), 'titre et configuration de l’édition');
   ok((await txt(p, '.side .brand')).trim() === 'Finance', 'menu : marque « Finance »');
   const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Importer un relevé, Patrimoine, Automatismes, Paramètres', nav.join(', '));
+  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Importer un relevé, Patrimoine, Bourse, Automatismes, Paramètres', nav.join(', '));
   ok(await p.$('.navmore') === null, 'menu : pas de « Plus » (tout est visible)');
   ok((await p.$eval('html', (e) => e.dataset.ui)) === 'simple', 'affichage simple par défaut');
   ok(await vis(p, '.top .seg') === 0, 'pas de bouton de répartition par activité (Perso uniquement)');
@@ -69,13 +69,16 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(!(await txt(p, '.modal')).includes('Activité'), 'nouvelle opération : pas de choix d’activité (Perso)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // écran d'un autre module : renvoie à l'accueil
-  await p.goto(srv.url + '/#/bourse'); await p.waitForTimeout(400);
-  ok(/^(Bonjour|Bonsoir)/.test(await txt(p, '.top h1')), 'lien vers un écran de Finance Pro (#/bourse) → accueil');
+  await p.goto(srv.url + '/#/reco'); await p.waitForTimeout(400);
+  ok(/^(Bonjour|Bonsoir)/.test(await txt(p, '.top h1')), 'lien vers un écran de Finance Pro (#/reco) → accueil');
+  // bourse : page dédiée dans Finance
+  await p.goto(srv.url + '/#/bourse'); await p.waitForSelector('.page .card'); await p.waitForTimeout(500);
+  ok((await txt(p, '.top h1')).startsWith('Bourse') && /Alphabet/.test(await txt(p, '.page')), 'bourse : page dédiée avec les positions');
   // patrimoine : bourse en lecture, pas de lien vers les écrans Pro
   await p.goto(srv.url + '/#/wealth'); await p.waitForSelector('.page .card'); await p.waitForTimeout(600);
   const w = await txt(p, '.page');
   ok(/Ma bourse/.test(w) && /Alphabet/.test(w), 'patrimoine : positions de bourse en lecture');
-  ok(await p.$('.page tr.click') === null, 'patrimoine : lignes bourse / immobilier non cliquables (gérées dans Finance Pro)');
+  ok(await p.$$eval('.page tr.click', (e) => e.length) === 1 && /Ouvrir ma bourse/.test(await txt(p, '.page')), 'patrimoine : la ligne Bourse mène à la page Bourse (immobilier en lecture)');
   ok(await p.$('button:has-text("Nouveau relevé")') !== null, 'patrimoine : relevés de soldes saisis ici');
   // récurrents : Perso seulement, génération limitée à Perso
   await p.goto(srv.url + '/#/recurring'); await p.waitForSelector('.page .card'); await p.waitForTimeout(300);

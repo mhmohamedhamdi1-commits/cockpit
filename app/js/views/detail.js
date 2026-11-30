@@ -272,7 +272,8 @@ function patView(v, { go }) {
       const pf = portfolioNow(), pos = [...pf.open].sort((a, b) => (b.value ?? b.cost) - (a.value ?? a.cost));
       nodes.push(hero({ label: PAT_PART.bourse, amount: eur(nw.bourse), chips: [pf.total.cost ? h('span', { class: 'delta ' + (pf.total.latent >= 0 ? 'good' : 'bad') }, `${signed(pf.total.latent)} de plus-value latente`) : null] }),
         pos.length ? h('div', { class: 'dt-list' }, pos.map((p) => row({ left: p.nom || p.symbole, sub: p.roi != null ? `${p.roi >= 0 ? '+' : '−'}${pct(Math.abs(p.roi), 1)} depuis l’achat` : p.symbole, right: eur(p.value ?? p.cost), share: nw.bourse ? (p.value ?? p.cost) / nw.bourse : 0, color: 'var(--bourse)' }))) : h('div', { class: 'dt-empty' }, 'Aucun titre'),
-        note(h('p', null, 'La valeur de la bourse est reprise automatiquement aux cours du marché. Les ordres et analyses sont dans Finance Pro.')));
+        note(h('p', null, 'La valeur de la bourse est reprise automatiquement aux cours du marché.')),
+        h('a', { class: 'btn primary lg dt-cta', href: '#/bourse', onClick: () => closeDetail() }, icon('trend', 16), 'Ouvrir ma bourse'));
     } else {
       nodes.push(hero({ label: PAT_PART.immo, amount: eur(nw.immo), chips: [h('span', { class: 'muted' }, 'valeur estimée − dettes + trésorerie, × ta part')] }),
         nw.immoList.length ? h('div', { class: 'dt-list' }, nw.immoList.map((p) => row({ left: p.nom, sub: `ta part : ${Math.round(p.part * 100)} %`, right: eur(p.mineEur), share: nw.immo ? p.mineEur / nw.immo : 0, color: 'var(--immo)' }))) : h('div', { class: 'dt-empty' }, 'Aucun bien'));

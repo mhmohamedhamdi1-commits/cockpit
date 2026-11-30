@@ -34,7 +34,7 @@ const digits = (s) => (s.match(/\d/g) || []).join('');
   ok((await txt(p, '.pcur')).toLowerCase().includes(month.toLowerCase()), 'période par défaut = mois en cours', await txt(p, '.pcur'));
   ok(await vis(p, '.pstep') === 2 && await p.$eval('.pstep:last-child', (e) => e.disabled), 'flèches ‹ › ; mois suivant désactivé sur le mois en cours');
   const tiles = await p.$$eval('[data-kpi]', (els) => els.map((e) => e.dataset.kpi));
-  ok(['pat', 'cash', 'rev', 'dep', 'res', 'inv', 'moy'].every((k) => tiles.includes(k)), 'tuiles : patrimoine, cashflow, revenus, dépenses, résultat, investi, moyennes', tiles.join());
+  ok(['pat', 'cash', 'rev', 'dep', 'res', 'inv', 'bourse', 'moy'].every((k) => tiles.includes(k)), 'tuiles : patrimoine, cashflow, revenus, dépenses, résultat, investi, bourse, moyennes', tiles.join());
   ok(await vis(p, '.hero-act') === 0 && await vis(p, '.advtoggle') === 0 && await vis(p, '.chartctl') === 0, 'aucun bouton rond, aucun « afficher l’analyse », aucun sélecteur Aire/Évolution sur l’accueil');
   const page = await txt(p, '.page');
   ok(!/Cashflow disponible théorique|Santé financière|Où je me situe|Suivi mensuel/.test(page), 'aucun texte d’analyse sur l’accueil');
@@ -42,6 +42,10 @@ const digits = (s) => (s.match(/\d/g) || []).join('');
   ok(await vis(p, '.hc .chart svg') === 1 && await vis(p, '.hr .txlist tr') === 5, 'un graphique + 5 dernières opérations');
   ok(await vis(p, '[data-kpi="import"]') === 1, 'ligne « Importer un relevé »');
 
+  ok(/Bourse/.test(await txt(p, '[data-kpi="bourse"]')) && /\d/.test(await txt(p, '[data-kpi="bourse"] .kt-v')) && /plus-value latente/.test(await txt(p, '[data-kpi="bourse"]')), 'tuile Bourse : valeur et plus-value latente');
+  await p.click('[data-kpi="bourse"]'); await p.waitForSelector('.page .card'); await p.waitForTimeout(500);
+  ok(/#\/bourse/.test(p.url()) && (await txt(p, '.top h1')).startsWith('Bourse'), 'un clic sur la tuile ouvre la page Bourse dédiée');
+  await p.goto(srv.url + '/#/dashboard'); await p.waitForSelector('.kt'); await p.waitForTimeout(400);
   // période : précédent / suivant / menu
   const before = await txt(p, '[data-kpi="rev"] .kt-v');
   await p.click('.pstep >> nth=0'); await p.waitForTimeout(300);

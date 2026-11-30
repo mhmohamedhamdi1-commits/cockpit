@@ -9,7 +9,7 @@ import { modal, empty } from '../ui.js';
 import { openTxForm } from '../txform.js';
 import { swipeTxRow } from '../swipe.js';
 import { txAvatar, amountEl, delta, goalBar } from './common.js';
-import { netWorthParts, ensureQuotes, comptesAt, valueAt } from '../market.js';
+import { netWorthParts, ensureQuotes, comptesAt, valueAt, portfolioNow } from '../market.js';
 import { sumTx, monthlySeries, lastMonths, averages, monthOf } from '../home-calc.js';
 import { openDetail, compareBase } from './detail.js';
 import { computeAlerts, badge as dashBadge } from './dashboard.js';
@@ -118,9 +118,20 @@ function welcome() {
     h('div', { class: 'wl-act' }, h('button', { class: 'btn primary lg', type: 'button', onClick: () => openTxForm() }, icon('plus', 16), 'Ajouter une opération'), h('a', { class: 'btn lg', href: '#/imports' }, icon('inbox', 16), 'Importer un relevé')));
 }
 
+// Bourse : valeur du portefeuille et plus-value latente ; un clic ouvre la page Bourse dédiée (ordres, positions, analyses)
+function bourseTile() {
+  const pf = portfolioNow(), t = pf.total;
+  if (!pf.open.length) return h('a', { class: 'card kt wide empty', href: '#/bourse', 'data-kpi': 'bourse' }, h('span', { class: 'kt-h' }, h('span', { class: 'kt-l' }, 'Bourse'), icon('right', 14)), h('span', { class: 'kt-s muted' }, 'Ajoute tes titres pour suivre ton portefeuille'));
+  const pctTxt = t.cost ? ` (${t.latent >= 0 ? '+' : '−'}${pct(Math.abs(t.latent / t.cost), 1)})` : '';
+  return h('a', { class: 'card kt wide', href: '#/bourse', 'data-kpi': 'bourse', 'aria-label': `Bourse : ${eur(t.value)}. Ouvrir la page Bourse` },
+    h('span', { class: 'kt-h' }, h('span', { class: 'kt-l' }, 'Bourse'), icon('right', 14)),
+    h('b', { class: 'kt-v num' }, eur(t.value)),
+    h('span', { class: 'kt-s' }, chip(t.latent >= 0 ? 'good' : 'bad', `${sg(t.latent)}${pctTxt}`, t.latent >= 0 ? 'up' : 'down'), h('span', { class: 'muted' }, `plus-value latente · ${pf.open.length} ligne${pf.open.length > 1 ? 's' : ''}`)));
+}
+
 export function render() {
   ensureQuotes();
   if (!persoTx().length && !S.data.snapshots.length) return [welcome()];
   const list = txs({ activity: 'Perso' });
-  return [todoBand(), h('div', { class: 'home-top' }, patrimoineTile(), cashTile()), h('div', { class: 'home-kpis' }, monthTiles(list)), averagesCard(), h('div', { class: 'row2e home-bot' }, chartCard(), recentCard(list)), importBar()];
+  return [todoBand(), h('div', { class: 'home-top' }, patrimoineTile(), cashTile()), h('div', { class: 'home-kpis' }, monthTiles(list)), bourseTile(), averagesCard(), h('div', { class: 'row2e home-bot' }, chartCard(), recentCard(list)), importBar()];
 }

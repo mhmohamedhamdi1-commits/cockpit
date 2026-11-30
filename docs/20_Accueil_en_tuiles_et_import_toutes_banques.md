@@ -21,6 +21,10 @@ Reprise de ton `Design.pptx` (16 demandes) pour l'application **Finance** (finan
 | Reporting identique à l'Excel | Déjà livré (doc 19). **Nouveau : chaque cellule est cliquable** → détail des opérations de cette ligne pour ce mois / cette année (ex. « Salaire & primes ») |
 | Page Opérations détaillée | Inchangée (déjà complète : regroupée par jour, recherche, filtres) |
 
+## Bourse dans Finance (ajouté après retour)
+
+La brique Bourse manquait dans Finance : elle y a maintenant sa **page dédiée** (menu « Bourse » : positions, cours, ordres, plus-value, analyses), une **tuile Bourse** sur l'accueil (valeur + plus-value latente, un clic ouvre la page) et un bouton « Ouvrir ma bourse » dans la fiche Patrimoine et l'écran Patrimoine. La valeur du portefeuille continue d'alimenter le patrimoine total. Cela remplace la décision du doc 18 (« bourse en lecture seule dans Finance »). Finance Pro garde sa Bourse, Conseils, etc.
+
 ## L'accueil
 
 - **Patrimoine total** (variation depuis le dernier relevé, barre de répartition) et **Cashflow disponible** (cohérent / écart avec tes comptes) en haut.
