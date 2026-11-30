@@ -91,3 +91,7 @@ Fichiers : `app/js/statement.js` (point d'entrée), `app/js/bankstmt.js` (lecteu
 Un bandeau « N locataires en retard · montant » ouvre la liste avec relance WhatsApp / SMS et « Encaisser les loyers du mois ». La liste « Mes lots » donne le statut du mois de chaque lot. **Loyers & locataires** (menu) garde l'écran de gestion complet (grille des loyers, locataires, associés, capital, lots, projets). Le Reporting immobilier est inchangé.
 
 Limites : sans valeur estimée saisie, la valeur retenue est le coût (la plus-value n'est donc pas comptée) ; les repères (6 % net, endettement < 50 %, couverture ≥ 1,25, charges < 35 %) sont des usages courants à adapter ; ROI non annualisé.
+
+## Production (1er décembre 2026)
+
+Publié en production : branche `release` à jour (finance-mh, finance-immo-mh, finance-pro-mh, cockpit-finances), fonctions `rappels`, `bourse` et `conseil` redéployées sur le projet de production (la notification de budget est donc active). Aucune migration SQL. Vérifié avant : tests locaux (unitaires, navigateur), de bout en bout sur le projet de test (Finance / Pro / Immo 14/14, Cockpit 18/18). Aucun test de bout en bout n'a été lancé sur la production (il créerait des comptes de test dans ta vraie base) : vérifications faites = sites servis avec la bonne configuration.
