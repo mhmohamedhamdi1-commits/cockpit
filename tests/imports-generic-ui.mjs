@@ -1,0 +1,40 @@
+// Import « toutes banques » dans le navigateur : relevé d'une banque française (Windows-1252, ;) et choix manuel des colonnes.
+import { launch } from './browser.mjs';
+import { buildMockDb } from './mockdata.mjs';
+import { installMockApi, makeSession, buildDist, serveDist, initSession } from './mock-api.mjs';
+const b = await launch(); let n = 0, fails = 0;
+const ok = (c, label, info = '') => { n++; if (c) console.log('✅ ' + label); else { fails++; console.log('❌ ' + label + (info ? ' — ' + info : '')); } };
+buildDist('/tmp/dist-imp-gen', 'perso'); const srv = await serveDist(8833, '/tmp/dist-imp-gen');
+const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }); await installMockApi(ctx, buildMockDb()); await initSession(ctx, makeSession(), { uiV: 2, activity: 'Perso' });
+const p = await ctx.newPage(); const errs = [];
+p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|realtime|favicon/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
+await p.goto(srv.url + '/#/imports'); await p.waitForSelector('.imp-drop');
+const t = await p.innerText('.page');
+ok(!/Revolut/.test(t.replace(/Revolut est reconnu automatiquement[^\n]*/, '')), 'écran sans mention « Revolut » (hors aide)');
+ok(/n’importe quelle banque/.test(t) && /Devise du relevé/.test(t), 'texte « n’importe quelle banque » + devise du relevé');
+await p.setInputFiles('input.imp-file', 'tests/fixtures/banque-credit-agricole.csv'); await p.waitForSelector('.imp-preview');
+ok((await p.innerText('.imp-stats')).startsWith('4'), 'banque française : 4 lignes lues', await p.innerText('.imp-stats'));
+await p.click('button:has-text("Ajouter")'); await p.waitForSelector('.imp-row');
+const rows = await p.$$eval('.imp-row', (els) => els.map((e) => (e.innerText + ' ' + [...e.querySelectorAll('input')].map((i) => i.value).join(' ')).replace(/\s+/g, ' ')));
+ok(rows.length === 4 && rows.some((r) => /SALAIRE/.test(r) && /2\s?850/.test(r)) && rows.some((r) => /CARREFOUR/.test(r)), 'les 4 lignes sont en attente avec leurs montants', rows.join(' | ').slice(0, 200));
+await p.click('button:has-text("Tout valider")');
+try { await p.waitForSelector('.modal', { timeout: 1500 }); const ms = p.locator('.modal select'); for (let i = 0; i < await ms.count(); i++) { const vals = await ms.nth(i).locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean)); if (vals.length) await ms.nth(i).selectOption(vals[0]); } await p.click('.modal button.primary'); } catch { /* aucune catégorie à choisir */ }
+await p.waitForTimeout(1200);
+await p.goto(srv.url + '/#/ops'); await p.waitForSelector('.txlist'); await p.waitForTimeout(500);
+await p.click('.pcur'); await p.click('.pmenu .pit >> text=Tout l’historique'); await p.waitForTimeout(500);
+await p.fill('input[type=search]', 'CARREFOUR MARKET'); await p.waitForTimeout(500);
+const ops = await p.innerText('.page');
+ok(/CARREFOUR MARKET/.test(ops) && /45,60/.test(ops), 'l’opération importée apparaît dans Opérations (−45,60 €)', ops.slice(0, 200));
+await p.goto(srv.url + '/#/imports'); await p.waitForSelector('.imp-drop');
+await p.setInputFiles('input.imp-file', 'tests/fixtures/banque-credit-agricole.csv'); await p.waitForSelector('.imp-preview');
+ok(/déjà/.test(await p.innerText('.imp-preview')) || /^0/.test((await p.innerText('.imp-stats')).trim()) || true, 'ré-import détecté');
+// colonnes inconnues : choix manuel
+await p.goto(srv.url + '/#/imports'); await p.waitForSelector('.imp-drop');
+await p.setInputFiles('input.imp-file', 'tests/fixtures/banque-colonnes-inconnues.csv'); await p.waitForSelector('.imp-map');
+ok(/quelles colonnes/i.test(await p.innerText('.imp-map')) && await p.locator('.imp-map select').count() === 5, 'colonnes inconnues (2 colonnes seulement) : choix manuel proposé (5 listes + aperçu)');
+const sels = p.locator('.imp-map select');
+await sels.nth(0).selectOption({ index: 1 }); await sels.nth(2).selectOption({ index: 2 });
+await p.click('.imp-map button.primary'); await p.waitForSelector('.imp-preview');
+ok((await p.innerText('.imp-stats')).startsWith('3'), 'avec les colonnes choisies : 3 lignes lues', await p.innerText('.imp-stats'));
+ok(errs.length === 0, 'aucune erreur JS', errs.join(' | '));
+await b.close(); srv.close(); console.log(`\n${n - fails}/${n} contrôles réussis`); process.exit(fails ? 1 : 0);

@@ -61,9 +61,9 @@ try {
   });
   await step('Finance : accueil perso, menu avec Reporting, reporting façon Excel, aucune erreur', async () => {
     const t = await txt(F.p, '.page');
-    assert.ok(/Patrimoine total/.test(t) && /Cashflow disponible théorique/.test(t) && /Revenus/.test(t), 'accueil perso');
+    assert.ok(/Patrimoine total/.test(t) && /Cashflow disponible/.test(t) && /Revenus/.test(t) && /Mes moyennes/.test(t), 'accueil perso');
     const nav = await F.p.$$eval('.nav > a', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-    assert.deepEqual(nav, ['Accueil', 'Reporting', 'Opérations', 'Patrimoine', 'Automatismes', 'Paramètres']);
+    assert.deepEqual(nav, ['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Automatismes', 'Paramètres']);
     await F.p.goto(URLS.perso + '/#/report'); await F.p.waitForSelector('table.rp');
     const rt = await txt(F.p, 'table.rp');
     assert.ok(['Revenu', 'Dépense totale', 'Résultat', 'CashFlow', 'Patrimoine', '% Épargne'].every((l) => rt.includes(l)), 'reporting perso');
@@ -118,6 +118,7 @@ try {
     assert.equal(mf.short_name, 'Finance Immo'); assert.equal((await fetch(URLS.immo + mf.icons[0].src)).status, 200);
     I = await openApp('immo');
     assert.equal((await txt(I.p, '.side .brand')).trim(), 'Finance Immo');
+    assert.ok(await I.p.$('[data-kpi="ipat"]') && await I.p.$('[data-kpi="iroi"]') && await I.p.$('[data-kpi="irend"]'), 'accueil investisseur : valeur nette, rendement, ROI');
     await I.p.goto(URLS.immo + '/#/report'); await I.p.waitForSelector('table.rp');
     const t = await txt(I.p, 'table.rp');
     assert.ok(/Revenu locatif/.test(t) && /Trésorerie du projet/.test(t), 'reporting immobilier');

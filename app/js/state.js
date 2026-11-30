@@ -4,7 +4,7 @@
 // - conflits : fusion automatique si les champs modifiés diffèrent, sinon choix de l'utilisateur
 // - temps réel : chaque modification faite ailleurs déclenche une synchro
 import { toast, confirmBox } from './ui.js';
-import { ED, normActivity } from './edition.js';
+import { ED, normActivity, isPerso, isImmo as isImmoEd } from './edition.js';
 import { addMonths, debounce } from './util.js';
 import { sb, deviceLabel } from './supa.js';
 import { TABLES, BY_KEY, BY_ENTITY, fromDb, toDb } from './schema.js';
@@ -34,6 +34,7 @@ export function loadPrefs() {
   // v6 : l'affichage par défaut dépend de l'application (Finance = simple, Cockpit et Finance Pro = complet) ; l'ancien choix automatique est oublié
   if (S.uiV !== 2) { delete S.uiMode; S.uiV = 2; }
   S.activity = normActivity(S.activity);
+  if (isPerso || isImmoEd) S.period = { from: '', to: '' };   // Finance s'ouvre toujours sur le mois en cours (réglé dans load)
 }
 // Affichage « simple » (par défaut : l'essentiel, analyses détaillées repliées) ou « complet » (tout est affiché)
 export const isSimple = () => (S.uiMode || ED.defaultUi) === 'simple';
@@ -402,7 +403,7 @@ export async function load(userId) {
   loadFx();
   if (!S.period.from) {
     const cur = S.today.slice(0, 7);
-    S.period = { from: cur.slice(0, 4) + '-01', to: cur };
+    S.period = isPerso || isImmoEd ? { from: cur, to: cur } : { from: cur.slice(0, 4) + '-01', to: cur };
   }
 }
 export async function reload() { await flush(); emit(); }

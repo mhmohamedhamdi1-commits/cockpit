@@ -218,6 +218,12 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
     }
   }
 
+  // budget du mois (Finance) : une notification à 80 % puis une à 100 % (clé = mois + niveau), de 8 h à 21 h dès que la dépense est saisie
+  if (hour >= 8 && hour <= 21 && P.notif('budget')) {
+    const bu = alerts.find((a: any) => String(a.id).startsWith('budget:'));
+    if (bu) notes.push({ key: bu.id, title: bu.title, body: bu.sub, url: '/#/dashboard', tag: 'budget' });
+  }
+
   if (hour === 17 && P.notif('jours') && today === core.lastBusinessDay(month)) {
     const inv = data.invoices.filter((i: any) => i.periode === month && i.statut === 'Planifiée');
     const who = inv.length ? [...new Set(inv.map((i: any) => i.client))].join(', ') : 'tes clients';
@@ -238,7 +244,7 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
 
 // Application destinataire d'une notification selon son étiquette : Finance (perso), Finance Pro (projets) ou les deux.
 // Cockpit (application complète) reçoit tout.
-const PERSO_TAGS = /^(saisie|releve|ecart|imports|recurrents-perso)$/;
+const PERSO_TAGS = /^(saisie|releve|ecart|imports|recurrents-perso|budget)$/;
 const IMMO_TAGS = /^(loyers|loyers-mois|elec|recurrents-immo)$/;
 const ALL_TAGS = /^(test|recurrents)$/;
 function appsFor(tag: string, rappelCat = '') {

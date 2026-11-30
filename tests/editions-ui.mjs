@@ -37,14 +37,14 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(/<title>Finance<\/title>/.test(fs.readFileSync(dir + '/index.html', 'utf8')) && fs.readFileSync(dir + '/config.js', 'utf8').includes('"edition": "perso"'), 'titre et configuration de l’édition');
   ok((await txt(p, '.side .brand')).trim() === 'Finance', 'menu : marque « Finance »');
   const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Patrimoine', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Patrimoine, Automatismes, Paramètres', nav.join(', '));
+  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Importer un relevé, Patrimoine, Bourse, Automatismes, Paramètres', nav.join(', '));
   ok(await p.$('.navmore') === null, 'menu : pas de « Plus » (tout est visible)');
   ok((await p.$eval('html', (e) => e.dataset.ui)) === 'simple', 'affichage simple par défaut');
   ok(await vis(p, '.top .seg') === 0, 'pas de bouton de répartition par activité (Perso uniquement)');
   const dash = await txt(p, '.page');
-  ok(/Cashflow disponible théorique/.test(dash) && /Revenus par source/.test(dash), 'accueil : brique cashflow perso et revenus par source visibles');
+  ok(await vis(p, '[data-kpi="pat"]') === 1 && await vis(p, '[data-kpi="cash"]') === 1 && await vis(p, '[data-kpi="rev"]') === 1 && await vis(p, '[data-kpi="dep"]') === 1 && await vis(p, '[data-kpi="res"]') === 1 && await vis(p, '[data-kpi="inv"]') === 1 && await vis(p, '[data-kpi="moy"]') === 1, 'accueil : tuiles Patrimoine, Cashflow, Revenus, Dépenses, Résultat, Investi et Moyennes');
   ok(!/Que faire de ton argent/.test(dash) && !/dorment/.test(dash), 'accueil : pas de conseils (ils sont dans Finance Pro)');
-  ok(await vis(p, '.hero-act') === 3 && /Relevé/.test(await txt(p, '.hero-actions')), 'accueil : Nouvelle opération, Importer, Relevé');
+  ok(await vis(p, '.hero-act') === 0 && await vis(p, '[data-kpi="import"]') === 1, 'accueil : plus de boutons ronds, une seule ligne « Importer un relevé »');
   // reporting façon Excel
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); await p.waitForTimeout(300);
   const heads = await p.$$eval('table.rp thead th', (els) => els.map((e) => e.innerText.trim()));
@@ -69,13 +69,16 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(!(await txt(p, '.modal')).includes('Activité'), 'nouvelle opération : pas de choix d’activité (Perso)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // écran d'un autre module : renvoie à l'accueil
-  await p.goto(srv.url + '/#/bourse'); await p.waitForTimeout(400);
-  ok((await txt(p, '.top h1')).startsWith('Accueil'), 'lien vers un écran de Finance Pro (#/bourse) → accueil');
+  await p.goto(srv.url + '/#/reco'); await p.waitForTimeout(400);
+  ok(/^(Bonjour|Bonsoir)/.test(await txt(p, '.top h1')), 'lien vers un écran de Finance Pro (#/reco) → accueil');
+  // bourse : page dédiée dans Finance
+  await p.goto(srv.url + '/#/bourse'); await p.waitForSelector('.page .card'); await p.waitForTimeout(500);
+  ok((await txt(p, '.top h1')).startsWith('Bourse') && /Alphabet/.test(await txt(p, '.page')), 'bourse : page dédiée avec les positions');
   // patrimoine : bourse en lecture, pas de lien vers les écrans Pro
   await p.goto(srv.url + '/#/wealth'); await p.waitForSelector('.page .card'); await p.waitForTimeout(600);
   const w = await txt(p, '.page');
   ok(/Ma bourse/.test(w) && /Alphabet/.test(w), 'patrimoine : positions de bourse en lecture');
-  ok(await p.$('.page tr.click') === null, 'patrimoine : lignes bourse / immobilier non cliquables (gérées dans Finance Pro)');
+  ok(await p.$$eval('.page tr.click', (e) => e.length) === 1 && /Ouvrir ma bourse/.test(await txt(p, '.page')), 'patrimoine : la ligne Bourse mène à la page Bourse (immobilier en lecture)');
   ok(await p.$('button:has-text("Nouveau relevé")') !== null, 'patrimoine : relevés de soldes saisis ici');
   // récurrents : Perso seulement, génération limitée à Perso
   await p.goto(srv.url + '/#/recurring'); await p.waitForSelector('.page .card'); await p.waitForTimeout(300);
@@ -159,8 +162,11 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(mf.short_name === 'Finance Immo' && mf.icons.every((i) => i.src.startsWith('/icons/immo-')) && fs.existsSync(dir + mf.icons[0].src), 'manifeste : nom « Finance Immo », icônes immeuble');
   ok((await txt(p, '.side .brand')).trim() === 'Finance Immo', 'menu : marque « Finance Immo »');
   const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Automatismes, Paramètres', nav.join(', '));
-  ok(/Suivi des loyers/.test(await txt(p, '.page')) && (await p.url()).endsWith('/'), 'accueil = écran immobilier (projets, loyers, locataires)');
+  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Loyers', 'Reporting', 'Opérations', 'Automatismes', 'Paramètres']), 'menu : Accueil, Loyers, Reporting, Opérations, Automatismes, Paramètres', nav.join(', '));
+  ok(await vis(p, '[data-kpi="ipat"]') === 1 && await vis(p, '[data-kpi="icash"]') === 1 && await vis(p, '[data-kpi="irend"]') === 1 && await vis(p, '[data-kpi="iroi"]') === 1 && await vis(p, '[data-kpi="iocc"]') === 1 && (await p.url()).endsWith('/'), 'accueil = tuiles d’investisseur (valeur nette, cash-flow, rendement, ROI, occupation)');
+  await p.goto(srv.url + '/#/loyers'); await p.waitForSelector('.page .card'); await p.waitForTimeout(400);
+  ok(/Suivi des loyers/.test(await txt(p, '.page')), 'Loyers & locataires : l’écran de gestion complet (grille des loyers)');
+  await p.goto(srv.url + '/#/immo'); await p.waitForSelector('.kt');
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); await p.waitForTimeout(300);
   const labels = await p.$$eval('table.rp tbody th', (els) => els.map((e) => e.innerText.trim()));
   ok(['Revenu locatif', 'Dépense d’exploitation', 'Résultat d’exploitation', 'Investissement', 'Financement net', 'Trésorerie du projet', 'Taux d’occupation', '% Marge'].every((l) => labels.includes(l)) && labels.includes('Loyer'), 'reporting immobilier : revenus, exploitation, résultat, investissement, financement, trésorerie, occupation', labels.join('|'));
@@ -177,7 +183,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   const modal = await txt(p, '.modal');
   ok(!modal.includes('Activité') && /MAD/.test(modal), 'nouvelle opération : immobilier, en dirhams');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  for (const r of ['dashboard', 'bourse', 'reco', 'entreprise', 'wealth']) { await p.goto(srv.url + '/#/' + r); await p.waitForTimeout(250); ok(/Suivi des loyers/.test(await txt(p, '.page')), `#/${r} indisponible → accueil immobilier`); }
+  for (const r of ['dashboard', 'bourse', 'reco', 'entreprise', 'wealth']) { await p.goto(srv.url + '/#/' + r); await p.waitForTimeout(250); ok(await vis(p, '[data-kpi="ipat"]') === 1, `#/${r} indisponible → accueil immobilier`); }
   await p.goto(srv.url + '/#/recurring'); await p.waitForSelector('.page .card'); await p.waitForTimeout(300);
   const rr = await txt(p, '.page');
   ok(/Syndic immeuble/.test(rr) && !/Netflix/.test(rr) && !/Expert-comptable/.test(rr), 'automatismes : récurrents immobiliers seulement');
@@ -194,7 +200,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
 {
   const { ctx, p, srv } = await open('immo', 8827, devices['iPhone 14']);
   const tabs = await p.$$eval('.tabbar > *', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-  ok(tabs.join('|') === 'Accueil|Reporting||Opérations|Plus', 'iPhone : barre Accueil, Reporting, +, Opérations, Plus', tabs.join('|'));
+  ok(tabs.join('|') === 'Accueil|Loyers||Opérations|Plus', 'iPhone : barre Accueil, Loyers, +, Opérations, Plus', tabs.join('|'));
   await p.screenshot({ path: '/tmp/ed-immo-m.png' });
   ok(!p.errs.length, 'iPhone : aucune erreur JS', p.errs.join(' | '));
   await ctx.close(); srv.close();

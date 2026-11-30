@@ -178,7 +178,7 @@ export { num0 };
 
 // ---------- Graphique multi-séries : barres groupées, courbes, aires ----------
 // labels : [{ key, label, sub? }], series : [{ name, color, values }]
-export function seriesChart({ labels, series, type = 'bar', height = 250, fmt = eur, title = 'Graphique' }) {
+export function seriesChart({ labels, series, type = 'bar', height = 250, fmt = eur, title = 'Graphique', onPick = null }) {
   const el = h('div', { class: 'chart' });
   const draw = (W) => {
     clear(el);
@@ -226,6 +226,7 @@ export function seriesChart({ labels, series, type = 'bar', height = 250, fmt = 
         showTip(e, `<div class="th">${l.full || l.label}</div>${series.map((s) => `<div class="tr"><span><i style="background:${s.color}"></i>${s.name}</span><b class="num">${fmt(s.values[i])}</b></div>`).join('')}`);
       };
       hit.addEventListener('mousemove', show); hit.addEventListener('touchstart', (e) => show(e.touches[0]), { passive: true });
+      if (onPick) { hit.style.cursor = 'pointer'; hit.addEventListener('click', () => onPick(i, l)); }
       onLeave(hit, () => { band.setAttribute('opacity', 0); hideTip(); });
       svg.append(hit);
     });

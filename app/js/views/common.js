@@ -28,3 +28,9 @@ export function delta(cur, prev, { inverse = false } = {}) {
 export function kpi({ title, value, sub, spark, ic }) {
   return h('div', { class: 'card kpi' }, spark || null, h('div', { class: 't' }, ic ? icon(ic, 15) : null, title), h('div', { class: 'v num' }, value), h('div', { class: 'd' }, sub));
 }
+
+// Barre « taux d'épargne vs objectif » : remplissage = taux, repère = objectif (échelle : le plus grand de 2 × objectif, taux + 10 %, 30 %)
+export function goalBar(rate, goal) {
+  const max = Math.max(goal * 2, (rate || 0) * 1.1, 0.3), r = Math.max(0, Math.min(1, (rate || 0) / max));
+  return h('span', { class: 'gl-bar ' + (rate == null ? '' : rate >= goal ? 'ok' : rate >= 0 ? 'mid' : 'bad'), 'aria-hidden': 'true' }, h('i', { style: { width: Math.round(r * 100) + '%' } }), h('em', { style: { insetInlineStart: Math.round((goal / max) * 100) + '%' } }));
+}

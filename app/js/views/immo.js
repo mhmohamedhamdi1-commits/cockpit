@@ -13,8 +13,8 @@ export function advLabel() { return 'le détail (associés, capital récupéré,
 export function meta() { const p = curProjet(); return { title: p ? p.nom : 'Immobilier', sub: p ? (isMine(p) ? 'Projet immobilier' : `Partagé avec toi en lecture seule`) : 'Tous tes projets immobiliers', immoToggle: true }; }
 
 // ---------- projet sélectionné ('' = tous) ----------
-const curProjet = () => (S.immoProjet && immoProjets().find((p) => p.id === S.immoProjet)) || null;
-const inScope = (pid) => { const p = curProjet(); return !p || pid === p.id; };
+export const curProjet = () => (S.immoProjet && immoProjets().find((p) => p.id === S.immoProjet)) || null;
+export const inScope = (pid) => { const p = curProjet(); return !p || pid === p.id; };
 const scopeLots = () => S.lots.filter((l) => inScope(l.projetId));
 const ownProjets = () => immoProjets().filter(isMine);
 export function badge() { return 0; }
@@ -95,7 +95,7 @@ export function openCollectAll(month) {
     body: [list, field('Date de réception', date)],
     footer: [h('span', null, 'Total : ', totalEl), h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary lg', onClick: go }, icon('check', 17), 'Tout encaisser')] });
 }
-function openCellDetails(lot, month) {
+export function openCellDetails(lot, month) {
   const c = rentCell(lot, month);
   const rows = c.txs.map((t) => h('tr', null, h('td', null, fmtDate(t.date)), h('td', null, t.libelle), h('td', { class: 'r' }, amountEl(t)),
     h('td', { class: 'r' }, h('button', { class: 'btn sm', onClick: () => { m.close(); openTxForm(t); } }, icon(isMine(t) ? 'edit' : 'info', 14), isMine(t) ? 'Modifier' : 'Voir'))));
@@ -105,7 +105,7 @@ function openCellDetails(lot, month) {
 }
 
 // ---------- locataires ----------
-function openTenantForm(t = {}) {
+export function openTenantForm(t = {}) {
   const editing = !!t.id;
   const lotSel = select([{ value: '', label: '— Choisir —' }, ...scopeLots().filter(isMine).map((l) => ({ value: l.nom, label: l.nom }))], t.lot || '');
   const nom = h('input', { type: 'text', value: t.nom || '', placeholder: 'Prénom Nom' });
@@ -132,7 +132,7 @@ function openTenantForm(t = {}) {
     footer: [editing ? h('button', { class: 'btn danger', onClick: async () => { if (await confirmBox('Supprimer ce locataire de la liste ? Les loyers déjà encaissés restent dans les opérations.', { ok: 'Supprimer', danger: true })) { if (await ops([del('tenant', t.id)], 'Locataire supprimé')) m.close(); } } }, icon('trash', 15), 'Supprimer') : null,
       h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary lg', onClick: save }, 'Enregistrer')] });
 }
-function openDeparture(t) {
+export function openDeparture(t) {
   const d = h('input', { type: 'date', value: S.today });
   const m = modal({ title: `Départ de ${t.nom}`, sub: shortLot(t.lot), width: 440, body: [field('Date de sortie', d, 'Le lot apparaîtra vacant à partir du mois suivant.')],
     footer: [h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary', onClick: async () => { if (await ops([upsert('tenant', { ...t, sortie: d.value })], 'Départ enregistré')) m.close(); } }, 'Enregistrer le départ')] });
@@ -266,7 +266,7 @@ function relanceCard() {
 }
 
 // ---------- Comptes entre associés (qui a retiré quoi, qui doit combien à qui) ----------
-function associatesCard(P) {
+export function associatesCard(P) {
   const b = partnerBalances(S, P, assocOpts(P));
   const mine = isMine(P);
   const nm = (n) => n;
@@ -322,7 +322,7 @@ function openAssociates(P) {
 }
 
 // ---------- Capital récupéré et projection ----------
-function capitalCard(P) {
+export function capitalCard(P) {
   const rec = capitalRecovery(S, P, { growth: R.growth });
   const f = wOf(P.id), d = (v) => mad(v * (S.immoView === 'full' ? 1 : 1));
   if (!(rec.apports > 0)) return h('div', { class: 'card' }, h('header', null, h('h2', null, `Capital récupéré${S.immoProjet ? '' : ' — ' + P.nom}`)), empty('Pas encore de capital enregistré', 'Saisis les « Apport en capital » des associés pour suivre la récupération du capital investi.'));
@@ -347,7 +347,7 @@ function capitalCard(P) {
 }
 
 // ---------- Analyses et recommandations ----------
-function insightsCard(P) {
+export function insightsCard(P) {
   const lots = S.lots.filter((l) => l.projetId === P.id);
   const ins = projectInsights(S, P, { lots, balances: partnerBalances(S, P, assocOpts(P)), recovery: capitalRecovery(S, P, { growth: R.growth }) });
   if (!ins.length) return null;
@@ -406,7 +406,7 @@ function projectCard(p) {
     h('div', { class: 'num', style: { fontWeight: 700, fontSize: '18px', marginTop: '6px' } }, mad(loy12), h('span', { class: 'muted', style: { fontSize: '12px', fontWeight: 500 } }, S.immoView === 'full' ? ' de loyers sur 12 mois' : ' de loyers sur 12 mois (ma part)')));
 }
 
-function openProjet(p = {}) {
+export function openProjet(p = {}) {
   const editing = !!p.id;
   const nom = h('input', { type: 'text', value: p.nom || '', placeholder: 'ex. Immeuble Amal 1' });
   const part = h('input', { type: 'number', min: 0, max: 100, step: 1, value: Math.round((p.part ?? 1) * 100) });
@@ -515,7 +515,7 @@ async function logMessage(ten, canal, label) {
   await ops([upsert('tenant', { ...ten, note: [line, ten.note].filter(Boolean).join('\n') })]);
 }
 // Envoi en un clic avec le texte de relance (arabe par défaut, comme les locataires)
-function quickSend(ten, canal, month, amount) {
+export function quickSend(ten, canal, month, amount) {
   const num = phoneDigits(ten.contact);
   if (!validPhone(num)) { toast(`Pas de numéro valide pour ${ten.nom} : ouvre « Personnaliser » pour le saisir.`, 'error'); openMessage(ten, { kind: 'relance', month, amount }); return; }
   window.open(sendUrl(canal, num, messageText('relance', 'ar', ten, month, amount)), canal === 'SMS' ? '_self' : '_blank');

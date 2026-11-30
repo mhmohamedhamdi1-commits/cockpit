@@ -1,15 +1,16 @@
-// Écran « Opérations à valider » : import d'un relevé de compte (Revolut : CSV, Excel, PDF), tri rapide des lignes,
+// Écran « Importer un relevé » : import d'un relevé de compte de n'importe quelle banque (CSV, Excel, PDF ; Revolut reconnu automatiquement), tri rapide des lignes,
 // validation en un clic. Une ligne validée devient une vraie opération (Opérations + tous les calculs).
 // Le fichier est lu localement dans le navigateur ; seules les lignes en attente puis validées sont enregistrées.
 import { h, icon, num2, fmtDate, norm, clear, curSym, CUR_CODES } from '../util.js';
+import { isPerso } from '../edition.js';
 import { S, ops, upsert, del, emit, entreprises, immoProjets, isMine, catsFor } from '../state.js';
 import { modal, segmented, field, select, confirmBox, toast, empty, pill } from '../ui.js';
 import { openTxForm } from '../txform.js';
 import { loadXLSX } from '../data.js';
-import { parseStatementFile, summarizeParse } from '../revolut.js';
+import { parseStatementFile, summarizeParse, parseGenericRows } from '../statement.js';
 import { classifyLines, findDuplicates } from '../classify.js';
 
-export function meta() { return { title: 'Opérations à valider', sub: 'Import d’un relevé de compte', period: false, immoToggle: false }; }
+export function meta() { return { title: isPerso ? 'Importer un relevé' : 'Opérations à valider', sub: 'Import d’un relevé de compte', period: false, immoToggle: false }; }
 const lignes = () => S.data.import_lignes || [];
 export function badge() { try { return lignes().filter((l) => l.statut === 'attente').length; } catch { return 0; } }
 
@@ -22,7 +23,7 @@ const pref = loadPref();
 // ---------- état de l'écran (survit aux rafraîchissements de la page) ----------
 const U = {
   filter: 'all', q: '', limit: 150, sel: new Set(), seen: new Set(), edits: new Map(), editTimer: null,
-  imp: { activite: pref.activite || 'Perso', projetId: '', compte: pref.compte || 'Revolut', ownName: pref.ownName || '', parsed: null, name: '', busy: false, error: '', touchedAct: false, drag: false },
+  imp: { activite: pref.activite || 'Perso', projetId: '', compte: pref.compte || 'Mon compte', devise: pref.devise || 'EUR', ownName: pref.ownName || '', mapping: null, rawFile: null, parsed: null, name: '', busy: false, error: '', touchedAct: false, drag: false },
   hist: false, lots: false, busy: false,
 };
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
@@ -59,22 +60,23 @@ async function loadPdfjs() {
 async function onFile(file) {
   if (!file) return;
   const im = U.imp;
-  im.busy = true; im.error = ''; im.parsed = null; im.name = file.name; emit();
+  im.busy = true; im.error = ''; im.parsed = null; im.mapping = null; im.name = file.name; emit();
   try {
     const buf = await file.arrayBuffer();
     const u8 = new Uint8Array(buf);
     const isPdf = /\.pdf$/i.test(file.name) || (u8[0] === 0x25 && u8[1] === 0x50);
     const isXls = /\.xlsx?$/i.test(file.name) || (u8[0] === 0x50 && u8[1] === 0x4b);
-    const res = await parseStatementFile(u8, { name: file.name, XLSX: isXls ? await loadXLSX() : null, pdfjs: isPdf ? await loadPdfjs() : null });
-    if (res.error) im.error = res.error;
+    const res = await parseStatementFile(u8, { name: file.name, XLSX: isXls ? await loadXLSX() : null, pdfjs: isPdf ? await loadPdfjs() : null, fallbackCurrency: im.devise });
+    if (res.error) { im.error = res.error; im.mapping = res.mapping || null; im.rawFile = { u8, name: file.name }; }
     else {
+      im.rawFile = { u8, name: file.name };
       im.parsed = res;
       if (res.holder && !im.ownName.trim()) im.ownName = res.holder.toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase());   // titulaire lu sur le PDF : repère les virements entre ses propres comptes
       // un relevé Revolut Business concerne en général l'entreprise
       if (res.format.includes('business') && !im.touchedAct && entreprises().length) { im.activite = 'Entreprise'; im.projetId = defaultProjet('Entreprise'); }
-      if (res.accounts && res.accounts.length === 1 && (!im.compte || im.compte === 'Revolut')) im.compte = `Revolut ${res.accounts[0]}`;
+      if (res.accounts && res.accounts.length === 1 && (!im.compte || im.compte === 'Mon compte' || im.compte === 'Revolut')) im.compte = `Revolut ${res.accounts[0]}`;
     }
-  } catch (e) { im.error = `Lecture impossible : ${e.message || e}. Essaie d’exporter le relevé en CSV ou Excel depuis l’app Revolut.`; }
+  } catch (e) { im.error = `Lecture impossible : ${e.message || e}. Essaie d’exporter le relevé en CSV ou Excel depuis le site de ta banque.`; }
   im.busy = false; emit();
 }
 
@@ -218,14 +220,16 @@ function importCard() {
   const input = h('input', { type: 'file', accept: '.csv,.xlsx,.xls,.pdf,text/csv,application/pdf', class: 'imp-file', 'aria-label': 'Fichier du relevé' });
   input.addEventListener('change', () => { const f = input.files && input.files[0]; if (f) onFile(f); });
   const drop = h('div', { class: 'imp-drop' + (im.drag ? ' over' : '') + (im.busy ? ' busy' : ''), role: 'button', tabindex: 0, 'aria-label': 'Déposer ou choisir un relevé', onClick: () => input.click(), onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } } },
-    icon('upload', 26), h('div', { class: 'imp-drop-t' }, im.busy ? `Lecture de ${im.name}…` : 'Glisse ton relevé ici'), h('div', { class: 'muted' }, 'CSV, Excel ou PDF Revolut — lu sur cet appareil, rien n’est envoyé avant ton accord'),
+    icon('upload', 26), h('div', { class: 'imp-drop-t' }, im.busy ? `Lecture de ${im.name}…` : 'Glisse ton relevé ici'), h('div', { class: 'muted' }, 'CSV, Excel ou PDF de n’importe quelle banque — lu sur cet appareil, rien n’est envoyé avant ton accord'),
     h('button', { type: 'button', class: 'btn primary', onClick: (e) => { e.stopPropagation(); input.click(); } }, icon('folder', 16), 'Choisir un fichier'), input);
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) onFile(f); });
 
-  const compte = h('input', { type: 'text', value: im.compte, placeholder: 'ex. Revolut perso', maxlength: 40 });
+  const compte = h('input', { type: 'text', value: im.compte, placeholder: 'ex. Compte courant BNP', maxlength: 40 });
   compte.addEventListener('input', () => { im.compte = compte.value; });
+  const cur = select(['EUR', 'MAD', 'USD', 'GBP', 'CHF'].map((c) => ({ value: c, label: c })), im.devise);
+  cur.addEventListener('change', () => { im.devise = cur.value; savePref({ devise: cur.value }); });
   const own = h('input', { type: 'text', value: im.ownName, placeholder: 'Prénom Nom', autocomplete: 'name' });
   own.addEventListener('input', () => { im.ownName = own.value; });
   const act = select(ACTS.map((a) => ({ value: a, label: a })), im.activite);
@@ -242,16 +246,39 @@ function importCard() {
   act.addEventListener('change', () => { im.activite = act.value; im.touchedAct = true; im.projetId = defaultProjet(im.activite); drawProj(); if (im.parsed) emit(); });
   drawProj();
   const opts = h('div', { class: 'imp-opts' }, field('Nom du compte importé', compte), field('Activité du compte', act), projWrap,
-    field('Mon nom (repère mes virements entre comptes)', own, 'Facultatif : « Prénom Nom » comme sur Revolut'));
+    field('Devise du relevé', cur, 'Si le fichier ne l’indique pas'), field('Mon nom (repère mes virements entre comptes)', own, 'Facultatif : « Prénom Nom » comme sur ton relevé'));
 
-  const help = h('details', { class: 'details imp-help' }, h('summary', null, icon('right', 14), 'Comment obtenir mon relevé Revolut ?'),
-    h('ol', { class: 'steps' }, h('li', null, 'App Revolut › Comptes › ouvre le compte voulu › « … » (Plus) › Relevé.'), h('li', null, 'Choisis la période, puis le format Excel ou CSV (le plus fiable) — le PDF fonctionne aussi.'),
-      h('li', null, 'Reviens ici et dépose le fichier : les opérations déjà importées sont reconnues et ne sont jamais ajoutées deux fois.')));
+  const help = h('details', { class: 'details imp-help' }, h('summary', null, icon('right', 14), 'Comment obtenir mon relevé ?'),
+    h('ol', { class: 'steps' }, h('li', null, 'Sur le site ou l’appli de ta banque : Comptes › ouvre ton compte › Relevés ou Exporter.'), h('li', null, 'Choisis la période, puis le format CSV ou Excel (le plus fiable) — le PDF fonctionne aussi.'),
+      h('li', null, 'Reviens ici et dépose le fichier : les opérations déjà importées sont reconnues et ne sont jamais ajoutées deux fois.'),
+      h('li', null, 'Revolut est reconnu automatiquement. Si une colonne n’est pas reconnue, je te demande laquelle est la date, le libellé et le montant.')));
 
   let preview = null;
+  const mapBox = im.error && im.mapping ? mappingBox(im.mapping) : null;
   if (im.error) preview = h('div', { class: 'infobox imp-err' }, icon('alert', 16), h('div', null, im.error));
   else if (im.parsed) preview = previewBox(im.parsed);
-  return h('div', { class: 'card' }, h('header', null, h('h2', null, 'Importer un relevé'), h('span', { class: 'sub' }, 'Revolut · CSV, Excel, PDF')), drop, opts, preview, help);
+  return h('div', { class: 'card' }, h('header', null, h('h2', null, 'Importer un relevé'), h('span', { class: 'sub' }, 'toutes banques · CSV, Excel, PDF')), drop, opts, preview, mapBox, help);
+}
+
+// Dernier recours : l'utilisateur dit quelle colonne est la date, le libellé et le montant (ou débit / crédit)
+function mappingBox(mp) {
+  const im = U.imp;
+  const opt = (extra = []) => [...extra, ...mp.headers.map((hd, i) => ({ value: String(i), label: `${i + 1}. ${hd}` }))];
+  const cur = (v) => (v == null ? '' : String(v));
+  const sel = (label, key, extra = [], value = mp.guess[key]) => { const el = select(opt([{ value: '', label: '— aucune —' }, ...extra]), cur(Array.isArray(value) ? value[0] : value)); el.dataset.key = key; return field(label, el); };
+  const f = { date: sel('Colonne de la date', 'date'), label: sel('Colonne du libellé', 'label'), amount: sel('Montant (un seul, positif ou négatif)', 'amount'), debit: sel('… ou colonne « Débit » (sorties)', 'debit'), credit: sel('… et colonne « Crédit » (entrées)', 'credit') };
+  const box = h('div', { class: 'imp-map' }, h('div', { class: 'grp' }, 'Quelles colonnes ?'), h('p', { class: 'muted' }, 'Je n’ai pas reconnu les colonnes automatiquement. Indique-les une fois, je lis tout le fichier.'),
+    h('div', { class: 'imp-opts' }, f.date, f.label, f.amount, f.debit, f.credit),
+    h('div', { class: 'imp-mprev' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, mp.headers.map((hd) => h('th', null, hd)))), h('tbody', null, mp.preview.map((r) => h('tr', null, mp.headers.map((_, c) => h('td', null, String(r[c] ?? '')))))))),
+    h('button', { type: 'button', class: 'btn primary', onClick: () => {
+      const v = (k) => { const x = f[k].querySelector('select').value; return x === '' ? null : Number(x); };
+      const mapping = { index: mp.index, date: v('date'), label: v('label') == null ? [] : [v('label')], amount: v('amount'), debit: v('debit'), credit: v('credit') };
+      if (mapping.date == null || (mapping.amount == null && mapping.debit == null && mapping.credit == null)) return toast('Choisis au moins la date et le montant (ou Débit / Crédit).', 'error');
+      const res = parseGenericRows(mp.rows, { mapping, fallbackCurrency: im.devise, decimalHint: ',', format: 'csv' });
+      if (res.error) { im.error = res.error; im.mapping = { ...mp, guess: { date: mapping.date, label: mapping.label, amount: mapping.amount, debit: mapping.debit, credit: mapping.credit } }; } else { im.error = ''; im.mapping = null; im.parsed = res; }
+      emit();
+    } }, icon('check', 16), 'Lire avec ces colonnes'));
+  return box;
 }
 
 function previewBox(res) {
