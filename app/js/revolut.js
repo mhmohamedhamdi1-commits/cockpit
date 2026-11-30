@@ -154,7 +154,7 @@ export function kindOf(type, description = '') {
   if (has('card', 'carte')) return 'card';
   return kindFromText(description);
 }
-function kindFromText(d) {
+export function kindFromText(d) {
   const s = normLabel(d);
   if (/^(exchanged to|exchange|converti|change )/.test(s)) return 'exchange';
   // mouvements entre ses propres poches / comptes d'investissement Revolut
@@ -269,7 +269,7 @@ const looksAmount = (s) => /^[-+−(]?\s*[€$£]?\s*[\d][\d\s .,']*\s*(EUR|USD
 const currencyIn = (s) => { const m = s.match(/\b(EUR|USD|GBP|CHF|MAD)\b/); if (m) return m[1]; for (const [k, v] of Object.entries(CUR_SYMBOLS)) if (s.includes(k)) return v; return ''; };
 const DATE_RE = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{2,4}|\d{1,2}\s+[A-Za-zÀ-ÿ.]+\s+\d{4}|[A-Za-zÀ-ÿ.]+\s+\d{1,2},?\s+\d{4})/;
 
-function groupLines(items) {
+export function groupLines(items) {
   const byPage = new Map();
   for (const it of items) { if (!String(it.str).trim()) continue; (byPage.get(it.page || 1) || byPage.set(it.page || 1, []).get(it.page || 1)).push(it); }
   const out = [];
@@ -296,7 +296,7 @@ function splitHeaderItem(it) {
   if (ms.length < 2) return [it];
   return ms.map((m) => sub(it, m.index, m.index + m[0].length));
 }
-const DATE_PREFIX = /^((?:\d{4}-\d{2}-\d{2})|(?:\d{1,2}[/.]\d{1,2}[/.]\d{2,4})|(?:\d{1,2}\s+[A-Za-zÀ-ÿ.]+\s+\d{4})|(?:[A-Za-zÀ-ÿ.]+\s+\d{1,2},?\s+\d{4}))\s*(.*)$/;
+export const DATE_PREFIX = /^((?:\d{4}-\d{2}-\d{2})|(?:\d{1,2}[/.]\d{1,2}[/.]\d{2,4})|(?:\d{1,2}\s+[A-Za-zÀ-ÿ.]+\s+\d{4})|(?:[A-Za-zÀ-ÿ.]+\s+\d{1,2},?\s+\d{4}))\s*(.*)$/;
 const AMOUNT_TOKEN = /^[-+−(]?[€$£]?[\d][\d.,']*[€$£)]?$/;
 function explodeItem(it, cols) {
   const out = [];

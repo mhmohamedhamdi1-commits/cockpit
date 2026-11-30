@@ -13,7 +13,7 @@ const DEF = {
   full: { name: 'Cockpit', glyph: 'chart', defaultUi: 'complet', activities: ['Perso', 'Entreprise', 'Immobilier'], home: 'dashboard',
     routes: null, main: ['dashboard', 'ops', 'immo', 'wealth', 'reco'], tabs: ['dashboard', 'ops', '+', 'immo', 'more'] },
   perso: { name: 'Finance', glyph: 'wallet', defaultUi: 'simple', activities: ['Perso'], home: 'dashboard',
-    routes: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'recurring', 'settings'], main: ['dashboard', 'report', 'ops', 'wealth', 'recurring', 'settings'], tabs: ['dashboard', 'report', '+', 'ops', 'more'] },
+    routes: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'recurring', 'settings'], main: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'recurring', 'settings'], tabs: ['dashboard', 'report', '+', 'ops', 'more'] },
   pro: { name: 'Finance Pro', glyph: 'brief', defaultUi: 'complet', activities: ['Entreprise'], home: 'dashboard',
     routes: ['dashboard', 'entreprise', 'bourse', 'reco', 'ops', 'impot', 'goals', 'news', 'wealth', 'recurring', 'settings'], main: ['dashboard', 'entreprise', 'bourse', 'reco'], tabs: ['dashboard', 'entreprise', '+', 'bourse', 'more'] },
   immo: { name: 'Finance Immo', glyph: 'building', defaultUi: 'complet', activities: ['Immobilier'], home: 'immo',
@@ -32,14 +32,14 @@ export function normActivity(a) {
 }
 
 // À quelle application appartient une alerte / une notification
-const PERSO_IDS = /^(ecart_dispo|imports|releve|saisie)/;
+const PERSO_IDS = /^(ecart_dispo|imports|releve|saisie|budget)/;
 const IMMO_IDS = /^(loyers|elec|occupation|associes)/;
 const ALL_IDS = /^(recurrents|rappel)/;
 export function alertApp(id = '') { return PERSO_IDS.test(id) ? 'perso' : IMMO_IDS.test(id) ? 'immo' : ALL_IDS.test(id) ? 'all' : 'pro'; }
 export const alertVisible = (a) => isFull || alertApp(a.id) === 'all' || alertApp(a.id) === EDITION;
 
 // Réglages de notifications proposés dans chaque application
-const NOTIF_APP = { saisie: 'perso', releve: 'perso', imports: 'perso', recurrents: 'all', factures: 'pro', jours: 'pro', loyers: 'immo', echeances: 'all', provision: 'pro', elec: 'immo', declarations: 'pro', briefing: 'pro' };
+const NOTIF_APP = { budget: 'perso', saisie: 'perso', releve: 'perso', imports: 'perso', recurrents: 'all', factures: 'pro', jours: 'pro', loyers: 'immo', echeances: 'all', provision: 'pro', elec: 'immo', declarations: 'pro', briefing: 'pro' };
 export const notifVisible = (k) => isFull || (NOTIF_APP[k] || 'all') === 'all' || NOTIF_APP[k] === EDITION;
 
 // Adresses des applications (liens entre elles) : version dev si on est sur une adresse « -dev »

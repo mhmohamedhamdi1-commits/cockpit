@@ -37,14 +37,14 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(/<title>Finance<\/title>/.test(fs.readFileSync(dir + '/index.html', 'utf8')) && fs.readFileSync(dir + '/config.js', 'utf8').includes('"edition": "perso"'), 'titre et configuration de l’édition');
   ok((await txt(p, '.side .brand')).trim() === 'Finance', 'menu : marque « Finance »');
   const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Patrimoine', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Patrimoine, Automatismes, Paramètres', nav.join(', '));
+  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Importer un relevé, Patrimoine, Automatismes, Paramètres', nav.join(', '));
   ok(await p.$('.navmore') === null, 'menu : pas de « Plus » (tout est visible)');
   ok((await p.$eval('html', (e) => e.dataset.ui)) === 'simple', 'affichage simple par défaut');
   ok(await vis(p, '.top .seg') === 0, 'pas de bouton de répartition par activité (Perso uniquement)');
   const dash = await txt(p, '.page');
-  ok(/Cashflow disponible théorique/.test(dash) && /Revenus par source/.test(dash), 'accueil : brique cashflow perso et revenus par source visibles');
+  ok(await vis(p, '[data-kpi="pat"]') === 1 && await vis(p, '[data-kpi="cash"]') === 1 && await vis(p, '[data-kpi="rev"]') === 1 && await vis(p, '[data-kpi="dep"]') === 1 && await vis(p, '[data-kpi="res"]') === 1 && await vis(p, '[data-kpi="inv"]') === 1 && await vis(p, '[data-kpi="moy"]') === 1, 'accueil : tuiles Patrimoine, Cashflow, Revenus, Dépenses, Résultat, Investi et Moyennes');
   ok(!/Que faire de ton argent/.test(dash) && !/dorment/.test(dash), 'accueil : pas de conseils (ils sont dans Finance Pro)');
-  ok(await vis(p, '.hero-act') === 3 && /Relevé/.test(await txt(p, '.hero-actions')), 'accueil : Nouvelle opération, Importer, Relevé');
+  ok(await vis(p, '.hero-act') === 0 && await vis(p, '[data-kpi="import"]') === 1, 'accueil : plus de boutons ronds, une seule ligne « Importer un relevé »');
   // reporting façon Excel
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); await p.waitForTimeout(300);
   const heads = await p.$$eval('table.rp thead th', (els) => els.map((e) => e.innerText.trim()));
@@ -70,7 +70,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // écran d'un autre module : renvoie à l'accueil
   await p.goto(srv.url + '/#/bourse'); await p.waitForTimeout(400);
-  ok((await txt(p, '.top h1')).startsWith('Accueil'), 'lien vers un écran de Finance Pro (#/bourse) → accueil');
+  ok(/^(Bonjour|Bonsoir)/.test(await txt(p, '.top h1')), 'lien vers un écran de Finance Pro (#/bourse) → accueil');
   // patrimoine : bourse en lecture, pas de lien vers les écrans Pro
   await p.goto(srv.url + '/#/wealth'); await p.waitForSelector('.page .card'); await p.waitForTimeout(600);
   const w = await txt(p, '.page');

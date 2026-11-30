@@ -15,6 +15,7 @@ export function buildIndex(data) {
       cfp: n('taux_cfp', 0.002), provision: n('taux_provision', 0.4), nom: P.nom || '', microDebut: P.micro_debut || '2027-01-01',
       notif: (k) => (P['notif_' + k] ?? 'Oui') !== 'Non', notifNum: (k, d) => n('notif_' + k, d),
       cfAjust: n('cashflow_ajustement', 0), cfAjustDate: P.cashflow_ajustement_date || '',
+      budget: n('budget_mensuel', 0), objEpargne: n('objectif_epargne', 0.2),   // Finance : budget de dépenses du mois (€, 0 = aucun) et objectif de taux d'épargne
     },
     catMap,
     lots: [...data.lots].sort((a, b) => String(a.code).localeCompare(String(b.code))),
@@ -182,6 +183,17 @@ export function elecDue(ctx) {
   return { due: ctx.P.notif('elec') && hasImmo && day >= from && day <= to && !paid, from, to, paid, month };
 }
 
+// ---------- Budget du mois (Finance) : dépenses courantes perso du mois comparées au budget fixé dans les paramètres ----------
+// level : ok (< 80 %), warn (≥ 80 %), over (≥ 100 %). null si aucun budget n'est fixé.
+export function budgetStatus(ctx, month = ctx.today.slice(0, 7)) {
+  const budget = ctx.P.budget;
+  if (!(budget > 0)) return null;
+  let dep = 0;
+  for (const t of ctx.data.tx) if (t.activite === 'Perso' && t.nature === 'Courant' && t.sens === 'Dépense' && t.date.slice(0, 7) === month) dep += t.montantEur;
+  const ratio = dep / budget;
+  return { month, budget, dep, ratio, reste: budget - dep, level: ratio >= 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok' };
+}
+
 // ---------- Alertes du tableau de bord (et base des notifications) ----------
 export function computeAlerts(ctx) {
   const out = [], cur = ctx.today.slice(0, 7), d = ctx.data;
@@ -206,6 +218,9 @@ export function computeAlerts(ctx) {
   for (const u of upcomingRappels(ctx, 15)) {
     out.push({ id: 'rappel:' + u.r.id, kind: u.inDays <= 3 ? 'warn' : 'info', ic: 'calendar', title: u.r.titre, sub: u.inDays === 0 ? 'aujourd’hui' : `le ${fmtDate(u.date)} (dans ${u.inDays} j)`, go: '#/recurring', label: 'Voir' });
   }
+  const bu = budgetStatus(ctx);
+  if (bu && bu.level !== 'ok') out.push({ id: `budget:${bu.month}:${bu.level}`, kind: bu.level === 'over' ? 'bad' : 'warn', ic: 'alert', title: bu.level === 'over' ? `Budget du mois dépassé de ${eur(-bu.reste)}` : `${Math.round(bu.ratio * 100)} % de ton budget du mois est dépensé`,
+    sub: `${eur(bu.dep)} dépensés sur ${eur(bu.budget)}${bu.level === 'warn' ? ` · il reste ${eur(bu.reste)}` : ''}`, go: '#/dashboard', label: 'Voir' });
   const rc = cashReconciliation(ctx);
   if (rc.status === 'ok' && rc.level !== 'good') out.push({ id: 'ecart_dispo', kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${rc.ecart > 0 ? '+' : '−'}${eur(Math.abs(rc.ecart))}`, sub: `Disponible ${eur(rc.disponible)} (relevé du ${fmtDate(rc.last)}) ≠ cashflow théorique ${eur(rc.theorique)} : opération non saisie ou solde inexact ?`, go: '#/dashboard', label: 'Contrôler' });
   const el = elecDue(ctx);

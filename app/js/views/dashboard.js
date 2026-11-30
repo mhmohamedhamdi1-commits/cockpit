@@ -233,7 +233,7 @@ function todoCard() {
 }
 
 // ---------- Contrôle : patrimoine total et cashflow disponible théorique (formule de ton Excel, ligne CashFlow) ----------
-function reconCard() {
+export function reconCard() {
   const rc = core.cashReconciliation(S), nw = netWorthParts();
   const head = h('header', null, h('h2', null, 'Cashflow disponible théorique'), h('span', { class: 'sub' }, 'formule de ton Excel (ligne CashFlow) — doit être égal au « Disponible » du dernier relevé'));
   if (rc.status !== 'ok') return h('div', { class: 'card' }, head, h('div', { class: 'infobox' }, rc.reason), h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé')));
@@ -331,7 +331,7 @@ function openScoreExplain(hl) {
   footer: [h('span', { class: 'sp' })] });
 }
 
-function healthCard() {
+export function healthCard() {
   const scope = S.activity;
   const hl = core.financialHealth(S, { scope, ...healthOpts() });
   const head = h('header', null, h('h2', null, 'Santé financière'), h('span', { class: 'sub' }, `${SCOPE_LABEL[scope] || ''} · 12 derniers mois`),
@@ -355,7 +355,7 @@ function healthCard() {
 // ---------- Où je me situe (France / Maroc / monde) ----------
 let CMP = null;
 import('../compare.js').then((m) => { CMP = m; if (S.route === 'dashboard') emit(); }).catch(() => { /* module absent */ });
-function compareCard() {
+export function compareCard() {
   if (!CMP || !CMP.compareIncome) return null;
   // revenu annuel net des 12 derniers mois complets (perso, hors investissements) ; patrimoine = dernier relevé + portefeuille de bourse
   const cur = S.today.slice(0, 7), from = addMonths(cur, -12);

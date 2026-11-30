@@ -45,15 +45,15 @@ const subV = (cols, a, b) => Object.fromEntries(cols.map((c) => [c.key, (a[c.key
 const divV = (cols, a, b) => Object.fromEntries(cols.map((c) => [c.key, b[c.key] ? a[c.key] / b[c.key] : null]));
 
 // Lignes de détail regroupées (un groupe = une ligne, ses catégories = lignes dépliables)
-function groupRows(list, cols, groups, value, { cls = 'k-detail', parent = '' } = {}) {
+function groupRows(list, cols, groups, value, { cls = 'k-detail', parent = '', kind = '' } = {}) {
   const rows = [];
   for (const g of groups) {
     const mine = list.filter(g.match);
     const vals = sumBy(mine, cols, value);
     const cats = [...new Set(mine.map((t) => t.categorie))].sort((a, b) => a.localeCompare(b, 'fr'));
     const id = `${parent}${g.label}`;
-    rows.push({ id, label: g.label, values: vals, cls, expandable: cats.length > 1 || (cats.length === 1 && norm(cats[0]) !== norm(g.label)) });
-    for (const c of cats) rows.push({ id: `${id}/${c}`, parent: id, label: c, values: sumBy(mine.filter((t) => t.categorie === c), cols, value), cls: 'k-sub' });
+    rows.push({ id, label: g.label, values: vals, cls, kind, cats, expandable: cats.length > 1 || (cats.length === 1 && norm(cats[0]) !== norm(g.label)) });   // kind/cats : ce que le clic sur une cellule détaille
+    for (const c of cats) rows.push({ id: `${id}/${c}`, parent: id, label: c, values: sumBy(mine.filter((t) => t.categorie === c), cols, value), cls: 'k-sub', kind, cats: [c] });
   }
   return rows;
 }
@@ -85,24 +85,25 @@ export function reportPerso(ctx) {
   const dep = tx.filter((t) => t.sens === 'Dépense');
   const depC = dep.filter((t) => !isInvest(t.categorie) && !isImpot(t.categorie));
   const g = (t) => norm(ctx.groupOf(t));
+  const uc = (l) => [...new Set(l.map((t) => t.categorie))];   // catégories d'une liste (détail au clic)
 
   // revenus : lignes de la feuille, le reste dans « Autres »
   const known = new Set(REV_ROWS.flatMap(([, cats]) => cats));
   const revGroups = [...REV_ROWS.map(([label, cats]) => ({ label, match: (t) => cats.includes(norm(t.categorie)) })), { label: 'Autres', match: (t) => !known.has(norm(t.categorie)) }];
-  const revRows = groupRows(rev, cols, revGroups, eurV, { parent: 'rev:' });
+  const revRows = groupRows(rev, cols, revGroups, eurV, { parent: 'rev:', kind: 'rev' });
   const revTot = sumBy(rev, cols, eurV);
 
   const exceptG = new Set(DEP_EXCEPT.flatMap(([, gs]) => gs));
   const courG = new Set(DEP_COURANTE.flatMap(([, gs]) => gs));
   const courante = depC.filter((t) => !exceptG.has(g(t)));
   const except = depC.filter((t) => exceptG.has(g(t)));
-  const courRows = groupRows(courante, cols, [...DEP_COURANTE.map(([label, gs]) => ({ label, match: (t) => gs.includes(g(t)) })), { label: 'Autres', match: (t) => !courG.has(g(t)) }], eurV, { parent: 'dc:', cls: 'k-detail k-dc' });
-  const excRows = groupRows(except, cols, DEP_EXCEPT.map(([label, gs]) => ({ label, match: (t) => gs.includes(g(t)) })), eurV, { parent: 'de:', cls: 'k-detail k-dc' });
+  const courRows = groupRows(courante, cols, [...DEP_COURANTE.map(([label, gs]) => ({ label, match: (t) => gs.includes(g(t)) })), { label: 'Autres', match: (t) => !courG.has(g(t)) }], eurV, { parent: 'dc:', cls: 'k-detail k-dc', kind: 'dep' });
+  const excRows = groupRows(except, cols, DEP_EXCEPT.map(([label, gs]) => ({ label, match: (t) => gs.includes(g(t)) })), eurV, { parent: 'de:', cls: 'k-detail k-dc', kind: 'dep' });
   const courTot = sumBy(courante, cols, eurV), excTot = sumBy(except, cols, eurV), depTot = addV(cols, courTot, excTot);
   const resultat = subV(cols, revTot, depTot);
 
   const inv = dep.filter((t) => isInvest(t.categorie));
-  const invRows = PNL_INVEST.map((c) => ({ id: 'inv:' + c, label: c, values: sumBy(inv.filter((t) => norm(t.categorie) === norm(c)), cols, eurV), cls: 'k-detail' }));
+  const invRows = PNL_INVEST.map((c) => ({ id: 'inv:' + c, label: c, values: sumBy(inv.filter((t) => norm(t.categorie) === norm(c)), cols, eurV), cls: 'k-detail', kind: 'inv', cats: [c] }));
   const invTot = sumBy(inv, cols, eurV);
   const impTot = sumBy(dep.filter((t) => isImpot(t.categorie) && t.date.slice(0, 7) >= PNL_IMPOTS_DEPUIS), cols, eurV);
 
@@ -129,15 +130,15 @@ export function reportPerso(ctx) {
   const epargne = divV(cols, resultat, revTot);
 
   const rows = [
-    ...revRows, { id: 'revenu', label: 'Revenu', values: revTot, cls: 'k-tot k-rev' },
-    ...courRows, { id: 'depc', label: 'Dépense courante', values: courTot, cls: 'k-tot k-dep' },
-    ...excRows, { id: 'depe', label: 'Dépense exceptionnelle', values: excTot, cls: 'k-tot k-dep' },
-    { id: 'dept', label: 'Dépense totale', values: depTot, cls: 'k-tot k-dept' },
-    { id: 'res', label: 'Résultat', values: resultat, cls: 'k-tot k-res' },
-    ...invRows, { id: 'inv', label: 'Projets & Investissement', values: invTot, cls: 'k-tot k-inv' },
+    ...revRows, { id: 'revenu', label: 'Revenu', values: revTot, cls: 'k-tot k-rev', kind: 'rev', cats: uc(rev) },
+    ...courRows, { id: 'depc', label: 'Dépense courante', values: courTot, cls: 'k-tot k-dep', kind: 'dep', cats: uc(courante) },
+    ...excRows, { id: 'depe', label: 'Dépense exceptionnelle', values: excTot, cls: 'k-tot k-dep', kind: 'dep', cats: uc(except) },
+    { id: 'dept', label: 'Dépense totale', values: depTot, cls: 'k-tot k-dept', kind: 'dep', cats: uc([...courante, ...except]) },
+    { id: 'res', label: 'Résultat', values: resultat, cls: 'k-tot k-res', open: 'res' },
+    ...invRows, { id: 'inv', label: 'Projets & Investissement', values: invTot, cls: 'k-tot k-inv', kind: 'inv', cats: uc(inv) },
     { id: 'imp', label: 'Impôts IR', values: impTot, cls: 'k-tot k-imp' },
-    { id: 'cf', label: 'CashFlow', values: cashflow, cls: 'k-tot k-cf', stock: true },
-    { id: 'pat', label: 'Patrimoine', values: patrimoine, cls: 'k-tot k-pat', stock: true },
+    { id: 'cf', label: 'CashFlow', values: cashflow, cls: 'k-tot k-cf', stock: true, open: 'cash' },
+    { id: 'pat', label: 'Patrimoine', values: patrimoine, cls: 'k-tot k-pat', stock: true, open: 'pat' },
     { id: 'ep', label: '% Épargne', values: epargne, cls: 'k-tot k-pct', pct: true },
   ];
   return { cols, rows, devise: 'EUR' };

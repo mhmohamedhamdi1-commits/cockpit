@@ -100,6 +100,7 @@ try {
   {
     const { ctx, p } = await session();
     const snap = () => p.evaluate(() => document.querySelector('.page').innerText);
+    await p.waitForTimeout(1500);   // la carte « Où je me situe » se charge en différé : on photographie la page une fois stable
     const before = await snap();
     await p.keyboard.press('p'); await p.waitForTimeout(300);
     const hidden = await snap();

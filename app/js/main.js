@@ -26,14 +26,16 @@ import * as news from './views/news.js';
 import * as reco from './views/reco.js';
 import * as proHome from './views/pro-home.js';
 import * as reportView from './views/report.js';
+import * as home from './views/home.js';
+import { periodChoices } from './home-calc.js';
 import { EDITION, ED, hasRoute, isPro, isPerso, isImmo, alertVisible } from './edition.js';
 
 // main : sections principales (toujours visibles) ; les autres sont regroupées sous « Plus » dans le menu
 const ALL_ROUTES = {
-  dashboard: { label: 'Accueil', ic: 'dash', v: isPro ? proHome : dashboard },
+  dashboard: { label: 'Accueil', ic: 'dash', v: isPro ? proHome : isPerso ? home : dashboard },
   report: { label: 'Reporting', ic: 'sheet', v: reportView },
   ops: { label: 'Opérations', ic: 'list', v: opsView },
-  imports: { label: 'À valider', ic: 'inbox', v: imports },
+  imports: { label: isPerso ? 'Importer un relevé' : 'À valider', ic: 'inbox', v: imports },
   immo: { label: 'Immobilier', ic: 'building', v: immo },
   wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
   reco: { label: 'Conseils', ic: 'bulb', v: reco },
@@ -60,44 +62,61 @@ function periodText() {
   if (from.slice(0, 4) === to.slice(0, 4)) return `${monthLabel(from).split(' ')[0]} → ${monthLabel(to)}`;
   return `${monthLabel(from)} → ${monthLabel(to)}`;
 }
-function presets() {
-  const cur = S.today.slice(0, 7), y = +cur.slice(0, 4);
-  const first = S.data.tx.reduce((m, t) => (t.date < m ? t.date : m), S.today).slice(0, 7);
-  return [
-    ['Ce mois-ci', cur, cur], ['Mois dernier', addMonths(cur, -1), addMonths(cur, -1)],
-    ['3 derniers mois', addMonths(cur, -2), cur], ['6 derniers mois', addMonths(cur, -5), cur],
-    ['Depuis janvier ' + y, `${y}-01`, cur], ['12 derniers mois', addMonths(cur, -11), cur],
-    ['Année ' + (y - 1), `${y - 1}-01`, `${y - 1}-12`], ['Tout l’historique', first, cur],
-  ];
+const firstMonth = () => S.data.tx.reduce((m, t) => (t.date < m ? t.date : m), S.today).slice(0, 7);
+// Nom court de la période : « novembre 2026 » (un mois), ou le nom du raccourci (« 3 derniers mois »), sinon « janv. → nov. 2026 »
+function periodName() {
+  const { from, to } = S.period, cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  if (from === to) return cap(monthLong(from));
+  const ch = periodChoices(S.today, firstMonth()).find((c) => c.from === from && c.to === to);
+  return cap(ch ? ch.label : periodText());
 }
+// Filtre simplifié : un choix de raccourcis (mois courant, mois dernier, 3 mois, année…), « un mois précis » et, en dernier recours, une période libre
 function openPeriod(anchor) {
-  let yF = +S.period.from.slice(0, 4), yT = +S.period.to.slice(0, 4);
-  const root = h('div', { class: 'period' });
-  let pop;
-  const mp = (title, which) => {
-    const year = which === 'from' ? yF : yT, sel = S.period[which];
-    const mths = monthNames.map((n, i) => {
-      const k = `${year}-${String(i + 1).padStart(2, '0')}`;
-      const inR = k > S.period.from && k < S.period.to;
-      return h('button', { type: 'button', class: k === sel ? 'on' : inR ? 'in' : '', onClick: () => {
-        let { from, to } = S.period;
-        if (which === 'from') { from = k; if (to < from) to = k; } else { to = k; if (from > to) from = k; }
-        setPeriod(from, to); yF = +from.slice(0, 4); yT = +to.slice(0, 4); draw();
-      } }, monthShort(k));
-    });
-    const step = (d) => { if (which === 'from') yF += d; else yT += d; draw(); };
-    return h('div', { class: 'mp' }, h('div', { class: 'ttl' }, title),
-      h('div', { class: 'yr' }, h('button', { class: 'btn ghost icon sm', type: 'button', onClick: () => step(-1) }, icon('left', 16)), year, h('button', { class: 'btn ghost icon sm', type: 'button', onClick: () => step(1) }, icon('right', 16))),
-      h('div', { class: 'ms' }, mths));
+  const choices = periodChoices(S.today, firstMonth()), cur = S.today.slice(0, 7);
+  let pop, open = '', year = +S.period.to.slice(0, 4), yF = +S.period.from.slice(0, 4), yT = +S.period.to.slice(0, 4);
+  const root = h('div', { class: 'pmenu', role: 'menu' });
+  const pick = (a, b) => { setPeriod(a, b); pop.close(); };
+  const monthGrid = () => h('div', { class: 'pmonths' },
+    h('div', { class: 'pyr' }, h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': 'Année précédente', onClick: () => { year--; draw(); } }, icon('left', 16)), year, h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': 'Année suivante', disabled: year >= +cur.slice(0, 4), onClick: () => { year++; draw(); } }, icon('right', 16))),
+    h('div', { class: 'pgrid' }, monthNames.map((n, i) => { const k = `${year}-${String(i + 1).padStart(2, '0')}`; return h('button', { type: 'button', class: S.period.from === k && S.period.to === k ? 'on' : '', disabled: k > cur, onClick: () => pick(k, k) }, monthShort(k)); })));
+  const customPickers = () => {
+    const mp = (title, which) => {
+      const y = which === 'from' ? yF : yT, sel = S.period[which];
+      const mths = monthNames.map((n, i) => {
+        const k = `${y}-${String(i + 1).padStart(2, '0')}`, inR = k > S.period.from && k < S.period.to;
+        return h('button', { type: 'button', class: k === sel ? 'on' : inR ? 'in' : '', onClick: () => {
+          let { from, to } = S.period;
+          if (which === 'from') { from = k; if (to < from) to = k; } else { to = k; if (from > to) from = k; }
+          setPeriod(from, to); yF = +from.slice(0, 4); yT = +to.slice(0, 4); draw();
+        } }, monthShort(k));
+      });
+      const step = (d) => { if (which === 'from') yF += d; else yT += d; draw(); };
+      return h('div', { class: 'mp' }, h('div', { class: 'ttl' }, title), h('div', { class: 'yr' }, h('button', { class: 'btn ghost icon sm', type: 'button', onClick: () => step(-1) }, icon('left', 16)), y, h('button', { class: 'btn ghost icon sm', type: 'button', onClick: () => step(1) }, icon('right', 16))), h('div', { class: 'ms' }, mths));
+    };
+    return h('div', { class: 'pcustom' }, h('div', { class: 'period' }, mp('De', 'from'), mp('À', 'to')));
   };
-  const draw = () => {
+  function draw() {
     clear(root);
-    const pr = h('div', { class: 'presets' }, presets().map(([l, a, b]) =>
-      h('button', { type: 'button', class: S.period.from === a && S.period.to === b ? 'on' : '', onClick: () => { setPeriod(a, b); pop.close(); } }, l)));
-    root.append(pr, mp('De', 'from'), mp('À', 'to'));
-  };
+    for (const c of choices) {
+      const on = S.period.from === c.from && S.period.to === c.to;
+      root.append(h('button', { type: 'button', class: 'pit' + (on ? ' on' : ''), role: 'menuitem', onClick: () => pick(c.from, c.to) }, c.label, on ? h('span', { class: 'ck' }, icon('check', 16)) : null));
+    }
+    root.append(h('div', { class: 'psep' }),
+      h('button', { type: 'button', class: 'pit pmore', 'aria-expanded': String(open === 'month'), onClick: () => { open = open === 'month' ? '' : 'month'; draw(); } }, icon('calendar', 16), 'Choisir un mois précis', h('span', { class: 'ck' }, icon(open === 'month' ? 'chevup' : 'chevdown', 14))));
+    if (open === 'month') root.append(monthGrid());
+    root.append(h('button', { type: 'button', class: 'pit pmore', 'aria-expanded': String(open === 'custom'), onClick: () => { open = open === 'custom' ? '' : 'custom'; draw(); } }, icon('sliders', 16), 'Période personnalisée', h('span', { class: 'ck' }, icon(open === 'custom' ? 'chevup' : 'chevdown', 14))));
+    if (open === 'custom') root.append(customPickers());
+  }
   draw();
   pop = popover(anchor, root);
+}
+function periodControl() {
+  const { from, to } = S.period, single = from === to, cur = S.today.slice(0, 7);
+  const b = h('button', { class: 'pcur', type: 'button', 'aria-haspopup': 'menu', onClick: () => openPeriod(b) }, icon('calendar', 17), periodName(), icon('chevdown', 14));
+  const step = (d) => { const m = addMonths(from, d); if (m <= cur) setPeriod(m, m); };
+  return h('div', { class: 'pbar2' },
+    single ? h('button', { class: 'pstep', type: 'button', 'aria-label': 'Mois précédent', onClick: () => step(-1) }, icon('left', 18)) : null, b,
+    single ? h('button', { class: 'pstep', type: 'button', 'aria-label': 'Mois suivant', disabled: from >= cur, onClick: () => step(1) }, icon('right', 18)) : null);
 }
 
 // ---------- shell ----------
@@ -174,7 +193,7 @@ function renderNav() {
   const entries = Object.entries(ROUTES);
   // « À valider » remonte dans les sections principales dès qu'un relevé importé attend une validation
   const isMain = ([k, r]) => r.main || (k === 'imports' && r.v.badge && r.v.badge() > 0);
-  const main = entries.filter(isMain).sort((a, b) => (ED.main.indexOf(a[0]) + 99) % 99 - (ED.main.indexOf(b[0]) + 99) % 99), more = entries.filter((e) => !isMain(e) && !(isPerso && e[0] === 'imports'));
+  const main = entries.filter(isMain).sort((a, b) => (ED.main.indexOf(a[0]) + 99) % 99 - (ED.main.indexOf(b[0]) + 99) % 99), more = entries.filter((e) => !isMain(e));
   for (const [k, r] of main) refs.nav.append(navLink(k, r));
   const open = !!S.navMore || more.some(([k]) => k === S.route);
   const moreBadge = more.reduce((a, [, r]) => a + (r.v.badge ? r.v.badge() : 0), 0);
@@ -228,20 +247,20 @@ function renderTop() {
     refs.top.append(segmented(items, items.some((a) => a.value === S.activity) ? S.activity : 'Tout', setActivity));
   }
   if (meta.period !== false) {
-    const b = h('button', { class: 'pillbtn', type: 'button', onClick: () => openPeriod(b) }, icon('calendar', 17), periodText(), icon('right', 14));
-    refs.top.append(b);
+    refs.top.append(periodControl());
   }
   refs.top.append(eyeButton({ cls: 'iconbtn top-eye', size: 20 }));   // masquer / afficher les montants (présentation) — sur chaque écran
 }
 
-let renderToken = 0;
+let renderToken = 0, pendingAnim = '';   // animation de la prochaine page (changement d'onglet seulement, pas à chaque mise à jour des données)
 function renderView() {
   const st = refs.scroll.scrollTop;
   const mx = document.querySelector('.card.maxed'), mst = mx ? mx.scrollTop : 0;
   clear(refs.scroll);
   const r = ROUTES[S.route];
   try {
-    const page = h('div', { class: 'page' + (S.advOpen && S.advOpen[S.route] ? ' show-adv' : '') }, r.v.render());
+    const page = h('div', { class: 'page' + (S.advOpen && S.advOpen[S.route] ? ' show-adv' : '') + (pendingAnim ? ' ' + pendingAnim : '') }, r.v.render());
+    pendingAnim = '';
     refs.scroll.append(page);
     const n = isSimple() ? page.querySelectorAll('.adv').length : 0;
     if (n) {
@@ -272,12 +291,15 @@ async function acceptInvitation(code) {
   toast(`Tu as maintenant accès au projet « ${data.projet} » (lecture seule)`);
 }
 
+let started = false;
 function route() {
   closeMax();
   const [k0, qs0] = (location.hash || '#/' + ED.home).replace('#/', '').split('?');
   if (k0 === 'invitation') { const code = new URLSearchParams(qs0 || '').get('i'); if (code) { acceptInvitation(code); return; } }
   const [k, qs] = (location.hash || '#/' + ED.home).replace('#/', '').split('?');
+  const from = S.route;
   S.route = ROUTES[k] ? k : (k === 'freelance' && ROUTES.entreprise ? 'entreprise' : ED.home);   // anciens liens (notifications) : Freelance -> Entreprise
+  { const order = Object.keys(ROUTES), a = order.indexOf(from), b = order.indexOf(S.route); pendingAnim = from === S.route ? '' : !started || a < 0 ? 'pg-up' : b > a ? 'pg-fwd' : 'pg-back'; started = true; }   // glissement façon iPhone : vers la droite si l'onglet est plus à droite
   S.args = Object.fromEntries(new URLSearchParams(qs || ''));
   renderAll();
   refs.scroll.scrollTop = 0;

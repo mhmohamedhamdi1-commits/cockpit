@@ -1,5 +1,5 @@
 import { h, icon, eur, clear, pct, CURRENCIES } from '../util.js';
-import { notifVisible, isPerso, ED } from '../edition.js';
+import { notifVisible, isPerso, isFull, ED } from '../edition.js';
 import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit, isSimple } from '../state.js';
 import { modal, field, select, confirmBox, segmented, toast, empty } from '../ui.js';
 import { appearanceBlock } from '../theme.js';
@@ -48,6 +48,15 @@ function openCategory(c = {}) {
       h('button', { class: 'btn primary lg', onClick: async () => { if (!nom.value.trim()) return toast('Nom obligatoire', 'error'); if (await ops([{ e: 'category', op: 'upsert', item: { activite: act.value, sens: sens.value, categorie: nom.value.trim(), groupe: grp.value.trim() || 'Autres', nature: nat.value, icone: ic.value.trim() || '•' } }], 'Catégorie enregistrée')) m.close(); } }, 'Enregistrer')] });
 }
 
+// ---------- Mes objectifs (Finance) : budget de dépenses, objectif d'épargne, type de graphique de l'accueil ----------
+function goalsCard() {
+  return h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mes objectifs'), h('span', { class: 'sub' }, 'pour que l’accueil te dise si tu es dans les clous')),
+    h('div', { class: 'grid3' },
+      paramInput('Budget de dépenses par mois (€)', 'budget_mensuel', { step: 50, hint: 'Tu es prévenu à 80 % puis à 100 % (laisse vide : pas de budget)' }),
+      paramInput('Objectif d’épargne (% des revenus)', 'objectif_epargne', { pctMode: true, step: 1, hint: '20 % si laissé vide' }),
+      field('Graphique de l’accueil', segmented([{ value: 'bar', label: 'Barres' }, { value: 'line', label: 'Courbes' }], S.chartType === 'line' ? 'line' : 'bar', (v) => { S.chartType = v; savePrefs(); emit(); }))));
+}
+
 export function render() {
   const general = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Général')),
     h('div', { class: 'grid3' }, paramInput('Prénom', 'nom', { type: 'text' }), paramInput('Taux de change : 1 MAD = … €', 'taux_mad_eur', { step: 0.0001, hint: 'Sert aux nouvelles opérations en MAD' }), paramInput('Part par défaut (opérations sans projet) (%)', 'part_immo', { pctMode: true, step: 1, hint: 'La part se règle par projet dans Immobilier' })),
@@ -80,9 +89,9 @@ export function render() {
   const appearance = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Apparence'), h('span', { class: 'sub' }, 'mode et thème de couleur, propres à cet appareil')), appearanceBlock());
   if (isSimple()) {
     const adv = (el) => { if (el) el.classList.add('adv'); return el; };
-    return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), isPerso ? null : adv(newsSettingsCard()), adv(general), adv(fisc), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
+    return [isPerso || isFull ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), isPerso ? null : adv(newsSettingsCard()), adv(general), adv(fisc), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
   }
-  return [h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), isPerso ? null : newsSettingsCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
+  return [isPerso || isFull ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), isPerso ? null : newsSettingsCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
 }
 
 // ---------- Compte et sécurité ----------
@@ -130,7 +139,7 @@ function openPassword() {
 // ---------- Notifications ----------
 const NOTIFS = [
   ['factures', 'Factures en retard / à envoyer'], ['jours', 'Jours travaillés en fin de mois (17 h)'], ['loyers', 'Loyers en retard / à encaisser'],
-  ['saisie', 'Rappel de saisie (20 h)'], ['recurrents', 'Opérations récurrentes à générer'], ['releve', 'Relevé de soldes de fin de mois'],
+  ['budget', 'Budget du mois : prévenu à 80 % puis à 100 %'], ['saisie', 'Rappel de saisie (20 h)'], ['recurrents', 'Opérations récurrentes à générer'], ['releve', 'Relevé de soldes de fin de mois'],
   ['echeances', 'Échéances (URSSAF, impôts, CFE…)'], ['provision', 'Montant à mettre de côté après une facture payée'],
   ['elec', 'Facture d’électricité de l’immeuble (du 1er au 3 du mois)'], ['imports', 'Opérations importées à valider (lundi)'], ['declarations', 'Échéances de déclaration des entreprises'], ['actus', 'Briefing du matin (politique, sport, finance…)'],
 ];

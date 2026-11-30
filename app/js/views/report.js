@@ -9,6 +9,7 @@ import { segmented } from '../ui.js';
 import { comptesAt, valueAt, netWorthParts, ensureQuotes } from '../market.js';
 import { reportPerso, reportImmo } from '../report.js';
 import { isImmo as isImmoEd, isFull } from '../edition.js';
+import { openDetail } from './detail.js';
 
 const st = { year: null, kind: null, open: new Set() };
 const kind = () => (isImmoEd ? 'immo' : isFull ? (st.kind || 'perso') : 'perso');
@@ -57,7 +58,10 @@ function table(rep) {
       if (r.stock && v == null && c.future && c.kind === 'month' && prev != null) { v = prev; carried = true; }   // comme la feuille : le dernier solde est reporté
       if (c.kind === 'month') prev = v;
       const neg = typeof v === 'number' && Math.round(v) < 0;
-      return h('td', { class: `num rp-${c.kind}${c.current && c.kind === 'month' ? ' rp-curc' : ''}${neg ? ' rp-neg' : ''}${carried || (c.future && !r.stock) ? ' rp-futc' : ''}` }, fmt(v, r.pct));
+      // une cellule de ligne « détaillable » ouvre sa fiche (catégories et opérations de ce mois / de cette année)
+      const target = r.open || r.kind, click = target && rep.devise !== 'MAD' && (r.stock ? !c.future : !c.future);
+      const go = click ? () => openDetail(target, { from: c.from, to: c.to, cats: r.kind ? r.cats : undefined, title: r.label }) : null;
+      return h('td', { class: `num rp-${c.kind}${c.current && c.kind === 'month' ? ' rp-curc' : ''}${neg ? ' rp-neg' : ''}${carried || (c.future && !r.stock) ? ' rp-futc' : ''}${go ? ' rp-click' : ''}`, ...(go ? { role: 'button', tabindex: 0, onClick: go, onKeydown: (e) => { if (e.key === 'Enter') go(); }, 'aria-label': `${r.label}, ${c.label} : voir le détail` } : {}) }, fmt(v, r.pct));
     });
     const open = st.open.has(r.id);
     const lab = h('th', { class: 'rp-lab', scope: 'row' },
