@@ -61,3 +61,9 @@ Fichiers : `app/js/statement.js` (point d'entrée), `app/js/bankstmt.js` (lecteu
 
 - Unitaires : `tests/home-calc.test.mjs` (9), `tests/bankstmt.test.mjs` (17) en plus des 174 existants.
 - Navigateur : `tests/home-ui.mjs` (77 : tuiles, période, fiches, parcours dépenses → groupe → catégorie → opération, budget 80 % / 100 %, patrimoine, moyennes, reporting cliquable, transitions, masquage des montants, iPhone, mode sombre) ; `tests/imports-generic-ui.mjs` (9 : relevé d'une banque française, ré-import, choix manuel des colonnes) ; `tests/editions-ui.mjs`, `simple-ui`, `ui-design`, `ui-flows`, `imports-ui` mis à jour / verts.
+
+## Publication
+
+- **Test (dev) — fait le 30 novembre 2026** : branche `main` poussée ; finance-mh-dev.pages.dev, finance-pro-mh-dev, finance-immo-mh-dev et cockpit-finances-dev à jour (build `20261130220906`) ; fonctions `rappels`, `bourse`, `conseil` redéployées sur le projet de test. De bout en bout sur le vrai projet de test : **Finance / Finance Pro / Finance Immo 14/14**, **Cockpit 18/18**.
+- **Production — pas encore faite** : il reste à fusionner `main` dans `release` et à pousser (met à jour finance-mh.pages.dev et les trois autres sites), puis à redéployer la fonction `rappels` de production (`COCKPIT_ENV` absent, depuis la branche `release`) pour activer la notification de budget. Aucune migration SQL.
+- Non vérifié de bout en bout : l'arrivée réelle d'une notification de budget sur un appareil (la logique est testée, la fonction est déployée en test, mais il faut un appareil abonné et un budget franchi).
