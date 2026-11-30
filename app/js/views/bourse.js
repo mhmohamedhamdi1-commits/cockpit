@@ -7,6 +7,8 @@ import { modal, field, select, confirmBox, empty, toast, segmented } from '../ui
 import { kpi } from './common.js';
 import { seriesChart, donut, barList, PALETTE } from '../charts.js';
 import { portfolio, simulateSale } from '../core.js';
+import { isPerso } from '../edition.js';
+import { renderHome } from './bourse-home.js';
 
 export function advLabel() { return 'les analyses (évolution, répartition, dividendes, performance, frais, ordres)'; }
 export function meta() { return { title: 'Bourse', sub: 'Portefeuille valorisé aux cours du marché — séparé des autres totaux', period: false, immoToggle: false }; }
@@ -19,7 +21,7 @@ const signed = (v, f = eur) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '�
 const cls = (v) => (v == null ? 'muted' : v > 0 ? 'pos' : v < 0 ? 'neg' : 'muted');
 const refresh = refreshQuotes;
 
-function evolution(pf) {
+export function evolution(pf) {
   const os = ordres();
   if (!os.length) return null;
   const first = os.reduce((m, o) => (o.date < m ? o.date : m), S.today);
@@ -49,6 +51,7 @@ export function render() {
   if (Date.now() - M.loadedAt > 60000) setTimeout(() => refresh(), 0);
   clearInterval(V.timer);
   V.timer = setInterval(() => { if (S.route === 'bourse' && document.visibilityState === 'visible') refresh(true); else clearInterval(V.timer); }, 60000);
+  if (isPerso) return renderHome();   // Finance : page en tuiles + fiches (les autres éditions gardent la page complète ci-dessous)
   const pf = portfolio(ordres(), M.quotes, fxOf);
   const t = pf.total;
   const head = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mon portefeuille'),
@@ -131,7 +134,7 @@ export function render() {
 }
 
 // ---------- détail d'une position + simulation de vente ----------
-function openPosition(sym) {
+export function openPosition(sym) {
   const pf = portfolio(ordres(), M.quotes, fxOf);
   const p = pf.positions.find((x) => x.symbole === sym);
   if (!p) return;
@@ -168,7 +171,7 @@ function openPosition(sym) {
 }
 
 // ---------- saisie d'un ordre ----------
-function openOrder(o = {}) {
+export function openOrder(o = {}) {
   const editing = !!o.id;
   const f = { symbole: o.symbole || '', nom: o.nom || '', type: o.type || 'Action', devise: o.devise || 'EUR', place: '', secteurAuto: '' };
   const searchIn = h('input', { type: 'search', placeholder: 'Nom ou symbole : Airbus, CW8, Apple, BTC…', value: f.symbole ? `${f.nom} (${f.symbole})` : '' });

@@ -25,12 +25,12 @@ const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso');
 const sg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
 
 // Une tuile = un bouton : libellé, gros chiffre, une ligne d'état, éventuellement une mini-courbe
-function tile({ id, label, value, sub, extra, size = '', tone = '', onClick }) {
+export function tile({ id, label, value, sub, extra, size = '', tone = '', onClick }) {
   return h('button', { type: 'button', class: `card kt ${size} ${tone}`, 'data-kpi': id, 'aria-label': `${label} : ${typeof value === 'string' ? value : ''}. Voir le détail`, onClick },
     h('span', { class: 'kt-h' }, h('span', { class: 'kt-l' }, label), icon('right', 14)),
     h('b', { class: 'kt-v num' }, value), sub ? h('span', { class: 'kt-s' }, sub) : null, extra || null);
 }
-const chip = (kind, text, ic) => h('span', { class: 'delta ' + kind }, ic ? icon(ic, 12) : null, text);
+export const chip = (kind, text, ic) => h('span', { class: 'delta ' + kind }, ic ? icon(ic, 12) : null, text);
 
 function patrimoineTile() {
   const nw = netWorthParts();

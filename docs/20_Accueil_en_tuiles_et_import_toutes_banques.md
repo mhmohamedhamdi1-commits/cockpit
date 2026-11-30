@@ -71,3 +71,23 @@ Fichiers : `app/js/statement.js` (point d'entrée), `app/js/bankstmt.js` (lecteu
 - **Test (dev) — fait le 30 novembre 2026** : branche `main` poussée ; finance-mh-dev.pages.dev, finance-pro-mh-dev, finance-immo-mh-dev et cockpit-finances-dev à jour (build `20261130220906`) ; fonctions `rappels`, `bourse`, `conseil` redéployées sur le projet de test. De bout en bout sur le vrai projet de test : **Finance / Finance Pro / Finance Immo 14/14**, **Cockpit 18/18**.
 - **Production — pas encore faite** : il reste à fusionner `main` dans `release` et à pousser (met à jour finance-mh.pages.dev et les trois autres sites), puis à redéployer la fonction `rappels` de production (`COCKPIT_ENV` absent, depuis la branche `release`) pour activer la notification de budget. Aucune migration SQL.
 - Non vérifié de bout en bout : l'arrivée réelle d'une notification de budget sur un appareil (la logique est testée, la fonction est déployée en test, mais il faut un appareil abonné et un budget franchi).
+
+## Bourse façon accueil et Finance Immo en investisseur (1er décembre 2026)
+
+**Bourse (Finance)** : même logique que l'accueil. Tuiles Valeur du portefeuille, Plus-value latente, Aujourd'hui, ROI global, Dividendes 12 mois ; liste « Mes titres » (un clic = détail et simulation de vente) ; « Historique des ordres ». Les graphiques, répartitions (Titre / Secteur / Type / Compte), performance par titre, estimation fiscale et dividendes sont dans les fiches. Seuls boutons : Actualiser et Ajouter un ordre. Fichiers : `views/bourse-home.js`, `css/bourse-home.css`.
+
+**Finance Immo** : accueil repensé en investisseur (`views/immo-home.js`, `immo-kpi.js` pur et testé, `css/immo-home.css`). Tout en dirhams (≈ euros), « Ma part / Total 100 % » en haut, période = mois en cours par défaut.
+
+| Tuile | Ce qu'elle dit | Fiche |
+|---|---|---|
+| Valeur nette de mon immobilier | valeur estimée (à défaut le coût) − dette + trésorerie du projet ; plus-value | composition, par projet, mise à jour de la valeur estimée |
+| Cash-flow | revenus − charges d'exploitation − remboursement de prêt (période) ; moyenne 12 mois | frise 12 mois, charges par catégorie → opérations |
+| Loyers encaissés | encaissé / attendu, avec barre | par lot → historique du lot, encaisser, relancer |
+| Rendement net (brut en sous-titre) | 12 mois ÷ coût investi, repère 6 % | formule et composantes, conseils |
+| ROI sur mes apports | (valeur nette + retraits − apports) ÷ apports | apports, retraits, gain, capital récupéré, retour complet estimé, cash-on-cash |
+| Occupation | jours loués ÷ jours disponibles, lots loués, vacance en dirhams | par lot |
+| Mes mesures clés | rendement brut, cash-on-cash, retour sur capital, endettement, charges ÷ loyers | + couverture de la dette (DSCR), analyses, associés, capital |
+
+Un bandeau « N locataires en retard · montant » ouvre la liste avec relance WhatsApp / SMS et « Encaisser les loyers du mois ». La liste « Mes lots » donne le statut du mois de chaque lot. **Loyers & locataires** (menu) garde l'écran de gestion complet (grille des loyers, locataires, associés, capital, lots, projets). Le Reporting immobilier est inchangé.
+
+Limites : sans valeur estimée saisie, la valeur retenue est le coût (la plus-value n'est donc pas comptée) ; les repères (6 % net, endettement < 50 %, couverture ≥ 1,25, charges < 35 %) sont des usages courants à adapter ; ROI non annualisé.

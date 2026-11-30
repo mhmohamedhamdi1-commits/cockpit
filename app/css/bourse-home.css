@@ -1,0 +1,13 @@
+/* Page Bourse de Finance : en-tête compact, tuiles (classes .kt de home.css), liste « Mes titres » */
+.bh { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.bh .bs { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--ink-3); min-width: 0; }
+.bh .bw { display: inline-flex; align-items: center; gap: 5px; color: var(--warn-ink); }
+.bh .bb { display: flex; gap: 8px; }
+.home-kpis.b3 { grid-template-columns: repeat(3, 1fr); }
+.bt .dt-list { margin: 0 -4px; }
+.bt > .dt-row:last-child { border-bottom: 0; }
+@media (max-width: 760px) {
+  .home-kpis.b3 { grid-template-columns: 1fr 1fr; }
+  .home-kpis.b3 > :last-child { grid-column: 1 / -1; }
+  .bh .bb { width: 100%; } .bh .bb .btn { flex: 1; justify-content: center; }
+}

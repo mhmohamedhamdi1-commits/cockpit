@@ -27,6 +27,7 @@ import * as reco from './views/reco.js';
 import * as proHome from './views/pro-home.js';
 import * as reportView from './views/report.js';
 import * as home from './views/home.js';
+import * as immoHome from './views/immo-home.js';
 import { periodChoices } from './home-calc.js';
 import { EDITION, ED, hasRoute, isPro, isPerso, isImmo, alertVisible } from './edition.js';
 
@@ -36,7 +37,8 @@ const ALL_ROUTES = {
   report: { label: 'Reporting', ic: 'sheet', v: reportView },
   ops: { label: 'Opérations', ic: 'list', v: opsView },
   imports: { label: isPerso ? 'Importer un relevé' : 'À valider', ic: 'inbox', v: imports },
-  immo: { label: 'Immobilier', ic: 'building', v: immo },
+  immo: { label: 'Immobilier', ic: 'building', v: isImmo ? immoHome : immo },
+  loyers: { label: 'Loyers', ic: 'key', v: immo },   // Finance Immo : l'écran de gestion complet (grille des loyers, locataires, associés, capital, lots)
   wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
   reco: { label: 'Conseils', ic: 'bulb', v: reco },
   entreprise: { label: 'Entreprise', ic: 'brief', v: entreprise },
@@ -48,7 +50,7 @@ const ALL_ROUTES = {
   settings: { label: 'Paramètres', ic: 'sliders', v: settings },
 };
 // routes de l'application publiée (Cockpit, Finance ou Finance Pro) ; « main » = toujours visibles dans le menu
-const ROUTES = Object.fromEntries(Object.entries(ALL_ROUTES).filter(([k]) => hasRoute(k)).map(([k, r]) => [k, { ...r, main: ED.main.includes(k) }]));
+const ROUTES = Object.fromEntries(Object.entries(ALL_ROUTES).filter(([k]) => hasRoute(k) && (k !== 'loyers' || isImmo)).map(([k, r]) => [k, { ...r, main: ED.main.includes(k) }]));
 if (isImmo && ROUTES.immo) ROUTES.immo = { ...ROUTES.immo, label: 'Accueil' };   // Finance Immo : l'écran Immobilier est l'accueil
 
 // ---------- apparence : voir theme.js (mode, thèmes de couleur, mode présentation) ----------

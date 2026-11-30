@@ -16,8 +16,8 @@ import { reconCard, healthCard, compareCard } from './dashboard.js';
 const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso');
 const inScope = (st) => txs({ period: { from: st.from, to: st.to }, activity: 'Perso' });
 const nMonths = (st) => monthsBetween(st.from, st.to).length;
-const scopeLabel = (st) => (st.from === st.to ? monthLong(st.from) : `${monthLabel(st.from)} → ${monthLabel(st.to)}`);
-const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
+export const scopeLabel = (st) => (st.from === st.to ? monthLong(st.from) : `${monthLabel(st.from)} → ${monthLabel(st.to)}`);
+export const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
 const cls = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 
 // Base de comparaison d'une période : le mois en cours est comparé au mois dernier JUSQU'À LA MÊME DATE (sinon un mois incomplet paraîtrait toujours en baisse)
@@ -30,21 +30,22 @@ export function compareBase(period) {
   return { list: txs({ period: prevPeriod(period), activity: 'Perso' }), label: period.from === period.to ? 'vs mois précédent' : 'vs période précédente', short: period.from === period.to ? 'vs mois précédent' : 'vs période précédente' };
 }
 
-const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow disponible', pat: 'Patrimoine total' };
+export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow disponible', pat: 'Patrimoine total' };
 const PAT_PART = { comptes: 'Comptes bancaires', bourse: 'Bourse', immo: 'Immobilier (ma part)' };
 
 // ---------- ouverture ----------
 let active = null;
 export function closeDetail() { if (active) active.close(); }
 
-export function openDetail(kind, { from, to, cats, title } = {}) {
+export function openDetail(kind, opts = {}) {
+  const { from, to } = opts;
   closeDetail();
-  const st = { from: from || S.period.from, to: to || S.period.to, path: [{ kind, cats, title }] };
+  const st = { from: from || S.period.from, to: to || S.period.to, path: [{ ...opts, kind }] };
   const top = () => st.path[st.path.length - 1];
   const titleEl = h('h2'), subEl = h('div', { class: 'muted dt-sub' });
   const backBtn = h('button', { type: 'button', class: 'btn ghost icon dt-back', 'aria-label': 'Retour', onClick: () => back() }, icon('left', 20));
   const body = h('div', { class: 'body dt-body' });
-  const sheet = h('div', { class: 'modal sheet dt', role: 'dialog', 'aria-modal': 'true', 'aria-label': LABEL[kind] },
+  const sheet = h('div', { class: 'modal sheet dt', role: 'dialog', 'aria-modal': 'true', 'aria-label': LABEL[kind] || '' },
     h('header', null, backBtn, h('div', { class: 'dt-ttl' }, titleEl, subEl), h('button', { class: 'btn ghost icon x', type: 'button', 'aria-label': 'Fermer', onClick: () => close() }, icon('x'))), body);
   const ov = h('div', { class: 'overlay dt-ov', onMousedown: (e) => { if (e.target === ov) close(); } }, sheet);
   document.body.append(ov);
@@ -78,12 +79,12 @@ export function openDetail(kind, { from, to, cats, title } = {}) {
 }
 
 // ---------- briques d'affichage ----------
-const hero = ({ label, amount, chips = [], cls: c = '' }) => h('div', { class: 'dt-hero' }, h('div', { class: 'dt-hl' }, label), h('div', { class: 'dt-ha num ' + c }, amount), chips.length ? h('div', { class: 'dt-chips' }, chips.filter(Boolean)) : null);
-const note = (...kids) => h('div', { class: 'dt-note' }, icon('info', 15), h('div', null, kids));
-const section = (t, sub) => h('div', { class: 'dt-sec' }, h('b', null, t), sub ? h('span', null, sub) : null);
+export const hero = ({ label, amount, chips = [], cls: c = '' }) => h('div', { class: 'dt-hero' }, h('div', { class: 'dt-hl' }, label), h('div', { class: 'dt-ha num ' + c }, amount), chips.length ? h('div', { class: 'dt-chips' }, chips.filter(Boolean)) : null);
+export const note = (...kids) => h('div', { class: 'dt-note' }, icon('info', 15), h('div', null, kids));
+export const section = (t, sub) => h('div', { class: 'dt-sec' }, h('b', null, t), sub ? h('span', null, sub) : null);
 
 // Frise des 12 derniers mois : un bouton par mois (toucher = voir ce mois)
-function strip(st, pickMonth, { value, fmt = eur, good = 'var(--flow-in)', bad = 'var(--crit)' }) {
+export function strip(st, pickMonth, { value, fmt = eur, good = 'var(--flow-in)', bad = 'var(--crit)' }) {
   const end = monthOf(S.today) > st.to ? monthOf(S.today) : st.to;
   const months = lastMonths(end, 12), vals = months.map(value), max = Math.max(1e-9, ...vals.map((x) => Math.abs(x)));
   const sel = (m) => m >= st.from && m <= st.to;
@@ -95,17 +96,17 @@ function strip(st, pickMonth, { value, fmt = eur, good = 'var(--flow-in)', bad =
   }));
 }
 
-function row({ left, sub, right, rsub, share, onClick, color, lead }) {
+export function row({ left, sub, right, rsub, share, onClick, color, lead }) {
   const inner = [lead || (color ? h('i', { class: 'dt-dot', style: { background: color } }) : null),
     h('span', { class: 'dt-rl' }, h('b', null, left), sub ? h('small', null, sub) : null),
     h('span', { class: 'dt-rr' }, h('b', { class: 'num' }, right), rsub ? h('small', null, rsub) : null), onClick ? icon('right', 16) : null];
   const bar = share != null ? h('span', { class: 'dt-rb' }, h('i', { style: { width: Math.max(2, Math.min(100, Math.round(share * 100))) + '%', background: color || 'var(--ink)' } })) : null;
   return onClick ? h('button', { type: 'button', class: 'dt-row', onClick }, inner, bar) : h('div', { class: 'dt-row static' }, inner, bar);
 }
-const opRow = (t) => h('button', { type: 'button', class: 'dt-op', onClick: () => openTxForm(t) }, txAvatar(t),
+export const opRow = (t) => h('button', { type: 'button', class: 'dt-op', onClick: () => openTxForm(t) }, txAvatar(t),
   h('span', { class: 'dt-rl' }, h('b', null, t.libelle || t.categorie), h('small', null, [fmtDate(t.date).replace(/ \d{4}$/, ''), t.categorie, t.tiers].filter(Boolean).join(' · '))), amountEl(t));
 
-function opsList(list, empty = 'Aucune opération') {
+export function opsList(list, empty = 'Aucune opération') {
   const sorted = [...list].sort(byDateDesc);
   return sorted.length ? h('div', { class: 'dt-list' }, sorted.slice(0, 300).map(opRow), sorted.length > 300 ? h('div', { class: 'muted dt-more' }, `… et ${sorted.length - 300} autres (affine avec le mois)`) : null) : h('div', { class: 'dt-empty' }, empty);
 }
@@ -296,4 +297,4 @@ function patView(v, { go }) {
   return { title: LABEL.pat, sub: 'comptes + bourse + immobilier', nodes: nodes.flat() };
 }
 
-const VIEWS = { rev: flowView, dep: flowView, inv: flowView, res: resView, moy: moyView, cash: cashView, pat: patView };
+export const VIEWS = { rev: flowView, dep: flowView, inv: flowView, res: resView, moy: moyView, cash: cashView, pat: patView };

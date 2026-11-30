@@ -118,6 +118,7 @@ try {
     assert.equal(mf.short_name, 'Finance Immo'); assert.equal((await fetch(URLS.immo + mf.icons[0].src)).status, 200);
     I = await openApp('immo');
     assert.equal((await txt(I.p, '.side .brand')).trim(), 'Finance Immo');
+    assert.ok(await I.p.$('[data-kpi="ipat"]') && await I.p.$('[data-kpi="iroi"]') && await I.p.$('[data-kpi="irend"]'), 'accueil investisseur : valeur nette, rendement, ROI');
     await I.p.goto(URLS.immo + '/#/report'); await I.p.waitForSelector('table.rp');
     const t = await txt(I.p, 'table.rp');
     assert.ok(/Revenu locatif/.test(t) && /Trésorerie du projet/.test(t), 'reporting immobilier');

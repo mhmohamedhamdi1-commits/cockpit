@@ -162,8 +162,11 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(mf.short_name === 'Finance Immo' && mf.icons.every((i) => i.src.startsWith('/icons/immo-')) && fs.existsSync(dir + mf.icons[0].src), 'manifeste : nom « Finance Immo », icônes immeuble');
   ok((await txt(p, '.side .brand')).trim() === 'Finance Immo', 'menu : marque « Finance Immo »');
   const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Automatismes, Paramètres', nav.join(', '));
-  ok(/Suivi des loyers/.test(await txt(p, '.page')) && (await p.url()).endsWith('/'), 'accueil = écran immobilier (projets, loyers, locataires)');
+  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Loyers', 'Reporting', 'Opérations', 'Automatismes', 'Paramètres']), 'menu : Accueil, Loyers, Reporting, Opérations, Automatismes, Paramètres', nav.join(', '));
+  ok(await vis(p, '[data-kpi="ipat"]') === 1 && await vis(p, '[data-kpi="icash"]') === 1 && await vis(p, '[data-kpi="irend"]') === 1 && await vis(p, '[data-kpi="iroi"]') === 1 && await vis(p, '[data-kpi="iocc"]') === 1 && (await p.url()).endsWith('/'), 'accueil = tuiles d’investisseur (valeur nette, cash-flow, rendement, ROI, occupation)');
+  await p.goto(srv.url + '/#/loyers'); await p.waitForSelector('.page .card'); await p.waitForTimeout(400);
+  ok(/Suivi des loyers/.test(await txt(p, '.page')), 'Loyers & locataires : l’écran de gestion complet (grille des loyers)');
+  await p.goto(srv.url + '/#/immo'); await p.waitForSelector('.kt');
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); await p.waitForTimeout(300);
   const labels = await p.$$eval('table.rp tbody th', (els) => els.map((e) => e.innerText.trim()));
   ok(['Revenu locatif', 'Dépense d’exploitation', 'Résultat d’exploitation', 'Investissement', 'Financement net', 'Trésorerie du projet', 'Taux d’occupation', '% Marge'].every((l) => labels.includes(l)) && labels.includes('Loyer'), 'reporting immobilier : revenus, exploitation, résultat, investissement, financement, trésorerie, occupation', labels.join('|'));
@@ -180,7 +183,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   const modal = await txt(p, '.modal');
   ok(!modal.includes('Activité') && /MAD/.test(modal), 'nouvelle opération : immobilier, en dirhams');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  for (const r of ['dashboard', 'bourse', 'reco', 'entreprise', 'wealth']) { await p.goto(srv.url + '/#/' + r); await p.waitForTimeout(250); ok(/Suivi des loyers/.test(await txt(p, '.page')), `#/${r} indisponible → accueil immobilier`); }
+  for (const r of ['dashboard', 'bourse', 'reco', 'entreprise', 'wealth']) { await p.goto(srv.url + '/#/' + r); await p.waitForTimeout(250); ok(await vis(p, '[data-kpi="ipat"]') === 1, `#/${r} indisponible → accueil immobilier`); }
   await p.goto(srv.url + '/#/recurring'); await p.waitForSelector('.page .card'); await p.waitForTimeout(300);
   const rr = await txt(p, '.page');
   ok(/Syndic immeuble/.test(rr) && !/Netflix/.test(rr) && !/Expert-comptable/.test(rr), 'automatismes : récurrents immobiliers seulement');
@@ -197,7 +200,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
 {
   const { ctx, p, srv } = await open('immo', 8827, devices['iPhone 14']);
   const tabs = await p.$$eval('.tabbar > *', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-  ok(tabs.join('|') === 'Accueil|Reporting||Opérations|Plus', 'iPhone : barre Accueil, Reporting, +, Opérations, Plus', tabs.join('|'));
+  ok(tabs.join('|') === 'Accueil|Loyers||Opérations|Plus', 'iPhone : barre Accueil, Loyers, +, Opérations, Plus', tabs.join('|'));
   await p.screenshot({ path: '/tmp/ed-immo-m.png' });
   ok(!p.errs.length, 'iPhone : aucune erreur JS', p.errs.join(' | '));
   await ctx.close(); srv.close();

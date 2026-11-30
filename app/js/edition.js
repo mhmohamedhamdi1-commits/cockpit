@@ -17,7 +17,7 @@ const DEF = {
   pro: { name: 'Finance Pro', glyph: 'brief', defaultUi: 'complet', activities: ['Entreprise'], home: 'dashboard',
     routes: ['dashboard', 'entreprise', 'bourse', 'reco', 'ops', 'impot', 'goals', 'news', 'wealth', 'recurring', 'settings'], main: ['dashboard', 'entreprise', 'bourse', 'reco'], tabs: ['dashboard', 'entreprise', '+', 'bourse', 'more'] },
   immo: { name: 'Finance Immo', glyph: 'building', defaultUi: 'complet', activities: ['Immobilier'], home: 'immo',
-    routes: ['immo', 'report', 'ops', 'recurring', 'settings'], main: ['immo', 'report', 'ops', 'recurring', 'settings'], tabs: ['immo', 'report', '+', 'ops', 'more'] },
+    routes: ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'], main: ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'], tabs: ['immo', 'loyers', '+', 'ops', 'more'] },
 };
 export const ED = DEF[EDITION];
 export const hasRoute = (k) => !ED.routes || ED.routes.includes(k);

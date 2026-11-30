@@ -1,0 +1,14 @@
+/* Finance Immo : accueil investisseur */
+.ih-chips { padding: 0 2px; }
+.ih-lots .dt-row .delta { align-self: flex-end; margin-top: 2px; }
+.dt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ih-late { flex-wrap: wrap; } .ih-send { flex-basis: 100%; }
+.dt-body .insights { display: flex; flex-direction: column; gap: 10px; }
+.dt-body .insight { padding: 12px 14px; border-radius: 14px; background: var(--hover); } .dt-body .insight p { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
+.dt-body .insight.good { background: var(--good-bg); } .dt-body .insight.warn { background: var(--warn-bg); } .dt-body .insight.bad { background: var(--crit-bg); }
+.dt-body .insight .it { display: flex; justify-content: space-between; gap: 8px; font-weight: 650; }
+.dt-body .insight .advice { display: flex; gap: 6px; align-items: flex-start; }
+.dt-body small.muted { display: block; margin-top: -8px; }
+
+@media (max-width: 760px) { .ih-top { grid-template-columns: 1fr; } .ih-top .kt.big .kt-v { font-size: 30px; } }
+.flatcard.keep > .card > header { display: flex !important; } .flatcard.keep > .card > header .right { display: none; }
