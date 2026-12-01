@@ -5,6 +5,7 @@ import { sb } from '../supa.js';
 import { txs, rentCell, tenancyFor, activeTenants, summarize } from '../calc.js';
 import { modal, field, select, confirmBox, confirmTyped, empty, toast, segmented } from '../ui.js';
 import { openTxForm } from '../txform.js';
+import { openFacture } from './facture.js';
 import { kpi, catChip, amountEl } from './common.js';
 import { barList, seriesChart } from '../charts.js';
 import { associatesOf, partnerBalances, capitalRecovery, occupancy, projectInsights } from '../immo-calc.js';
@@ -206,8 +207,9 @@ export function render() {
           h('td', { class: 'r', style: { whiteSpace: 'nowrap' } }, (() => {
             if (!active || !isMine(t)) return null;
             const u = lateOf(t);
-            return u.length ? h('button', { class: 'btn sm primary', title: 'Relancer par WhatsApp / SMS', onClick: (e) => { e.stopPropagation(); openMessage(t, { kind: 'relance', month: u[0].month, amount: u.reduce((s0, x) => s0 + x.amount, 0) }); } }, icon('message', 14), 'Relancer')
-              : h('button', { class: 'btn sm ghost', title: 'Envoyer un message (WhatsApp / SMS)', onClick: (e) => { e.stopPropagation(); openMessage(t, { kind: 'libre' }); } }, icon('message', 14), 'Message');
+            const fact = h('button', { class: 'btn sm', 'data-facture-btn': t.id, title: 'Générer la facture du mois (image à envoyer sur WhatsApp)', onClick: (e) => { e.stopPropagation(); openFacture(t, { phone: phoneDigits(t.contact) }); } }, icon('file', 14), 'Facture');
+            return h('span', null, fact, ' ', u.length ? h('button', { class: 'btn sm primary', title: 'Relancer par WhatsApp / SMS', onClick: (e) => { e.stopPropagation(); openMessage(t, { kind: 'relance', month: u[0].month, amount: u.reduce((s0, x) => s0 + x.amount, 0) }); } }, icon('message', 14), 'Relancer')
+              : h('button', { class: 'btn sm ghost', title: 'Envoyer un message (WhatsApp / SMS)', onClick: (e) => { e.stopPropagation(); openMessage(t, { kind: 'libre' }); } }, icon('message', 14), 'Message'));
           })(), ' ', active && !t.sortie && isMine(t) ? h('button', { class: 'btn sm', onClick: (e) => { e.stopPropagation(); openDeparture(t); } }, 'Départ') : null)); })))) : empty('Aucun locataire', 'Ajoute ton premier locataire.'));
 
   // dépenses du projet
