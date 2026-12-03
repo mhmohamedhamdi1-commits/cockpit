@@ -68,7 +68,7 @@ const digits = (s) => (s.match(/\d/g) || []).join('');
   ok((await txt(p, '.pcur')).toLowerCase().includes(month.toLowerCase()), 'retour sur « Ce mois-ci »');
 
   // fiches de détail
-  for (const [k, title] of [['pat', 'Patrimoine total'], ['cash', 'Cashflow disponible'], ['rev', 'Revenus'], ['dep', 'Dépenses'], ['res', 'Résultat net'], ['inv', 'Investi'], ['moy', 'Mes moyennes']]) {
+  for (const [k, title] of [['pat', 'Patrimoine total'], ['cash', 'Cashflow calculé'], ['rev', 'Revenus'], ['dep', 'Dépenses'], ['res', 'Résultat net'], ['inv', 'Investi'], ['moy', 'Mes moyennes']]) {
     await sheet(p, k);
     ok((await txt(p, '.dt-ttl h2')) === title && (await txt(p, '.dt-body')).trim().length > 40, `fiche « ${title} » ouverte`);
     await closeSheet(p);
@@ -142,7 +142,7 @@ const digits = (s) => (s.match(/\d/g) || []).join('');
 
   // cashflow
   await sheet(p, 'cash');
-  ok(/Détail du disponible par compte/.test(await txt(p, '.dt-body')) && /Caler sur mon disponible/.test(await txt(p, '.dt-body')), 'cashflow : formule, comptes et calage dans la fiche');
+  ok(/Détail du disponible par compte/.test(await txt(p, '.dt-body')) && /différence avec ta banque/i.test(await txt(p, '.dt-body')) && !/Caler|Cohérent/.test(await txt(p, '.dt-body')), 'cashflow : formule, différence avec la banque (sans alerte) dans la fiche');
   await closeSheet(p);
 
   // graphique : toucher un mois

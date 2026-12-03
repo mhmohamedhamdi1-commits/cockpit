@@ -14,7 +14,6 @@ export function buildIndex(data) {
       seuilTva: n('seuil_tva', 37500), seuilTvaMaj: n('seuil_tva_maj', 41250), cotis: n('taux_cotis', 0.256),
       cfp: n('taux_cfp', 0.002), provision: n('taux_provision', 0.4), nom: P.nom || '', microDebut: P.micro_debut || '2027-01-01',
       notif: (k) => (P['notif_' + k] ?? 'Oui') !== 'Non', notifNum: (k, d) => n('notif_' + k, d),
-      cfAjust: n('cashflow_ajustement', 0), cfAjustDate: P.cashflow_ajustement_date || '',
       budget: n('budget_mensuel', 0), objEpargne: n('objectif_epargne', 0.2),   // Finance : budget de dépenses du mois (€, 0 = aucun) et objectif de taux d'épargne
     },
     catMap,
@@ -108,20 +107,25 @@ export function lastBusinessDay(month) {
 }
 
 // =====================================================================================
-// Contrôle de trésorerie — formule du classeur « 01. [PERSO] Suivi PnL (EUR) », feuille Reporting, ligne CashFlow :
+// Cashflow calculé — formule du classeur « 01. [PERSO] Suivi PnL (EUR) », feuille Reporting, ligne CashFlow :
 //   CashFlow(mois) = Résultat − Projets & Investissement + CashFlow(mois précédent) − Impôts
 //   Résultat       = Revenus − Dépense Totale   (Dépense Totale = dépenses courantes + exceptionnelles)
 //   Projets & Inv. = dépenses des types « Immobilier », « La bourse », « Entreprise », « eCommerce »
 //   Impôts         = dépenses du type « Impôts » (déduites à partir de janvier 2023, comme dans le classeur)
-// Le cumul part du premier mois saisi. Le résultat doit être égal au « Disponible » du dernier relevé (feuille Patrimoine :
-// « Calcul Reporting » vs « Montant dispo », écart = « Gap »). Seules les opérations Perso comptent.
+// Autrement dit : somme des résultats de tous les mois précédents + résultat du mois en cours. Le cumul part du premier mois
+// saisi ; seules les opérations Perso comptent. Le disponible en banque (dernier relevé) est montré à côté, SANS contrôle
+// ni alerte : la différence n'est calculée qu'à la demande, à la date du relevé (mêmes opérations des deux côtés).
 // =====================================================================================
 export const PNL_INVEST = ['Immobilier', 'La bourse', 'Entreprise', 'eCommerce'];
 export const PNL_IMPOTS_DEPUIS = '2023-01';
+export const CASH_AJUST_CAT = 'Ajustement de trésorerie';   // catégorie des opérations créées pour s'aligner sur le disponible en banque
 const sameCat = (a, b) => String(a || '').trim().toLowerCase() === b.toLowerCase();
-export function cashflowSeries(txs, { impotsDepuis = PNL_IMPOTS_DEPUIS, upTo = '9999-12' } = {}) {
+const r2 = (v) => Math.round(v * 100) / 100;
+// upTo = dernier mois pris en compte (AAAA-MM) ; upToDate = dernière date prise en compte (AAAA-MM-JJ, opérations datées après ignorées)
+export function cashflowSeries(txs, { impotsDepuis = PNL_IMPOTS_DEPUIS, upTo = '9999-12', upToDate = '9999-12-31' } = {}) {
   const by = new Map();
   for (const t of txs) {
+    if (t.date > upToDate) continue;
     const m = t.date.slice(0, 7);
     if (m > upTo) continue;
     const e = by.get(m) || { month: m, revenus: 0, depenses: 0, invest: 0, impots: 0 };
@@ -146,31 +150,45 @@ export function cashflowSeries(txs, { impotsDepuis = PNL_IMPOTS_DEPUIS, upTo = '
   }
   return out;
 }
+// Cashflow calculé à une date donnée (opérations Perso datées jusqu'à cette date incluse)
+export function cashflowAt(txs, date) {
+  const s = cashflowSeries(txs, { upToDate: date });
+  return s.length ? s[s.length - 1].cashflow : 0;
+}
 
-export function cashReconciliation(ctx) {
+// Disponible en banque : dernier relevé de chaque compte « disponible » existant (hors compte portant le nom d'un projet immobilier)
+export function bankAvailable(ctx) {
   const d = ctx.data;
   const projNames = new Set((d.projets || []).filter((p) => (p.type || 'Immobilier') === 'Immobilier').map((p) => String(p.nom).trim().toLowerCase()));
-  const accs = d.accounts.filter((a) => a.dispo === 'Oui' && !projNames.has(String(a.nom).trim().toLowerCase()));
-  const names = new Set(accs.map((a) => a.nom));
-  const snaps = d.snapshots.filter((s) => names.has(s.compte));
-  if (!snaps.length) return { status: 'nodata', reason: 'Aucun relevé de soldes : enregistre-en un pour activer le contrôle.' };
-  const persoTx = d.tx.filter((t) => t.activite === 'Perso');
-  if (!persoTx.length) return { status: 'nodata', reason: 'Aucune opération Perso : le cashflow théorique ne peut pas être calculé.' };
-  const cur = ctx.today.slice(0, 7);
-  const series = cashflowSeries(persoTx, { upTo: cur });
-  const mois = series.find((x) => x.month === cur) || { month: cur, revenus: 0, depenses: 0, invest: 0, impots: 0, impotsDeduits: 0, resultat: 0, precedent: series.length ? series[series.length - 1].cashflow : 0, cashflow: series.length ? series[series.length - 1].cashflow : 0 };
-  // « Disponible » : dernier relevé de chaque compte disponible (les relevés anciens ne servent plus)
+  const names = new Set(d.accounts.filter((a) => a.dispo === 'Oui' && !projNames.has(String(a.nom).trim().toLowerCase())).map((a) => a.nom));
   const latest = new Map();
-  for (const s of [...snaps].sort((a, b) => (a.date < b.date ? -1 : 1))) latest.set(s.compte, s);
-  const disponible = [...latest.values()].reduce((t, s) => t + s.soldeEur, 0);
-  const last = [...latest.values()].reduce((m, s) => (s.date > m ? s.date : m), '');
-  // ajustement de rapprochement : écarts historiques jamais saisis (mouvements oubliés, anciens soldes) ; calé en un clic sur le disponible, visible dans le détail
-  const ajustement = ctx.P.cfAjust || 0;
-  const theorique = mois.cashflow + ajustement, ecart = disponible - theorique;
-  const tolerance = Math.max(20, Math.abs(disponible) * 0.005), abs = Math.abs(ecart);
-  return { status: 'ok', month: cur, last, ajustement, ajustementDate: ctx.P.cfAjustDate || '', brut: mois.cashflow, precedent: mois.precedent, revenus: mois.revenus, depenses: mois.depenses, invest: mois.invest, impots: mois.impotsDeduits, resultat: mois.resultat,
-    theorique, disponible, ecart, tolerance, level: abs <= tolerance ? 'good' : abs <= tolerance * 5 ? 'warn' : 'bad', nMois: series.length, depuis: series.length ? series[0].month : cur,
-    comptes: [...latest.values()].map((s) => ({ compte: s.compte, solde: s.soldeEur, date: s.date })), after: persoTx.filter((t) => t.date.slice(0, 7) === cur && t.date > last).length };
+  for (const s of d.snapshots.filter((x) => names.has(x.compte)).sort((a, b) => (a.date < b.date ? -1 : 1))) latest.set(s.compte, s);
+  if (!latest.size) return null;
+  const list = [...latest.values()];
+  return { disponible: r2(list.reduce((t, s) => t + s.soldeEur, 0)), date: list.reduce((m, s) => (s.date > m ? s.date : m), ''), comptes: list.map((s) => ({ compte: s.compte, solde: s.soldeEur, date: s.date })) };
+}
+
+export function cashflowCalc(ctx) {
+  const today = ctx.today, cur = today.slice(0, 7);
+  const persoTx = ctx.data.tx.filter((t) => t.activite === 'Perso');
+  if (!persoTx.length) return { status: 'nodata', reason: 'Aucune opération Perso : le cashflow ne peut pas encore être calculé.' };
+  const series = cashflowSeries(persoTx, { upToDate: today });
+  const last = series[series.length - 1];
+  const mois = last && last.month === cur ? last
+    : { month: cur, revenus: 0, depenses: 0, invest: 0, impots: 0, impotsDeduits: 0, resultat: 0, precedent: last ? last.cashflow : 0, cashflow: last ? last.cashflow : 0 };
+  // opérations du mois datées après aujourd'hui (récurrents générés à l'avance…) : pas encore dans le calcul
+  const futur = persoTx.filter((t) => t.date > today && t.date.slice(0, 7) === cur);
+  const bank = bankAvailable(ctx);
+  let calcAtBank = null, diff = null, after = 0;
+  if (bank) {
+    calcAtBank = r2(cashflowAt(persoTx, bank.date));
+    diff = r2(bank.disponible - calcAtBank);           // + : plus d'argent en banque que calculé ; − : moins
+    after = persoTx.filter((t) => t.date > bank.date && t.date <= today).length;
+  }
+  return { status: 'ok', month: cur, value: r2(mois.cashflow), precedent: r2(mois.precedent), revenus: mois.revenus, depenses: mois.depenses, invest: mois.invest, impots: mois.impotsDeduits,
+    resultatMois: r2(mois.cashflow - mois.precedent), depuis: series.length ? series[0].month : cur, nMois: series.length,
+    futur: { n: futur.length, net: r2(futur.reduce((s, t) => s + (t.sens === 'Revenu' ? t.montantEur : -t.montantEur), 0)) },
+    bank, calcAtBank, diff, after };
 }
 
 // Rappel « facture d'électricité » : du jour `elec_debut` au jour `elec_fin` de chaque mois (1 → 3), tant qu'aucune dépense
@@ -221,8 +239,6 @@ export function computeAlerts(ctx) {
   const bu = budgetStatus(ctx);
   if (bu && bu.level !== 'ok') out.push({ id: `budget:${bu.month}:${bu.level}`, kind: bu.level === 'over' ? 'bad' : 'warn', ic: 'alert', title: bu.level === 'over' ? `Budget du mois dépassé de ${eur(-bu.reste)}` : `${Math.round(bu.ratio * 100)} % de ton budget du mois est dépensé`,
     sub: `${eur(bu.dep)} dépensés sur ${eur(bu.budget)}${bu.level === 'warn' ? ` · il reste ${eur(bu.reste)}` : ''}`, go: '#/dashboard', label: 'Voir' });
-  const rc = cashReconciliation(ctx);
-  if (rc.status === 'ok' && rc.level !== 'good') out.push({ id: 'ecart_dispo', kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${rc.ecart > 0 ? '+' : '−'}${eur(Math.abs(rc.ecart))}`, sub: `Disponible ${eur(rc.disponible)} (relevé du ${fmtDate(rc.last)}) ≠ cashflow théorique ${eur(rc.theorique)} : opération non saisie ou solde inexact ?`, go: '#/dashboard', label: 'Contrôler' });
   const el = elecDue(ctx);
   if (el.due) out.push({ id: 'elec', kind: 'warn', ic: 'alert', title: 'Facture d’électricité à payer', sub: `Du ${el.from} au ${el.to} du mois : pense à régler la facture (immeuble).`, go: '#/ops?new=1', label: 'Saisir' });
   const pend = (d.import_lignes || []).filter((l) => l.statut === 'attente').length;

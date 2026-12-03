@@ -42,7 +42,7 @@ function build() {
   }
   ensureQuotes();
   const immo = netWorthParts().immo;
-  return reportPerso({ tx: S.data.tx, groupOf, today: S.today, year, ajustement: S.P.cfAjust || 0, ajustementDate: S.P.cfAjustDate || '',
+  return reportPerso({ tx: S.data.tx, groupOf, today: S.today, year,
     patrimoineAt: (date) => comptesAt(date) + (S.data.ordres && S.data.ordres.length ? valueAt(date) : 0) + immo });
 }
 
@@ -86,7 +86,7 @@ export function render() {
   const card = h('div', { class: 'card rp-card' }, nav, table(rep),
     h('div', { class: 'note', style: { marginTop: '10px' } }, rep.devise === 'MAD'
       ? 'Revenu locatif et dépenses d’exploitation (nature « Courant »), investissement net, financement net (apports, prêts, distributions, cautions). Trésorerie et taux d’occupation : situation en fin de mois.'
-      : 'Mêmes règles que ta feuille Reporting : Résultat = Revenu − Dépense totale ; CashFlow = cumul de (Revenu − Dépenses − Projets & Investissement − Impôts), ajustement de rapprochement inclus ; Patrimoine en fin de mois (comptes + bourse + ta part immobilière). Clique sur une ligne ▸ pour voir le détail.'));
+      : 'Mêmes règles que ta feuille Reporting : Résultat = Revenu − Dépense totale ; CashFlow = cumul de (Revenu − Dépenses − Projets & Investissement − Impôts) ; Patrimoine en fin de mois (comptes + bourse + ta part immobilière). Clique sur une ligne ▸ pour voir le détail.'));
   // place le mois en cours en vue sur petit écran
   setTimeout(() => { const w = document.querySelector('.rp-wrap'), c = w && w.querySelector('th.rp-cur'); if (w && c && w.scrollLeft === 0) w.scrollLeft = Math.max(0, c.offsetLeft - w.clientWidth / 2); }, 0);
   return [card];

@@ -34,9 +34,7 @@
 /* accueil : cashflow disponible sous le patrimoine */
 .hero-cash { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; font: inherit; font-size: 13.5px; cursor: pointer; text-decoration: none; }
 .hero-cash b { font-weight: 720; }
-.hero-cash .hc-ok, .hero-cash .hc-bad { display: inline-flex; align-items: center; gap: 3px; font-weight: 650; font-size: 12.5px; padding: 2px 8px; border-radius: 999px; }
-.hero-cash .hc-ok { background: var(--good-bg); color: var(--good-ink); }
-.hero-cash .hc-bad { background: var(--warn-bg); color: var(--warn-ink); }
+.hero-cash .hc-bank { font-size: 12px; font-weight: 500; opacity: .7; }
 .hero.tinted .hero-cash { background: rgba(255, 255, 255, .18); }
 .flatcard > .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: transparent !important; }
 .flatcard > .card > header { display: none; }

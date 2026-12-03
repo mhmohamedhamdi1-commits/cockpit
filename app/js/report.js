@@ -75,7 +75,7 @@ const DEP_COURANTE = [
 ];
 const DEP_EXCEPT = [['Voyages', ['voyages']], ['Événements exceptionnels', ['exceptionnel', 'équipement', 'événements exceptionnels']]];
 
-// ctx = { tx (Perso, montantEur), groupOf(t), today, year, ajustement, ajustementDate, patrimoineAt(date) }
+// ctx = { tx (Perso, montantEur), groupOf(t), today, year, patrimoineAt(date) }
 export function reportPerso(ctx) {
   const { today, year } = ctx;
   const cols = columns(year, today);
@@ -107,8 +107,7 @@ export function reportPerso(ctx) {
   const invTot = sumBy(inv, cols, eurV);
   const impTot = sumBy(dep.filter((t) => isImpot(t.categorie) && t.date.slice(0, 7) >= PNL_IMPOTS_DEPUIS), cols, eurV);
 
-  // CashFlow (formule de la feuille) : cumul depuis le 1er mois de (revenus − dépenses − projets & investissement − impôts),
-  // + l'ajustement de rapprochement à partir du mois où il a été calé (pour rester égal au « Disponible »)
+  // CashFlow (formule de la feuille) : cumul depuis le 1er mois de (revenus − dépenses − projets & investissement − impôts)
   const months = [...new Set(tx.map((t) => t.date.slice(0, 7)))].sort();
   const flowOf = (k) => (k >= (months[0] || '9999') ? 1 : 0);
   const monthlyNet = {};
@@ -118,10 +117,8 @@ export function reportPerso(ctx) {
     if (t.sens === 'Revenu') d = v; else if (isImpot(t.categorie)) d = k >= PNL_IMPOTS_DEPUIS ? -v : 0; else d = -v;
     monthlyNet[k] = (monthlyNet[k] || 0) + d;
   }
-  const ajM = String(ctx.ajustementDate || '').slice(0, 7);
   const cashAt = (k) => {   // cashflow à la fin du mois k
     let s = 0; for (const [m, v] of Object.entries(monthlyNet)) if (m <= k) s += v;
-    if (ctx.ajustement && (!ajM || k >= ajM)) s += ctx.ajustement;
     return flowOf(k) ? s : null;
   };
   const stock = (fn) => Object.fromEntries(cols.map((c) => { const end = endOf(c, today); return [c.key, end == null ? null : fn(end.slice(0, 7), end)]; }));

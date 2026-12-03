@@ -11,7 +11,7 @@ import { openTxForm } from '../txform.js';
 import { txAvatar, amountEl, delta, goalBar } from './common.js';
 import { netWorthParts, accountsAt, portfolioNow, comptesAt, valueAt } from '../market.js';
 import { sumTx, monthlySeries, lastMonths, averages, paceForecast, breakdown, opsOf, KINDS, monthOf } from '../home-calc.js';
-import { reconCard, healthCard, compareCard } from './dashboard.js';
+import { cashCalcCard, healthCard, compareCard } from './dashboard.js';
 
 const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso');
 const inScope = (st) => txs({ period: { from: st.from, to: st.to }, activity: 'Perso' });
@@ -30,7 +30,7 @@ export function compareBase(period) {
   return { list: txs({ period: prevPeriod(period), activity: 'Perso' }), label: period.from === period.to ? 'vs mois précédent' : 'vs période précédente', short: period.from === period.to ? 'vs mois précédent' : 'vs période précédente' };
 }
 
-export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow disponible', pat: 'Patrimoine total' };
+export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow calculé', pat: 'Patrimoine total' };
 const PAT_PART = { comptes: 'Comptes bancaires', bourse: 'Bourse', immo: 'Immobilier (ma part)' };
 
 // ---------- ouverture ----------
@@ -252,11 +252,11 @@ function moyView(v, { st, pickMonth }) {
   return { title: 'Mes moyennes', sub: span, nodes };
 }
 
-// ---------- cashflow disponible ----------
+// ---------- cashflow calculé ----------
 function cashView() {
-  const rc = core.cashReconciliation(S), head = rc.status === 'ok'
-    ? hero({ label: `Disponible théorique · ${monthLong(rc.month)}`, amount: eur(rc.theorique), chips: [rc.level === 'good' ? h('span', { class: 'delta good' }, icon('check', 12), 'cohérent avec tes comptes') : h('span', { class: 'delta ' + (rc.level === 'bad' ? 'bad' : 'warn') }, icon('alert', 12), `écart de ${eur(Math.abs(rc.ecart))} avec tes comptes`)] }) : null;
-  return { title: LABEL.cash, sub: 'ce que tu peux dépenser maintenant', nodes: [head, h('div', { class: 'flatcard' }, reconCard())] };
+  const rc = core.cashflowCalc(S), head = rc.status === 'ok'
+    ? hero({ label: `Cashflow calculé · ${fmtDate(S.today)}`, amount: eur(rc.value), chips: [rc.bank ? h('span', { class: 'muted' }, `En banque : ${eur(rc.bank.disponible)} (relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')})`) : h('span', { class: 'muted' }, 'aucun relevé de soldes')] }) : null;
+  return { title: LABEL.cash, sub: 'ce que tu devrais avoir en banque', nodes: [head, h('div', { class: 'flatcard' }, cashCalcCard({ onDone: () => closeDetail() }))] };
 }
 
 // ---------- patrimoine ----------

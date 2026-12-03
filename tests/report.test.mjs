@@ -16,7 +16,7 @@ const tx = [
   T('2026-03-27', 'Revenu', 'Football', 60), T('2026-03-28', 'Revenu', 'Remboursement', 15),
   { date: '2026-02-01', activite: 'Immobilier', sens: 'Revenu', categorie: 'Loyer', montantEur: 999, nature: 'Courant' },   // ignoré dans le perso
 ];
-const ctx = { tx, groupOf: (t) => GROUPS[t.categorie] || 'Autres', today: '2026-03-31', year: 2026, ajustement: 0, ajustementDate: '', patrimoineAt: (d) => (d < '2026-02-01' ? 10000 : 12000) };
+const ctx = { tx, groupOf: (t) => GROUPS[t.categorie] || 'Autres', today: '2026-03-31', year: 2026, patrimoineAt: (d) => (d < '2026-02-01' ? 10000 : 12000) };
 const row = (rep, id) => rep.rows.find((r) => r.id === id);
 
 test('colonnes : année précédente, 12 mois, année, année suivante ; mois en cours et futurs repérés', () => {
@@ -53,14 +53,14 @@ test('perso : lignes de la feuille (revenus, dépense courante / exceptionnelle,
   assert.ok(row(r, 'dc:Alimentation & Restauration').expandable && row(r, 'dc:Alimentation & Restauration/Courses').parent === 'dc:Alimentation & Restauration');
 });
 
-test('perso : CashFlow = formule de la feuille (identique à cashflowSeries), ajustement à partir de son mois', () => {
+test('perso : CashFlow = formule de la feuille (identique à cashflowSeries) ; un ajustement de trésorerie est une vraie opération', () => {
   const r = reportPerso(ctx);
   const ser = cashflowSeries(tx.filter((t) => t.activite === 'Perso'));
   for (const m of ['2026-01', '2026-02', '2026-03']) assert.ok(Math.abs(row(r, 'cf').values[m] - ser.find((x) => x.month === m).cashflow) < 1e-6, m);
   assert.equal(row(r, 'cf').values.Y2025, ser.find((x) => x.month === '2025-12').cashflow, 'année précédente = solde de fin décembre');
   assert.equal(row(r, 'cf').values.Y2026, row(r, 'cf').values['2026-03'], 'année en cours = dernier mois');
   assert.equal(row(r, 'cf').values['2026-04'], null, 'mois futur vide');
-  const a = reportPerso({ ...ctx, ajustement: 100, ajustementDate: '2026-02-10' });
+  const a = reportPerso({ ...ctx, tx: [...tx, T('2026-02-10', 'Revenu', 'Ajustement de trésorerie', 100)] });
   assert.equal(row(a, 'cf').values['2026-01'], row(r, 'cf').values['2026-01']);
   assert.equal(row(a, 'cf').values['2026-02'], row(r, 'cf').values['2026-02'] + 100);
   assert.equal(row(r, 'pat').values['2026-01'], 10000); assert.equal(row(r, 'pat').values['2026-03'], 12000);

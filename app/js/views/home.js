@@ -42,10 +42,10 @@ function patrimoineTile() {
     sub: dv != null ? [chip(dv >= 0 ? 'good' : 'bad', sg(dv), dv >= 0 ? 'up' : 'down'), h('span', { class: 'muted' }, `depuis le ${fmtDate(prev).replace(/ \d{4}$/, '')}`)] : h('span', { class: 'muted' }, 'comptes + bourse + immobilier'), extra: bar });
 }
 function cashTile() {
-  const rc = core.cashReconciliation(S);
-  if (rc.status !== 'ok') return tile({ id: 'cash', label: 'Cashflow disponible', size: 'big', value: '—', sub: h('span', { class: 'muted' }, 'Fais un relevé de tes soldes pour l’activer'), onClick: () => openDetail('cash') });
-  return tile({ id: 'cash', label: 'Cashflow disponible', size: 'big', value: eur(rc.theorique), onClick: () => openDetail('cash'),
-    sub: rc.level === 'good' ? [chip('good', 'cohérent', 'check'), h('span', { class: 'muted' }, 'avec tes comptes')] : [chip(rc.level === 'bad' ? 'bad' : 'warn', `écart ${eur(Math.abs(rc.ecart))}`, 'alert'), h('span', { class: 'muted' }, 'avec tes comptes')] });
+  const rc = core.cashflowCalc(S);
+  if (rc.status !== 'ok') return tile({ id: 'cash', label: 'Cashflow calculé', size: 'big', value: '—', sub: h('span', { class: 'muted' }, 'Saisis tes opérations pour l’activer'), onClick: () => openDetail('cash') });
+  return tile({ id: 'cash', label: 'Cashflow calculé', size: 'big', value: eur(rc.value), onClick: () => openDetail('cash'),
+    sub: h('span', { class: 'muted' }, rc.bank ? `En banque : ${eur(rc.bank.disponible)} · relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')}` : 'Aucun relevé de soldes') });
 }
 
 function monthTiles(list) {
@@ -95,7 +95,7 @@ function recentCard(list) {
 
 // « À faire » : un seul bandeau, seulement s'il y a quelque chose ; le détail s'ouvre au clic
 function todoBand() {
-  const alerts = computeAlerts().filter((a) => a.id !== 'ecart_dispo');   // l'écart de trésorerie est déjà signalé sur la tuile Cashflow
+  const alerts = computeAlerts();
   if (!alerts.length) return null;
   const worst = alerts.some((a) => a.kind === 'bad') ? 'bad' : alerts.some((a) => a.kind === 'warn') ? 'warn' : 'info';
   const first = alerts[0];

@@ -1,5 +1,5 @@
 import { h, icon, eur, pct, monthLong, monthLabel, addMonths, monthsBetween, sum, fmtDate, daysBetween, mad, num0, monthShort } from '../util.js';
-import { S, todayMonth, ops, action, upsert, setParam, isSimple } from '../state.js';
+import { S, todayMonth, ops, action, upsert, isSimple } from '../state.js';
 import { txs, summarize, prevPeriod, seriesByBucket, topCategories, eurOf, buckets, bucketOf, groupOf, byDateDesc } from '../calc.js';
 import * as core from '../core.js';
 import { barChart, spark, barList, seriesChart, scoreRing, donut, PALETTE } from '../charts.js';
@@ -146,12 +146,12 @@ export function render() {
     const stats = h('div', { class: 'card stats3' },
       stat('Revenus', eur(sm.rev), delta(sm.rev, prev.rev)), stat('Dépenses', eur(sm.dep), delta(sm.dep, prev.dep, { inverse: true })),
       stat('Résultat', (sm.res > 0 ? '+' : '') + eur(sm.res), sm.rate != null ? h('span', { class: 'delta ' + (sm.rate >= 0.2 ? 'good' : sm.rate >= 0 ? 'flat' : 'bad') }, `épargne ${pct(sm.rate)}`) : null, sm.res >= 0 ? 'pos' : 'neg'));
-    if (isPerso) return [heroCard(), stats, reconCard(), todoCard(), h('div', { class: 'row2' }, chartCard, c4), h('div', { class: 'row2e' }, c3, c5),
+    if (isPerso) return [heroCard(), stats, cashCalcCard(), todoCard(), h('div', { class: 'row2' }, chartCard, c4), h('div', { class: 'row2e' }, c3, c5),
       adv(h('div', { class: 'row2e' }, healthCard(), cashCard())), adv(compareCard()), adv(monthly)];
     return [heroCard(), stats, todoCard(), h('div', { class: 'row2' }, chartCard, c4), c5,
       adv(h('div', { class: 'row2e' }, healthCard(), cashCard())), adv(compareCard()), adv(c3), adv(monthly)];
   }
-  return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? reconCard() : null, isFull && (S.activity === 'Tout' || S.activity === 'Perso') ? recoCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
+  return [heroCard(), kpis, S.activity === 'Tout' || S.activity === 'Perso' ? cashCalcCard() : null, isFull && (S.activity === 'Tout' || S.activity === 'Perso') ? recoCard() : null, h('div', { class: 'row2e' }, healthCard(), cashCard()), compareCard(), h('div', { class: 'row2' }, chartCard, alertsCard), h('div', { class: 'row2e' }, c3, c4), monthly, c5];
 }
 
 // ---------- Graphique principal (granularité et type choisis par l'utilisateur) ----------
@@ -190,12 +190,12 @@ function heroCard() {
   const tinted = !!themeById(S.themeColor).hero;
   const nImp = (S.data.import_lignes || []).filter((l) => l.statut === 'attente').length;
   const simple = isSimple();
-  // cashflow disponible théorique (formule Excel) avec son état, un clic ouvre le contrôle détaillé
+  // cashflow calculé (formule de ton Excel) ; en petit, le disponible en banque du dernier relevé — un clic ouvre le détail
   const cashLine = () => {
-    const rc = core.cashReconciliation(S);
-    if (rc.status !== 'ok') return h('a', { class: 'hero-cash', href: '#/wealth' }, 'Cashflow disponible : fais un relevé de soldes pour l’activer');
-    return h('button', { type: 'button', class: 'hero-cash', onClick: openRecon, title: 'Cashflow disponible théorique (formule de ton Excel) comparé au disponible du dernier relevé' }, h('span', { class: 'hc-l' }, 'Cashflow disponible'), h('b', { class: 'num' }, eur(rc.theorique)),
-      rc.level === 'good' ? h('span', { class: 'hc-ok' }, icon('check', 13), 'cohérent') : h('span', { class: 'hc-bad' }, icon('alert', 13), `écart ${sg0(rc.ecart)}`));
+    const rc = core.cashflowCalc(S);
+    if (rc.status !== 'ok') return h('a', { class: 'hero-cash', href: '#/ops' }, 'Cashflow calculé : saisis tes opérations pour l’activer');
+    return h('button', { type: 'button', class: 'hero-cash', onClick: openRecon, title: 'Somme des résultats des mois précédents + résultat du mois en cours' }, h('span', { class: 'hc-l' }, 'Cashflow calculé'), h('b', { class: 'num' }, eur(rc.value)),
+      rc.bank ? h('span', { class: 'hc-bank' }, `banque ${eur(rc.bank.disponible)}`) : null);
   };
   return h('div', { class: 'hero' + (tinted ? ' tinted' : '') },
     h('div', { class: 'hero-top' }, h('span', { class: 'hero-hello' }, `${hr < 18 ? 'Bonjour' : 'Bonsoir'}${S.P.nom ? ' ' + S.P.nom : ''}`)),
@@ -214,59 +214,69 @@ function heroCard() {
 const adv = (el) => { if (el) el.classList.add('adv'); return el; };
 const sg0 = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
 function openRecon() {
-  const m = modal({ title: 'Contrôle de trésorerie', sub: 'Cashflow théorique (formule de ton Excel) comparé au disponible de ton dernier relevé', width: 680, body: [h('div', { class: 'flatcard' }, reconCard())] });
+  const m = modal({ title: 'Cashflow calculé', sub: 'Somme des résultats des mois précédents + résultat du mois en cours', width: 680, body: [h('div', { class: 'flatcard' }, cashCalcCard({ onDone: () => m.close() }))] });
   return m;
 }
 // « À faire » : un seul endroit pour ce qui demande une action (écart de trésorerie, loyers, factures, rappels, conseil du moment)
 function todoCard() {
   const items = [];
-  const rc = core.cashReconciliation(S);
-  if (!isPerso && rc.status === 'ok' && rc.level !== 'good') items.push({ kind: rc.level === 'bad' ? 'bad' : 'warn', ic: 'alert', title: `Écart de trésorerie : ${sg0(rc.ecart)}`, sub: 'Le cashflow théorique ne correspond pas au disponible de ton dernier relevé.', label: 'Comprendre', act: openRecon });
-  for (const a of computeAlerts()) if (a.id !== 'ecart_dispo') items.push(a);
+  for (const a of computeAlerts()) items.push(a);
   const t = isFull ? topAction() : null;
   if (t) items.push({ kind: t.kind === 'bad' ? 'warn' : t.kind, ic: 'bulb', title: t.titre, sub: t.texte.length > 150 ? t.texte.slice(0, 147).replace(/\s\S*$/, '') + '…' : t.texte, label: 'Mon plan', go: '#/reco' });
   const shown = items.slice(0, 5);
   return h('div', { class: 'card todo' }, h('header', null, h('h2', null, 'À faire'), items.length > shown.length ? h('span', { class: 'sub' }, `${items.length} points`) : null),
     shown.length ? h('div', { class: 'alerts' }, shown.map((a) => h('div', { class: 'alert ' + a.kind }, h('div', { class: 'ic' }, icon(a.ic || 'info', 17)), h('div', { class: 'tx' }, a.title, a.sub ? h('small', null, a.sub) : null),
       a.label ? h('button', { class: 'btn sm', onClick: () => (a.act ? a.act() : (location.hash = a.go)) }, a.label) : null)))
-      : h('div', { class: 'alert good' }, h('div', { class: 'ic' }, icon('check', 17)), h('div', { class: 'tx' }, 'Tout est à jour', h('small', null, isPerso ? 'Rien à valider, relevés et opérations récurrentes à jour.' : 'Aucun loyer en retard, aucune facture en attente, trésorerie cohérente.'))));
+      : h('div', { class: 'alert good' }, h('div', { class: 'ic' }, icon('check', 17)), h('div', { class: 'tx' }, 'Tout est à jour', h('small', null, isPerso ? 'Rien à valider, relevés et opérations récurrentes à jour.' : 'Aucun loyer en retard, aucune facture en attente.'))));
 }
 
-// ---------- Contrôle : patrimoine total et cashflow disponible théorique (formule de ton Excel, ligne CashFlow) ----------
-export function reconCard() {
-  const rc = core.cashReconciliation(S), nw = netWorthParts();
-  const head = h('header', null, h('h2', null, 'Cashflow disponible théorique'), h('span', { class: 'sub' }, 'formule de ton Excel (ligne CashFlow) — doit être égal au « Disponible » du dernier relevé'));
-  if (rc.status !== 'ok') return h('div', { class: 'card' }, head, h('div', { class: 'infobox' }, rc.reason), h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé')));
+// ---------- Cashflow calculé (formule de ton Excel, ligne CashFlow) ----------
+// Aucun contrôle ni alerte : le disponible en banque est affiché à titre d'information et la différence est calculée à la
+// date du relevé (mêmes opérations des deux côtés). On peut ajouter une vraie opération d'ajustement pour s'aligner.
+export function cashCalcCard({ onDone } = {}) {
+  const rc = core.cashflowCalc(S);
+  const head = h('header', null, h('h2', null, 'Cashflow calculé'), h('span', { class: 'sub' }, 'somme des résultats des mois précédents + résultat du mois en cours (formule de ton Excel)'));
+  if (rc.status !== 'ok') return h('div', { class: 'card' }, head, h('div', { class: 'infobox' }, rc.reason), h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('button', { class: 'btn', type: 'button', onClick: () => openTxForm() }, icon('plus', 15), 'Nouvelle opération')));
   const sg = (v, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v), d)}`;
   const row = (label, value, sub, cls = '') => h('div', { class: 'cashrow ' + cls }, h('div', null, h('b', null, label), sub ? h('span', { class: 'sub' }, sub) : null), h('div', { class: 'num v' }, value));
-  const verdict = rc.level === 'good' ? h('span', { class: 'pill good' }, icon('check', 13), 'Cohérent') : h('span', { class: 'pill ' + (rc.level === 'bad' ? 'bad' : 'warn') }, icon('alert', 13), `Écart ${sg(rc.ecart)}`);
-  const mois = monthLong(rc.month);
-  return h('div', { class: 'card' }, head,
-    rc.level !== 'good' ? h('div', { class: 'owe' }, icon('alert', 18), h('span', null, `Écart de ${sg(rc.ecart)} entre le cashflow théorique et ton disponible (relevé du ${fmtDate(rc.last)})`,
-      h('span', { class: 'sub', style: { display: 'block', fontWeight: 500, fontSize: '12.5px' } }, rc.ecart < 0 ? 'Il y a moins d’argent sur tes comptes que le calcul : une dépense n’est pas saisie, ou un solde du relevé est faux.' : 'Il y a plus d’argent sur tes comptes que le calcul : un revenu n’est pas saisi, ou un solde du relevé est faux.'))) : null,
-    h('div', { class: 'cashlist' },
-      row('Patrimoine total', h('b', null, eur(nw.global)), `comptes ${eur(nw.comptes)} + bourse ${eur(nw.bourse)} + immobilier ${eur(nw.immo)}`),
-      row('Cashflow disponible du mois précédent', eur(rc.precedent), `cumul depuis ${monthLabel(rc.depuis)}`),
-      rc.ajustement ? row('± Ajustement de rapprochement', sg(rc.ajustement), rc.ajustementDate ? `écarts historiques non saisis · calé le ${fmtDate(rc.ajustementDate)}` : 'écarts historiques non saisis') : null,
-      row(`+ Revenus de ${mois}`, h('span', { class: 'pos' }, sg(rc.revenus))),
-      row('− Dépenses', sg(-rc.depenses), 'courantes et exceptionnelles'),
-      row('− Projets & investissements', sg(-rc.invest), 'immobilier, bourse, entreprise…'),
-      row('− Impôts', sg(-rc.impots)),
-      row(`= Cashflow disponible théorique (${mois})`, h('b', null, eur(rc.theorique)), `résultat du mois ${sg(rc.resultat - rc.invest - rc.impots)}`, 'total'),
-      row(`Disponible (dernier relevé, ${fmtDate(rc.last)})`, [h('b', null, eur(rc.disponible)), ' ', verdict], `comptes « disponibles » · tolérance ±${eur(rc.tolerance)}`)),
-    rc.after ? h('div', { class: 'note', style: { marginTop: '8px' } }, `${rc.after} opération${rc.after > 1 ? 's' : ''} du mois ${rc.after > 1 ? 'sont' : 'est'} postérieure${rc.after > 1 ? 's' : ''} au relevé : fais un nouveau relevé pour comparer à jour.`) : null,
-    h('details', { class: 'details' }, h('summary', null, icon('right', 14), 'Détail du disponible par compte'),
-      h('table', { class: 'tbl' }, h('tbody', null, rc.comptes.map((c) => h('tr', null, h('td', null, c.compte, h('span', { class: 'sub' }, fmtDate(c.date))), h('td', { class: 'r num' }, eur(c.solde, 2))))))),
-    h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn', href: '#/wealth' }, icon('plus', 15), 'Nouveau relevé'), h('a', { class: 'btn ghost', href: '#/ops' }, 'Voir les opérations'),
-      h('button', { class: 'btn' + (rc.level === 'good' ? ' ghost' : ' primary'), type: 'button', title: 'Rend le cashflow théorique égal au Disponible du dernier relevé', onClick: () => calibrate(rc) }, icon('check', 15), 'Caler sur mon disponible'),
-      rc.ajustement ? h('button', { class: 'btn ghost', type: 'button', onClick: async () => { if (await confirmBox('Retirer l’ajustement de rapprochement ? Le cashflow théorique redeviendra celui de la formule seule, et l’écart réapparaîtra.', { ok: 'Retirer' })) await ops([setParam('cashflow_ajustement', '0'), setParam('cashflow_ajustement_date', '')], 'Ajustement retiré'); } }, 'Retirer l’ajustement') : null));
+  const mois = monthLong(rc.month), b = rc.bank;
+  const calc = h('div', { class: 'cashlist' },
+    row(`Résultats cumulés jusqu’à fin ${monthLong(addMonths(rc.month, -1))}`, eur(rc.precedent), `somme des mois depuis ${monthLabel(rc.depuis)}`),
+    row(`+ Revenus de ${mois}`, h('span', { class: 'pos' }, sg(rc.revenus)), `opérations datées jusqu’au ${fmtDate(S.today)}`),
+    row('− Dépenses', sg(-rc.depenses), 'courantes et exceptionnelles'),
+    row('− Projets & investissements', sg(-rc.invest), 'immobilier, bourse, entreprise…'),
+    row('− Impôts', sg(-rc.impots)),
+    row(`= Cashflow calculé au ${fmtDate(S.today)}`, h('b', null, eur(rc.value, 2)), `résultat de ${mois} : ${sg(rc.resultatMois)}`, 'total'));
+  const futur = rc.futur.n ? h('div', { class: 'note', style: { marginTop: '8px' } }, `${rc.futur.n} opération${rc.futur.n > 1 ? 's' : ''} de ${mois} datée${rc.futur.n > 1 ? 's' : ''} après aujourd’hui (${sg(rc.futur.net)}) : ${rc.futur.n > 1 ? 'elles seront comptées' : 'elle sera comptée'} à ${rc.futur.n > 1 ? 'leur' : 'sa'} date.`) : null;
+  let bankPart;
+  if (!b) bankPart = h('div', { class: 'note', style: { marginTop: '10px' } }, 'Fais un relevé de tes soldes pour voir la différence avec ta banque.');
+  else {
+    const d = rc.diff, nul = Math.abs(d) < 0.005;
+    bankPart = [
+      h('div', { class: 'cashsep' }, `Différence avec ta banque (relevé du ${fmtDate(b.date)})`),
+      h('div', { class: 'cashlist' },
+        row('Disponible en banque', eur(b.disponible, 2), `comptes disponibles · relevé du ${fmtDate(b.date)}`),
+        row(`Cashflow calculé au ${fmtDate(b.date)}`, eur(rc.calcAtBank, 2), 'mêmes opérations que le relevé (jusqu’à sa date)'),
+        row('= Différence', h('b', null, nul ? eur(0, 2) : sg(d, 2)), nul ? 'aucune différence' : d > 0 ? 'plus en banque que calculé : un revenu non saisi ?' : 'moins en banque que calculé : une dépense non saisie ?', 'total')),
+      rc.after ? h('div', { class: 'note', style: { marginTop: '8px' } }, `${rc.after} opération${rc.after > 1 ? 's' : ''} saisie${rc.after > 1 ? 's' : ''} après le ${fmtDate(b.date)} ${rc.after > 1 ? 'ne sont' : 'n’est'} pas dans la différence (le relevé ne ${rc.after > 1 ? 'les' : 'la'} contient pas encore).`) : null,
+      h('details', { class: 'details' }, h('summary', null, icon('right', 14), 'Détail du disponible par compte'),
+        h('table', { class: 'tbl' }, h('tbody', null, b.comptes.map((c) => h('tr', null, h('td', null, c.compte, h('span', { class: 'sub' }, fmtDate(c.date))), h('td', { class: 'r num' }, eur(c.solde, 2))))))),
+      nul ? null : h('div', { class: 'row-actions', style: { marginTop: '10px' } },
+        h('button', { class: 'btn', type: 'button', title: 'Ajoute un revenu ou une dépense égal à la différence, daté du relevé', onClick: () => addAdjustment(rc, onDone) }, icon('plus', 15), `Ajouter ${d > 0 ? 'un revenu' : 'une dépense'} d’ajustement de ${eur(Math.abs(d), 2)}`)),
+    ];
+  }
+  return h('div', { class: 'card' }, head, calc, futur, bankPart,
+    h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn ghost', href: '#/wealth', onClick: () => onDone && onDone() }, icon('bank', 15), 'Nouveau relevé'), h('a', { class: 'btn ghost', href: '#/ops', onClick: () => onDone && onDone() }, 'Voir les opérations')));
 }
-// Calage : l'écart constaté devient un ajustement explicite (visible dans le détail), le cashflow théorique est alors égal au Disponible
-async function calibrate(rc) {
-  const fmt = (v) => `${v >= 0 ? '+' : '−'}${eur(Math.abs(v), 2)}`;
-  if (!(await confirmBox(`Caler le cashflow théorique sur ton Disponible (${eur(rc.disponible, 2)}) ?\n\nUn ajustement de rapprochement de ${fmt(rc.ecart)} sera ajouté (ajustement total : ${fmt(rc.ajustement + rc.ecart)}). Il représente les écarts historiques jamais saisis. À faire seulement si tes opérations et ton relevé sont à jour : les prochains écarts seront alors de vrais écarts.`, { ok: 'Caler', title: 'Caler sur le disponible' }))) return;
-  const total = Math.round((rc.ajustement + rc.ecart) * 100) / 100;
-  await ops([setParam('cashflow_ajustement', String(total)), setParam('cashflow_ajustement_date', S.today)], 'Cashflow calé sur le disponible');
+// Ajustement : une VRAIE opération Perso (revenu si la banque a plus, dépense sinon), datée du relevé, catégorie « Ajustement de
+// trésorerie ». Elle compte partout comme les autres ; on la modifie ou la supprime dans Opérations si on retrouve la cause.
+async function addAdjustment(rc, onDone) {
+  const d = rc.diff, sens = d > 0 ? 'Revenu' : 'Dépense', montant = Math.round(Math.abs(d) * 100) / 100, cat = core.CASH_AJUST_CAT;
+  if (!(await confirmBox(`Ajouter ${sens === 'Revenu' ? 'un revenu' : 'une dépense'} de ${eur(montant, 2)} au ${fmtDate(rc.bank.date)}, catégorie « ${cat} » ?\n\nC’est une vraie opération : le cashflow calculé sera aligné sur ta banque. Si tu retrouves l’opération oubliée, modifie ou supprime cet ajustement dans Opérations.`, { ok: 'Ajouter', title: 'Opération d’ajustement' }))) return;
+  const list = [];
+  if (!S.data.categories.some((c) => c.activite === 'Perso' && c.sens === sens && c.categorie === cat)) list.push({ e: 'category', op: 'upsert', item: { activite: 'Perso', sens, categorie: cat, groupe: 'Autres', nature: 'Courant', icone: '⚖️' } });
+  list.push(upsert('tx', { date: rc.bank.date, activite: 'Perso', sens, categorie: cat, libelle: `Ajustement sur le relevé du ${fmtDate(rc.bank.date)}`, montant, devise: 'EUR', taux: 0, nature: 'Courant', note: 'Créée depuis le cashflow calculé pour s’aligner sur le disponible en banque' }));
+  if (await ops(list, 'Ajustement ajouté') && onDone) onDone();
 }
 
 // ---------- Trésorerie actuelle ----------
@@ -281,7 +291,7 @@ function cashCard() {
       h('tr', null, h('td', null, 'Investissements (bourse, apports immobiliers…)'), h('td', { class: 'r num neg' }, '−' + eur(p.inv, 2))),
       h('tr', null, h('td', null, 'Financements (distributions, prêts…)'), h('td', { class: 'r num' }, (p.fin >= 0 ? '+' : '−') + eur(Math.abs(p.fin), 2))),
       h('tr', null, h('td', null, h('b', null, 'Trésorerie perso')), h('td', { class: 'r num' }, h('b', null, eur(p.eur, 2)))))),
-    c.releve ? h('div', { class: 'note', style: { marginTop: '8px' } }, `Dernier relevé de comptes (${fmtDate(c.releve.date)}) : ${eur(c.releve.dispo)} disponibles. L’écart (${eur(c.releve.dispo - p.eur)}) correspond aux soldes antérieurs au ${fmtDate(p.since)} ou à des opérations non saisies.`) : null);
+    c.releve ? h('div', { class: 'note', style: { marginTop: '8px' } }, `Dernier relevé de comptes (${fmtDate(c.releve.date)}) : ${eur(c.releve.dispo)} disponibles.`) : null);
   return h('div', { class: 'card' }, h('header', null, h('h2', null, 'Trésorerie actuelle'), h('span', { class: 'sub' }, 'cumul de tous les flux depuis le début')),
     h('div', { class: 'cashlist' },
       row('Perso', h('span', { class: p.eur >= 0 ? '' : 'neg' }, eur(p.eur, 2)), `compte en France · depuis le ${fmtDate(p.since)}`),

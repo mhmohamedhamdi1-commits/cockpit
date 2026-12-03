@@ -190,7 +190,6 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
         else if (r.avance > 0 && inDays === r.avance) notes.push({ key: `rappel:${r.id}:${next}:avant`, title: `Dans ${inDays} jours : ${r.titre}`, body: `Échéance le ${next.split('-').reverse().join('/')}. ${r.note || ''}`.trim(), url: '/#/recurring', tag: 'rappel-' + r.id, cat: `${r.categorie || ''} ${r.titre || ''}` });
       }
     }
-    { const ec = byId('ecart_dispo'); if (ec) notes.push({ key: `ecart_dispo:${week}`, title: ec.title, body: ec.sub, url: '/#/dashboard', tag: 'ecart' }); }   // contrôle de trésorerie : une fois par semaine
     if (P.notif('elec')) {
       // facture d'électricité : du 1er au 3 de chaque mois, une notification par jour jusqu'à ce que le paiement soit saisi
       const el = core.elecDue(ctx);

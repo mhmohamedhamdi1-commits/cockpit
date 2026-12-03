@@ -37,10 +37,10 @@ const txt = (p, sel) => p.$eval(sel, (e) => e.innerText).catch(() => '');
   // accueil
   ok((await txt(p, '.top h1')).startsWith('Accueil'), 'accueil : titre « Accueil »');
   ok(await vis(p, '.top .seg') === 0, 'accueil : pas de filtre d’activité en haut');
-  ok(await vis(p, '.hero-cash') === 1, 'accueil : cashflow disponible sous le patrimoine');
+  ok(await vis(p, '.hero-cash') === 1 && /Cashflow calculé/.test(await txt(p, '.hero-cash')) && /banque/.test(await txt(p, '.hero-cash')), 'accueil : cashflow calculé (+ banque en petit) sous le patrimoine');
   ok(await vis(p, '.stats3 .st') === 3, 'accueil : 3 chiffres (revenus, dépenses, résultat)');
   ok(await vis(p, '.card.todo') === 1, 'accueil : carte « À faire »');
-  ok((await txt(p, '.card.todo')).includes('Écart de trésorerie'), 'À faire : écart de trésorerie remonté');
+  ok(!(await txt(p, '.card.todo')).includes('Écart de trésorerie'), 'À faire : aucune alerte d’écart de trésorerie');
   ok(await vis(p, '.togbtn') === 0, 'aucun bouton « replier » sur les cartes');
   const cards = await vis(p, '.page > .card, .page > .row2, .page > .hero');
   ok(cards <= 6, 'accueil : 6 blocs visibles au plus', String(cards));
@@ -49,7 +49,7 @@ const txt = (p, sel) => p.$eval(sel, (e) => e.innerText).catch(() => '');
   await p.click('.advtoggle'); await p.waitForTimeout(250);
   ok(await vis(p, '.page .adv') >= 3, 'le bouton affiche l’analyse détaillée (santé, trésorerie, suivi mensuel…)');
   await p.click('.hero-cash'); await p.waitForSelector('.modal');
-  ok((await txt(p, '.modal')).includes('Disponible'), 'clic sur le cashflow : contrôle de trésorerie détaillé');
+  ok((await txt(p, '.modal')).includes('Différence'), 'clic sur le cashflow : calcul détaillé et différence avec la banque');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // opérations
   await p.goto(srv.url + '/#/ops'); await p.waitForSelector('.txlist.simple');

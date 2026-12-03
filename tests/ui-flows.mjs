@@ -64,16 +64,19 @@ try {
     ok((await text(p, '.legendv')).join('').includes('Technologie'), '13. répartition par secteur (Technologie)');
     ok(!p.errs.length, '1. aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
-  // ---------- contrôle de trésorerie : calage sur le disponible ----------
+  // ---------- cashflow calculé : différence avec la banque, sans alerte ; ajustement = vraie opération ----------
   {
     const { ctx, p } = await session();
-    const card = '.card:has(h2:text("Cashflow disponible théorique"))';
-    ok(await p.$(card + ' .owe'), 'trésorerie : écart signalé quand le cashflow ne correspond pas au disponible');
-    await p.click(card + ' button:has-text("Caler sur mon disponible")'); await p.waitForSelector('.modal');
-    await p.click('.modal button:has-text("Caler")'); await p.waitForTimeout(900);
-    ok(!(await p.$(card + ' .owe')) && (await p.$eval(card, (e) => e.innerText)).includes('Cohérent'), 'trésorerie : après calage, cashflow théorique = disponible (Cohérent)');
-    ok((await p.$eval(card, (e) => e.innerText)).includes('Ajustement de rapprochement'), 'trésorerie : l\'ajustement est visible dans le détail');
-    ok(!p.errs.length, 'trésorerie : aucune erreur JS', p.errs.join('|')); await ctx.close();
+    const card = '.card:has(h2:text("Cashflow calculé"))';
+    const t0 = await p.$eval(card, (e) => e.innerText);
+    ok(!(await p.$(card + ' .owe')) && !/Cohérent|Écart/.test(t0) && /différence avec ta banque/i.test(t0), 'cashflow : différence affichée, sans alerte ni verdict');
+    await p.click(card + ' button:has-text("d’ajustement")'); await p.waitForSelector('.modal');
+    await p.click('.modal button:has-text("Ajouter")'); await p.waitForTimeout(900);
+    const t1 = await p.$eval(card, (e) => e.innerText);
+    ok(t1.includes('aucune différence') && !(await p.$(card + ' button:has-text("d’ajustement")')), 'cashflow : après l’ajustement, plus de différence', t1.slice(0, 300));
+    await p.goto(p.url().replace(/#.*$/, '#/ops')); await p.waitForTimeout(700);
+    ok((await p.$eval('.page', (e) => e.innerText)).includes('Ajustement'), 'l’ajustement est une vraie opération (visible dans Opérations)');
+    ok(!p.errs.length, 'cashflow : aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
   // ---------- 16. l'entreprise n'est pas additionnée ----------
   {

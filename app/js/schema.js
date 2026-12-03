@@ -129,8 +129,6 @@ export const DEFAULT_PARAMS = [
   ['notif_releve', 'Oui', 'Rappeler le relevé de soldes en fin de mois'],
   ['notif_echeances', 'Oui', 'Notifier les échéances (onglet Rappels : URSSAF, impôts, CFE…)'],
   ['notif_provision', 'Oui', 'À chaque facture payée, rappeler le montant à mettre de côté'],
-  ['cashflow_ajustement', '0', 'Ajustement de rapprochement du cashflow disponible théorique (€) : écarts historiques non saisis, calé sur le Disponible d\'un relevé'],
-  ['cashflow_ajustement_date', '', 'Date du dernier calage du cashflow théorique sur le Disponible'],
   ['notif_elec', 'Oui', 'Rappeler de payer la facture d\'électricité du 1er au 3 de chaque mois'],
   ['notif_elec_debut', '1', 'Premier jour du mois du rappel d\'électricité'],
   ['notif_elec_fin', '3', 'Dernier jour du mois du rappel d\'électricité'],

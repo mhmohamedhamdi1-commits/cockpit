@@ -32,7 +32,7 @@ export function normActivity(a) {
 }
 
 // À quelle application appartient une alerte / une notification
-const PERSO_IDS = /^(ecart_dispo|imports|releve|saisie|budget)/;
+const PERSO_IDS = /^(imports|releve|saisie|budget)/;
 const IMMO_IDS = /^(loyers|elec|occupation|associes)/;
 const ALL_IDS = /^(recurrents|rappel)/;
 export function alertApp(id = '') { return PERSO_IDS.test(id) ? 'perso' : IMMO_IDS.test(id) ? 'immo' : ALL_IDS.test(id) ? 'all' : 'pro'; }
