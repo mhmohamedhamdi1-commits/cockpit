@@ -1,22 +1,22 @@
 // Calculs purs (sans DOM, sans état global) : partagés par l'application et par la fonction
 // serveur de notifications. ctx = { data, today, P, catMap, lots, immoView }.
 import { addMonths, monthEnd, monthStart, monthLong, monthLabel, daysBetween, fmtDate, mad, eur } from './util.js';
+import { annotateRoles, roleOf } from './roles.js';   // les formules passent par le RÔLE de la catégorie (jamais par son libellé)
 
 export function buildIndex(data) {
   const P = {}; for (const p of data.params) P[p.cle] = p.valeur;
   const n = (k, def) => { const v = parseFloat(String(P[k] ?? '').replace(',', '.')); return isFinite(v) ? v : def; };
-  const catMap = {};
-  for (const c of data.categories) catMap[`${c.activite}|${c.sens}|${c.categorie}`] = c;
+  annotateRoles(data);   // pose t.role sur les opérations / récurrents / lignes importées (lien par code de catégorie)
+  const catMap = {}, catByCode = {};
+  for (const c of data.categories) { catMap[`${c.activite}|${c.sens}|${c.categorie}`] = c; if (c.code) catByCode[c.code] = c; }
   return {
     P: {
-      taux: n('taux_mad_eur', 0.093), part: n('part_immo', 0.67), seuilMicro: n('seuil_micro', 83600),
-      seuilTva: n('seuil_tva', 37500), seuilTvaMaj: n('seuil_tva_maj', 41250), cotis: n('taux_cotis', 0.256),
-      cfp: n('taux_cfp', 0.002), provision: n('taux_provision', 0.4), nom: P.nom || '', microDebut: P.micro_debut || '2027-01-01',
+      taux: n('taux_mad_eur', 0.093), part: n('part_immo', 0.67), nom: P.nom || '',
       notif: (k) => (P['notif_' + k] ?? 'Oui') !== 'Non', notifNum: (k, d) => n('notif_' + k, d),
       cible: Math.max(0, n('cashflow_cible', 0)),   // Finance : seuil de cashflow à garder en poche (€, 0 = pas de cible)
       budget: n('budget_mensuel', 0), objEpargne: n('objectif_epargne', 0.2),   // Finance : budget de dépenses du mois (€, 0 = aucun) et objectif de taux d'épargne
     },
-    catMap,
+    catMap, catByCode,
     lots: [...data.lots].sort((a, b) => String(a.code).localeCompare(String(b.code))),
   };
 }
@@ -37,7 +37,7 @@ function rentIndex(ctx) {
   if (hit) return hit;
   const m = new Map();
   for (const t of ctx.data.tx) {
-    if (t.activite !== 'Immobilier' || t.categorie !== 'Loyer' || t.sens !== 'Revenu') continue;
+    if (t.activite !== 'Immobilier' || roleOf(t) !== 'loyer' || t.sens !== 'Revenu') continue;
     const k = `${t.lot}|${t.periode || t.date.slice(0, 7)}`;
     const e = m.get(k) || { paid: 0, txs: [] };
     e.paid += toMad(ctx, t); e.txs.push(t); m.set(k, e);
@@ -110,16 +110,13 @@ export function lastBusinessDay(month) {
 // Cashflow — formule du classeur « 01. [PERSO] Suivi PnL (EUR) », feuille Reporting, ligne CashFlow :
 //   CashFlow(mois) = Résultat − Projets & Investissement + CashFlow(mois précédent) − Impôts
 //   Résultat       = Revenus − Dépense Totale   (Dépense Totale = dépenses courantes + exceptionnelles)
-//   Projets & Inv. = dépenses des types « Immobilier », « La bourse », « Entreprise », « eCommerce »
-//   Impôts         = dépenses du type « Impôts » (déduites à partir de janvier 2023, comme dans le classeur)
+//   Projets & Inv. = dépenses dont la catégorie a le rôle « invest » (placements, projets)
+//   Impôts         = dépenses dont la catégorie a le rôle « impot » (déduites à partir de janvier 2023, comme dans le classeur)
 // Autrement dit : somme des résultats de tous les mois précédents + résultat du mois en cours. Le cumul part du premier mois
 // saisi ; seules les opérations Perso comptent. Le disponible en banque (dernier relevé) est montré à côté, SANS contrôle
 // ni alerte : la différence n'est calculée qu'à la demande, à la date du relevé (mêmes opérations des deux côtés).
 // =====================================================================================
-export const PNL_INVEST = ['Immobilier', 'La bourse', 'Entreprise', 'eCommerce'];
 export const PNL_IMPOTS_DEPUIS = '2023-01';
-export const CASH_AJUST_CAT = 'Ajustement de trésorerie';   // catégorie des opérations créées pour s'aligner sur le disponible en banque
-const sameCat = (a, b) => String(a || '').trim().toLowerCase() === b.toLowerCase();
 const r2 = (v) => Math.round(v * 100) / 100;
 // upTo = dernier mois pris en compte (AAAA-MM) ; upToDate = dernière date prise en compte (AAAA-MM-JJ, opérations datées après ignorées)
 export function cashflowSeries(txs, { impotsDepuis = PNL_IMPOTS_DEPUIS, upTo = '9999-12', upToDate = '9999-12-31' } = {}) {
@@ -131,8 +128,8 @@ export function cashflowSeries(txs, { impotsDepuis = PNL_IMPOTS_DEPUIS, upTo = '
     const e = by.get(m) || { month: m, revenus: 0, depenses: 0, invest: 0, impots: 0 };
     const v = t.montantEur;
     if (t.sens === 'Revenu') e.revenus += v;
-    else if (PNL_INVEST.some((c) => sameCat(t.categorie, c))) e.invest += v;
-    else if (/^imp[oô]ts?\b/i.test(String(t.categorie).trim())) e.impots += v;      // « Impôts », « Impôts IR », « Impôt sur le revenu »
+    else if (roleOf(t) === 'invest') e.invest += v;
+    else if (roleOf(t) === 'impot') e.impots += v;      // catégories de rôle « impôt » (impôt sur le revenu, taxes…)
     else e.depenses += v;
     by.set(m, e);
   }
@@ -239,7 +236,7 @@ export function elecDue(ctx) {
   const from = Math.round(ctx.P.notifNum('elec_debut', 1)), to = Math.round(ctx.P.notifNum('elec_fin', 3));
   const day = +ctx.today.slice(8, 10), month = ctx.today.slice(0, 7);
   const hasImmo = ctx.data.projets ? ctx.data.projets.some((p) => (p.type || 'Immobilier') === 'Immobilier') || ctx.data.tx.some((t) => t.activite === 'Immobilier') : ctx.data.tx.some((t) => t.activite === 'Immobilier');
-  const paid = ctx.data.tx.some((t) => t.activite === 'Immobilier' && t.sens === 'Dépense' && t.categorie === 'Eau & électricité' && t.date.slice(0, 7) === month && t.date.slice(8, 10) >= String(from).padStart(2, '0'));
+  const paid = ctx.data.tx.some((t) => t.activite === 'Immobilier' && t.sens === 'Dépense' && roleOf(t) === 'eau_elec' && t.date.slice(0, 7) === month && t.date.slice(8, 10) >= String(from).padStart(2, '0'));
   return { due: ctx.P.notif('elec') && hasImmo && day >= from && day <= to && !paid, from, to, paid, month };
 }
 
@@ -355,14 +352,13 @@ function persoIndicators(ctx) {
   const closed = (t) => { const m = t.date.slice(0, 7); return m >= from12 && m < cur; };   // 12 mois complets
   let rev = 0, dep = 0, inv = 0, dep3 = 0, dep9 = 0, logement = 0;
   const catNow = new Map(), catBefore = new Map(), incomeBy = new Map();
-  const grp = (t) => { const c = ctx.catMap[`${t.activite}|${t.sens}|${t.categorie}`]; return c ? c.groupe : ''; };
   for (const t of ctx.data.tx) {
     if (t.activite !== 'Perso' || !closed(t)) continue;
     const m = t.date.slice(0, 7), v = t.montantEur;
     if (t.nature === 'Courant') {
       if (t.sens === 'Revenu') { rev += v; incomeBy.set(t.categorie, (incomeBy.get(t.categorie) || 0) + v); }
       else {
-        dep += v; if (grp(t) === 'Logement') logement += v;
+        dep += v; if (roleOf(t) === 'logement') logement += v;
         if (m >= from3) { dep3 += v; catNow.set(t.categorie, (catNow.get(t.categorie) || 0) + v); }
         else { dep9 += v; catBefore.set(t.categorie, (catBefore.get(t.categorie) || 0) + v); }
       }
@@ -430,11 +426,11 @@ function immoIndicators(ctx, o) {
       const v = toMadV(t) * w, sg = t.sens === 'Revenu' ? 1 : -1;
       treso += sg * v;
       if (t.date >= since && t.nature === 'Courant') { if (t.sens === 'Revenu') revC += v; else depC += v; }
-      if (t.date >= since && t.categorie === 'Loyer' && t.sens === 'Revenu') loy += v;
+      if (t.date >= since && roleOf(t) === 'loyer' && t.sens === 'Revenu') loy += v;
       if (t.nature === 'Investissement') cout += -sg * v;
-      if (t.categorie === 'Apport en capital' && t.sens === 'Revenu') apports += v;
-      if (t.categorie === 'Distribution aux associés' && t.sens === 'Dépense') retraits += v;
-      if (t.categorie === 'Prêt reçu') debt += v; else if (t.categorie === 'Remboursement prêt') debt -= v;
+      if (roleOf(t) === 'apport' && t.sens === 'Revenu') apports += v;
+      if (roleOf(t) === 'distribution' && t.sens === 'Dépense') retraits += v;
+      if (roleOf(t) === 'pret') debt += v; else if (roleOf(t) === 'remb_pret') debt -= v;
     }
   }
   // loyers encaissés sur 3 mois

@@ -1,5 +1,6 @@
 import { h, icon, eur, mad, num0, pct, monthsBetween, monthShort, monthLong, monthLabel, monthEnd, addMonths, fmtDate, sum, clear, CUR_CODES } from '../util.js';
-import { S, ops, upsert, del, todayMonth, emit, savePrefs, isMine, projetsVisibles, immoProjets, membershipOf, partOf, projetOfLot, assocOpts } from '../state.js';
+import { S, ops, upsert, del, todayMonth, emit, savePrefs, isMine, projetsVisibles, immoProjets, membershipOf, partOf, projetOfLot, assocOpts, ensureRoleCat } from '../state.js';
+import { roleOf } from '../roles.js';
 import { isSimple } from '../state.js';
 import { sb } from '../supa.js';
 import { txs, rentCell, tenancyFor, activeTenants, summarize } from '../calc.js';
@@ -36,7 +37,7 @@ const showOld = { v: false };
 
 // ---------- encaissement ----------
 function tenantChargesCollected(tenant, month) {
-  return S.data.tx.some((t) => t.activite === 'Immobilier' && t.categorie === 'Charges refacturées' && t.periode === month && (t.tiers === tenant.nom || t.lot === tenant.lot) && t.sens === 'Revenu');
+  return S.data.tx.some((t) => t.activite === 'Immobilier' && roleOf(t) === 'charges_refact' && t.periode === month && (t.tiers === tenant.nom || t.lot === tenant.lot) && t.sens === 'Revenu');
 }
 function rentTxs(tenant, month, loyer, charges, date) {
   const base = { activite: 'Immobilier', sens: 'Revenu', devise: 'MAD', date, periode: month, tiers: tenant.nom, lot: tenant.lot, nature: 'Courant', projetId: tenant.projetId || projetOfLot(tenant.lot) };
@@ -44,8 +45,10 @@ function rentTxs(tenant, month, loyer, charges, date) {
   // référence unique (anti-doublon entre appareils) ; un complément de loyer reçoit un suffixe
   const refs = new Set(S.data.tx.map((t) => t.ref));
   const ref = (p) => { let r = `${p}${tenant.id}:${month}`, n = 2; while (refs.has(r)) r = `${p}${tenant.id}:${month}:${n++}`; return r; };
-  if (loyer > 0) out.push(upsert('tx', { ...base, categorie: 'Loyer', libelle: `Loyer ${monthLong(month)} — ${tenant.nom}`, montant: loyer, ref: ref('LOY') }));
-  if (charges > 0) out.push(upsert('tx', { ...base, categorie: 'Charges refacturées', detail: 'Eau, électricité, ménage', libelle: `Charges ${monthLong(month)} — ${tenant.nom}`, montant: charges, ref: ref('CHG') }));
+  const L = ensureRoleCat('Immobilier', 'Revenu', 'loyer', { categorie: 'Loyer', groupe: 'Revenus', icone: '🏠', code: 'immo.rev.loyer' });
+  const C = ensureRoleCat('Immobilier', 'Revenu', 'charges_refact', { categorie: 'Charges refacturées', groupe: 'Revenus', icone: '💡', code: 'immo.rev.charges_refacturees' });
+  if (loyer > 0) out.push(...L.pre, upsert('tx', { ...base, categorie: L.cat.categorie, categorieCode: L.cat.code, libelle: `Loyer ${monthLong(month)} — ${tenant.nom}`, montant: loyer, ref: ref('LOY') }));
+  if (charges > 0) out.push(...C.pre, upsert('tx', { ...base, categorie: C.cat.categorie, categorieCode: C.cat.code, detail: 'Eau, électricité, ménage', libelle: `Charges ${monthLong(month)} — ${tenant.nom}`, montant: charges, ref: ref('CHG') }));
   return out;
 }
 export function openCollect(lot, month) {
@@ -146,8 +149,8 @@ export function render() {
   const P = curProjet(), ro = P && !isMine(P);
   const lots = scopeLots();
   const list = txs({ activity: 'Immobilier' }).filter((t) => inScope(t.projetId));
-  const loyers = sum(list.filter((t) => t.categorie === 'Loyer' && t.sens === 'Revenu'), madW);
-  const charges = sum(list.filter((t) => t.categorie === 'Charges refacturées' && t.sens === 'Revenu'), madW);
+  const loyers = sum(list.filter((t) => roleOf(t) === 'loyer' && t.sens === 'Revenu'), madW);
+  const charges = sum(list.filter((t) => roleOf(t) === 'charges_refact' && t.sens === 'Revenu'), madW);
   const revC = sum(list.filter((t) => t.nature === 'Courant' && t.sens === 'Revenu'), madW), depC = sum(list.filter((t) => t.nature === 'Courant' && t.sens === 'Dépense'), madW);
   const res = revC - depC;
   // occupation : aujourd'hui, et sur la période sélectionnée (jours-lots occupés / jours-lots disponibles)
@@ -223,9 +226,9 @@ export function render() {
   const all = S.data.tx.filter((t) => t.activite === 'Immobilier' && inScope(t.projetId));
   const invNet = sum(all.filter((t) => t.nature === 'Investissement'), (t) => (t.sens === 'Dépense' ? 1 : -1) * madW(t));
   const treso = sum(all, (t) => (t.sens === 'Revenu' ? 1 : -1) * madW(t));
-  const debt = sum(all.filter((t) => t.categorie === 'Prêt reçu'), madW) - sum(all.filter((t) => t.categorie === 'Remboursement prêt'), madW);
+  const debt = sum(all.filter((t) => roleOf(t) === 'pret'), madW) - sum(all.filter((t) => roleOf(t) === 'remb_pret'), madW);
   const since = addMonths(cur, -11) + '-01';
-  const loy12 = sum(all.filter((t) => t.categorie === 'Loyer' && t.sens === 'Revenu' && t.date >= since), madW);
+  const loy12 = sum(all.filter((t) => roleOf(t) === 'loyer' && t.sens === 'Revenu' && t.date >= since), madW);
   const stat = (l, v, s) => h('div', null, h('div', { class: 'muted', style: { fontSize: '12px', fontWeight: 650 } }, l), h('div', { class: 'num', style: { fontSize: '20px', fontWeight: 700 } }, v), s ? h('div', { class: 'muted num', style: { fontSize: '12px' } }, s) : null);
   const projCard = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Le projet en chiffres'), h('span', { class: 'sub' }, 'depuis l’acquisition')),
     h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '18px' } },
@@ -400,7 +403,7 @@ function projectCard(p) {
   const cur = todayMonth();
   const occ = lots.filter((l) => rentCell(l.nom, cur).tenant).length;
   const since = addMonths(cur, -11);
-  const loy12 = sum(S.data.tx.filter((t) => t.projetId === p.id && t.categorie === 'Loyer' && t.sens === 'Revenu' && t.date.slice(0, 7) >= since), madW);
+  const loy12 = sum(S.data.tx.filter((t) => t.projetId === p.id && roleOf(t) === 'loyer' && t.sens === 'Revenu' && t.date.slice(0, 7) >= since), madW);
   const invited = isMine(p) ? S.memberships.filter((x) => x.projet_id === p.id).length : 0;
   return h('div', { class: 'pcard', onClick: () => { S.immoProjet = p.id; savePrefs(); emit(); } },
     h('div', { class: 'split' }, h('b', null, p.nom), isMine(p) ? (invited ? h('span', { class: 'pill info' }, icon('user', 12), `${invited} invité${invited > 1 ? 's' : ''}`) : null) : h('span', { class: 'pill mute' }, 'partagé · lecture seule')),

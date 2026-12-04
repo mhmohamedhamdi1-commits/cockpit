@@ -72,7 +72,7 @@ async function deploySupabase() {
   const shared = path.join(ROOT, 'supabase/functions/_shared');
   fs.mkdirSync(shared, { recursive: true });
   for (const old of fs.readdirSync(shared)) fs.rmSync(path.join(shared, old), { force: true });   // copie propre : plus de modules supprimés de l'application
-  for (const f of ['core.js', 'util.js', 'schema.js']) fs.copyFileSync(path.join(ROOT, 'app/js', f), path.join(shared, f));
+  for (const f of ['core.js', 'util.js', 'schema.js', 'roles.js']) fs.copyFileSync(path.join(ROOT, 'app/js', f), path.join(shared, f));
   for (const fn of ['rappels', 'bourse']) {
     run('npx', ['supabase', 'functions', 'deploy', fn, '--project-ref', REF, '--no-verify-jwt', '--use-api', '--yes'], { SUPABASE_ACCESS_TOKEN: env.SUPABASE_ACCESS_TOKEN });
     log(`Fonction « ${fn} » déployée`);

@@ -5,14 +5,16 @@
 //     Dépense exceptionnelle, Résultat, Projets & Investissement, Impôts IR, CashFlow (formule Excel), Patrimoine, % Épargne.
 //   • reportImmo  : même présentation pour l'immobilier : Revenus, Dépenses d'exploitation, Résultat d'exploitation,
 //     Investissement, Financement, Trésorerie du projet, Taux d'occupation, % Marge.
-import { PNL_INVEST, PNL_IMPOTS_DEPUIS } from './core.js';
+import { PNL_IMPOTS_DEPUIS } from './core.js';
+import { roleOf } from './roles.js';
 
 const MS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const pad = (n) => String(n).padStart(2, '0');
 const monthEnd = (k) => { const d = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)); return `${k}-${pad(d.getUTCDate())}`; };
 const norm = (s) => String(s || '').trim().toLowerCase();
-const isImpot = (cat) => /^imp[oô]ts?\b/i.test(String(cat || '').trim());
-const isInvest = (cat) => PNL_INVEST.some((c) => norm(c) === norm(cat));
+// les lignes du rapport se définissent par le RÔLE de la catégorie (voir roles.js), jamais par son libellé
+const isImpot = (t) => roleOf(t) === 'impot';
+const isInvest = (t) => roleOf(t) === 'invest';
 
 // Colonnes du rapport pour une année
 export function columns(year, today) {
@@ -61,21 +63,9 @@ function groupRows(list, cols, groups, value, { cls = 'k-detail', parent = '', k
 // =====================================================================================
 // PERSO — même découpage que la feuille Reporting ; mêmes règles que le CashFlow (core.cashflowSeries)
 // =====================================================================================
-const REV_ROWS = [
-  ['Revenu entreprise', ['salaire & primes', 'salaire', 'revenu entreprise']],
-  ['Revenu immobilier', ['revenu immobilier', 'distribution amal 1', 'loyer perçu']],
-  ['Revenu boursier', ['revenu boursier', 'dividendes']],
-  ['Revenu Football', ['football']],
-  ['e-commerce', ['e-commerce', 'ecommerce']],
-];
-const DEP_COURANTE = [
-  ['Logement', ['logement']], ['Mobilité', ['mobilité']], ['Alimentation & Restauration', ['alimentation', 'alimentation & restauration']],
-  ['Santé & Bien-être', ['santé & bien-être']], ['Shopping & Loisirs', ['shopping & loisirs']], ['Télécoms & abonnements', ['télécoms & abonnements']],
-  ['Cadeaux', ['cadeaux & dons', 'cadeaux']], ['Impôts & frais administratifs', ['impôts & frais admin', 'impôts & frais administratifs']],
-];
-const DEP_EXCEPT = [['Voyages', ['voyages']], ['Événements exceptionnels', ['exceptionnel', 'équipement', 'événements exceptionnels']]];
+const REV_ROWS = [['Revenu entreprise', 'rev_travail'], ['Revenu immobilier', 'rev_immo'], ['Revenu boursier', 'rev_bourse'], ['Revenu Football', 'rev_football'], ['e-commerce', 'rev_ecommerce']];
 
-// ctx = { tx (Perso, montantEur), groupOf(t), today, year, patrimoineAt(date) }
+// ctx = { tx (Perso, montantEur), groupOf(t), categories (facultatif : lignes d'investissement même à zéro), today, year, patrimoineAt(date) }
 export function reportPerso(ctx) {
   const { today, year } = ctx;
   const cols = columns(year, today);
@@ -83,29 +73,31 @@ export function reportPerso(ctx) {
   const eurV = (t) => Number(t.montantEur) || 0;
   const rev = tx.filter((t) => t.sens === 'Revenu');
   const dep = tx.filter((t) => t.sens === 'Dépense');
-  const depC = dep.filter((t) => !isInvest(t.categorie) && !isImpot(t.categorie));
-  const g = (t) => norm(ctx.groupOf(t));
+  const depC = dep.filter((t) => !isInvest(t) && !isImpot(t));
+  const grp = (t) => ctx.groupOf(t) || 'Autres';   // groupe d'affichage de la catégorie (libellé libre : ne sert qu'à regrouper les lignes)
   const uc = (l) => [...new Set(l.map((t) => t.categorie))];   // catégories d'une liste (détail au clic)
 
-  // revenus : lignes de la feuille, le reste dans « Autres »
-  const known = new Set(REV_ROWS.flatMap(([, cats]) => cats));
-  const revGroups = [...REV_ROWS.map(([label, cats]) => ({ label, match: (t) => cats.includes(norm(t.categorie)) })), { label: 'Autres', match: (t) => !known.has(norm(t.categorie)) }];
+  // revenus : une ligne par rôle de revenu, le reste dans « Autres »
+  const revRoles = new Set(REV_ROWS.map(([, r]) => r));
+  const revGroups = [...REV_ROWS.map(([label, role]) => ({ label, match: (t) => roleOf(t) === role })), { label: 'Autres', match: (t) => !revRoles.has(roleOf(t)) }];
   const revRows = groupRows(rev, cols, revGroups, eurV, { parent: 'rev:', kind: 'rev' });
   const revTot = sumBy(rev, cols, eurV);
 
-  const exceptG = new Set(DEP_EXCEPT.flatMap(([, gs]) => gs));
-  const courG = new Set(DEP_COURANTE.flatMap(([, gs]) => gs));
-  const courante = depC.filter((t) => !exceptG.has(g(t)));
-  const except = depC.filter((t) => exceptG.has(g(t)));
-  const courRows = groupRows(courante, cols, [...DEP_COURANTE.map(([label, gs]) => ({ label, match: (t) => gs.includes(g(t)) })), { label: 'Autres', match: (t) => !courG.has(g(t)) }], eurV, { parent: 'dc:', cls: 'k-detail k-dc', kind: 'dep' });
-  const excRows = groupRows(except, cols, DEP_EXCEPT.map(([label, gs]) => ({ label, match: (t) => gs.includes(g(t)) })), eurV, { parent: 'de:', cls: 'k-detail k-dc', kind: 'dep' });
+  // dépenses : « exceptionnelles » = catégories de rôle exceptionnel ; chaque groupe de catégories forme une ligne, classées par montant de l'année
+  const courante = depC.filter((t) => roleOf(t) !== 'exceptionnel');
+  const except = depC.filter((t) => roleOf(t) === 'exceptionnel');
+  const byGroup = (list) => [...new Set(list.map(grp))].map((label) => ({ label, match: (t) => grp(t) === label, tot: Math.abs(sumBy(list.filter((t) => grp(t) === label), cols, eurV)[`Y${year}`] || 0) }))
+    .sort((a, b) => b.tot - a.tot || a.label.localeCompare(b.label, 'fr'));
+  const courRows = groupRows(courante, cols, byGroup(courante), eurV, { parent: 'dc:', cls: 'k-detail k-dc', kind: 'dep' });
+  const excRows = groupRows(except, cols, byGroup(except), eurV, { parent: 'de:', cls: 'k-detail k-dc', kind: 'dep' });
   const courTot = sumBy(courante, cols, eurV), excTot = sumBy(except, cols, eurV), depTot = addV(cols, courTot, excTot);
   const resultat = subV(cols, revTot, depTot);
 
-  const inv = dep.filter((t) => isInvest(t.categorie));
-  const invRows = PNL_INVEST.map((c) => ({ id: 'inv:' + c, label: c, values: sumBy(inv.filter((t) => norm(t.categorie) === norm(c)), cols, eurV), cls: 'k-detail', kind: 'inv', cats: [c] }));
+  const inv = dep.filter((t) => isInvest(t));
+  const invLabels = [...new Set([...(ctx.categories || []).filter((c) => c.activite === 'Perso' && c.sens === 'Dépense' && c.role === 'invest' && !c.deleted_at).map((c) => c.categorie), ...inv.map((t) => t.categorie)])];
+  const invRows = invLabels.map((c) => ({ id: 'inv:' + c, label: c, values: sumBy(inv.filter((t) => t.categorie === c), cols, eurV), cls: 'k-detail', kind: 'inv', cats: [c] }));
   const invTot = sumBy(inv, cols, eurV);
-  const impTot = sumBy(dep.filter((t) => isImpot(t.categorie) && t.date.slice(0, 7) >= PNL_IMPOTS_DEPUIS), cols, eurV);
+  const impTot = sumBy(dep.filter((t) => isImpot(t) && t.date.slice(0, 7) >= PNL_IMPOTS_DEPUIS), cols, eurV);
 
   // CashFlow (formule de la feuille) : cumul depuis le 1er mois de (revenus − dépenses − projets & investissement − impôts)
   const months = [...new Set(tx.map((t) => t.date.slice(0, 7)))].sort();
@@ -114,7 +106,7 @@ export function reportPerso(ctx) {
   for (const t of tx) {
     const k = t.date.slice(0, 7), v = eurV(t);
     let d = 0;
-    if (t.sens === 'Revenu') d = v; else if (isImpot(t.categorie)) d = k >= PNL_IMPOTS_DEPUIS ? -v : 0; else d = -v;
+    if (t.sens === 'Revenu') d = v; else if (isImpot(t)) d = k >= PNL_IMPOTS_DEPUIS ? -v : 0; else d = -v;
     monthlyNet[k] = (monthlyNet[k] || 0) + d;
   }
   const cashAt = (k) => {   // cashflow à la fin du mois k

@@ -5,6 +5,7 @@
 // Format : lignes « base de données » (colonnes snake_case) prêtes à servir par une fausse API Supabase.
 import fs from 'node:fs';
 import path from 'node:path';
+import { baseCode, defaultRole } from '../app/js/roles.js';
 
 export const UID = '2b2c1079-0000-4000-8000-000000000001';
 export const PROJET_IMMO = 'dce766d6-a5f2-48ee-b919-6d283c0babbf';
@@ -75,7 +76,10 @@ export function buildMockDb({ withBackup = true } = {}) {
     if (+m.slice(5) % 3 === 0) add({ date: `${m}-10`, sens: 'Dépense', categorie: 'La bourse', libelle: 'Virement courtier', montant: 500, nature: 'Investissement' });
   }
   db.recurring = []; db.categories = []; db.params = [];
-  for (const [a, s, g, n, items] of CATS) for (const it of items) { const [icone, categorie] = it.split('|'); db.categories.push(row({ activite: a, sens: s, groupe: g, nature: n, icone, categorie })); }
+  for (const [a, s, g, n, items] of CATS) for (const it of items) { const [icone, categorie] = it.split('|'); db.categories.push(row({ activite: a, sens: s, groupe: g, nature: n, icone, categorie, code: baseCode(a, s, categorie), role: defaultRole(a, s, categorie, g) })); }
+  // comme le serveur : chaque opération est liée à sa catégorie par code
+  const codeOfKey = Object.fromEntries(db.categories.map((c) => [`${c.activite}|${c.sens}|${c.categorie}`, c.code]));
+  for (const t of db.tx) t.categorie_code = codeOfKey[`${t.activite}|${t.sens}|${t.categorie}`] || null;
   for (const [cle, valeur] of Object.entries(PARAMS)) db.params.push(row({ cle, valeur, libelle: '' }));
   db.accounts = [row({ nom: 'Compte principal', devise: 'EUR', dispo: 'Oui', ordre: 1 }), row({ nom: 'Livret A', devise: 'EUR', dispo: 'Oui', ordre: 2 }), row({ nom: 'Compte Maroc', devise: 'MAD', dispo: 'Non', ordre: 3 })];
   db.snapshots = [];

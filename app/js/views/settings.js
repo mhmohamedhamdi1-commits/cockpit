@@ -3,6 +3,7 @@ import { notifVisible, isPerso } from '../edition.js';
 import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit, isSimple } from '../state.js';
 import { modal, field, select, confirmBox, segmented, toast, empty } from '../ui.js';
 import { appearanceBlock } from '../theme.js';
+import { rolesFor, roleLabel, ROLE_BY_ID } from '../roles.js';
 import { sb, isIOS, isStandalone } from '../supa.js';
 import { listFactors, addFactor, verifyFactor, removeFactor, changePassword, logout } from '../auth.js';
 import { exportExcel, importExcel, listRestorePoints, createRestorePoint, backToPoint, openHistory, backupsEnabled, listBackups, downloadBackup, restoreBackup } from '../data.js';
@@ -33,18 +34,34 @@ function openCategory(c = {}) {
   const editing = !!c.categorie;
   const act = select(['Perso', 'Immobilier'], c.activite || 'Perso', editing ? { disabled: true } : {});
   const sens = select(['Dépense', 'Revenu'], c.sens || 'Dépense', editing ? { disabled: true } : {});
-  const nom = h('input', { type: 'text', value: c.categorie || '', disabled: editing });
+  const nom = h('input', { type: 'text', value: c.categorie || '' });
   const grp = h('input', { type: 'text', value: c.groupe || '', list: 'grp-list', placeholder: 'ex. Logement, Charges…' });
   const dl = h('datalist', { id: 'grp-list' }, [...new Set(S.data.categories.map((x) => x.groupe))].map((g) => h('option', { value: g })));
   const nat = select([{ value: 'Courant', label: 'Courant — compte dans le résultat' }, { value: 'Investissement', label: 'Investissement — hors résultat' }, { value: 'Financement', label: 'Financement — hors résultat' }], c.nature || 'Courant');
   const ic = h('input', { type: 'text', value: c.icone || '', maxlength: 4, placeholder: '🛒', style: { maxWidth: '90px' } });
-  const used = editing ? S.data.tx.filter((t) => t.activite === c.activite && t.sens === c.sens && t.categorie === c.categorie).length : 0;
+  const used = editing ? S.data.tx.filter((t) => (c.code ? t.categorieCode === c.code : t.activite === c.activite && t.sens === c.sens && t.categorie === c.categorie)).length : 0;
+  // rôle : à quoi sert la catégorie dans les calculs (les libellés peuvent changer sans effet sur eux)
+  const roleSel = h('select');
+  const fillRoles = () => {
+    clear(roleSel);
+    const list = rolesFor(act.value, sens.value);
+    roleSel.append(h('option', { value: '' }, 'Aucun (catégorie ordinaire)'), ...list.map((r) => h('option', { value: r.id, selected: r.id === c.role }, r.label)));
+    roleSel.value = list.some((r) => r.id === c.role) ? c.role : '';
+  };
+  const roleHelp = h('div', { class: 'note' });
+  const showHelp = () => { const r = ROLE_BY_ID[roleSel.value]; const other = r && S.data.categories.find((x) => x.role === r.id && x.activite === act.value && x.code !== c.code && !x.deleted_at); roleHelp.textContent = r ? `${r.help}.${other ? ` Déjà utilisé par « ${other.categorie} » : les deux comptent.` : ''}` : 'Sans rôle, la catégorie compte comme une opération ordinaire.'; };
+  act.addEventListener('change', () => { fillRoles(); showHelp(); }); sens.addEventListener('change', () => { fillRoles(); showHelp(); }); roleSel.addEventListener('change', showHelp);
+  fillRoles(); showHelp();
   const m = modal({ title: editing ? `Catégorie « ${c.categorie} »` : 'Nouvelle catégorie', width: 560,
-    body: [h('div', { class: 'grid2' }, field('Activité', act), field('Sens', sens)), field('Nom', nom, editing ? 'Le nom ne peut pas être changé (il est lié aux opérations existantes).' : null), dl,
-      h('div', { class: 'grid2' }, field('Groupe', grp), field('Icône (emoji)', ic)), field('Nature par défaut', nat)],
-    footer: [editing ? h('button', { class: 'btn danger', onClick: async () => { if (await confirmBox(used ? `${used} opération(s) utilisent cette catégorie : elles restent mais n’auront plus de bouton dédié.` : 'Supprimer cette catégorie ?', { ok: 'Supprimer', danger: true })) { if (await ops([{ e: 'category', op: 'delete', item: c }], 'Catégorie supprimée')) m.close(); } } }, icon('trash', 15), 'Supprimer') : null,
+    body: [h('div', { class: 'grid2' }, field('Activité', act), field('Sens', sens)), field('Nom', nom, editing ? 'Tu peux renommer : toutes les opérations liées suivent (le lien se fait par code interne, rien ne se perd).' : null), dl,
+      h('div', { class: 'grid2' }, field('Groupe', grp), field('Icône (emoji)', ic)), field('Nature par défaut', nat), field('Rôle dans les calculs', roleSel), roleHelp],
+    footer: [editing ? h('button', { class: 'btn danger', onClick: async () => { if (await confirmBox(used ? `${used} opération(s) utilisent cette catégorie : elles restent mais n’auront plus de bouton dédié.` : 'Supprimer cette catégorie ?', { ok: 'Supprimer', danger: true })) { if (await ops([{ e: 'category', op: 'delete', item: { id: c.id, code: c.code, activite: c.activite, sens: c.sens, categorie: c.categorie } }], 'Catégorie supprimée')) m.close(); } } }, icon('trash', 15), 'Supprimer') : null,
       h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'),
-      h('button', { class: 'btn primary lg', onClick: async () => { if (!nom.value.trim()) return toast('Nom obligatoire', 'error'); if (await ops([{ e: 'category', op: 'upsert', item: { activite: act.value, sens: sens.value, categorie: nom.value.trim(), groupe: grp.value.trim() || 'Autres', nature: nat.value, icone: ic.value.trim() || '•' } }], 'Catégorie enregistrée')) m.close(); } }, 'Enregistrer')] });
+      h('button', { class: 'btn primary lg', onClick: async () => {
+        if (!nom.value.trim()) return toast('Nom obligatoire', 'error');
+        const item = { ...(editing ? { id: c.id, code: c.code } : {}), activite: act.value, sens: sens.value, categorie: nom.value.trim(), groupe: grp.value.trim() || 'Autres', nature: nat.value, icone: ic.value.trim() || '•', role: roleSel.value };
+        if (await ops([{ e: 'category', op: 'upsert', item }], editing && item.categorie !== c.categorie ? 'Catégorie renommée' : 'Catégorie enregistrée')) m.close();
+      } }, 'Enregistrer')] });
 }
 
 // ---------- Mes objectifs (Finance) : budget de dépenses, objectif d'épargne, type de graphique de l'accueil ----------
@@ -74,7 +91,7 @@ export function render() {
   }
   const catCard = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Catégories'), h('span', { class: 'sub' }, 'les boutons de la saisie rapide'), h('div', { class: 'right' }, h('button', { class: 'btn sm', onClick: () => openCategory() }, icon('plus', 15), 'Catégorie'))),
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } }, groups.map(([act, sens, cs]) => h('div', null, h('div', { class: 'grp' }, h('i', { class: 'adot ' + act }), `${act} · ${sens === 'Dépense' ? 'Dépenses' : 'Revenus'}`),
-      h('div', { class: 'catgrid' }, cs.map((c) => h('button', { class: 'cat', title: `${c.groupe} · ${c.nature}`, onClick: () => openCategory(c) }, h('span', { class: 'em' }, c.icone), c.categorie, c.nature !== 'Courant' ? h('span', { class: 'pill mute' }, c.nature) : null)))))));
+      h('div', { class: 'catgrid' }, cs.map((c) => h('button', { class: 'cat', title: `${c.groupe} · ${c.nature}${c.role ? ' · rôle : ' + roleLabel(c.role) : ''}`, onClick: () => openCategory(c) }, h('span', { class: 'em' }, c.icone), c.categorie, c.nature !== 'Courant' ? h('span', { class: 'pill mute' }, c.nature) : null)))))));
   const pname = (id) => ((S.data.projets || []).find((p) => p.id === id) || {}).nom || '— sans projet —';
   const lotCard = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Lots immobiliers'), h('span', { class: 'sub' }, 'regroupés par projet (Immobilier)'), h('div', { class: 'right' }, h('button', { class: 'btn sm', onClick: () => openLot() }, icon('plus', 15), 'Lot'))),
     h('table', { class: 'tbl' }, h('tbody', null, S.lots.filter(isMine).map((l) => h('tr', { class: 'click', onClick: () => openLot(l) }, h('td', null, l.code), h('td', null, l.nom, h('span', { class: 'sub' }, pname(l.projetId))), h('td', { class: 'r num muted' }, l.loyer ? `${l.loyer} MAD` : ''))))));

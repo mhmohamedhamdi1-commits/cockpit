@@ -3,6 +3,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { defaultRole, catSlug } from '../app/js/roles.js';
 
 const A = '66666666-6666-4666-8666-666666666666';
 const B = '77777777-7777-4777-8777-777777777777';
@@ -136,4 +137,19 @@ test('rejeu des migrations : codes et rôles conservés, rien n\'est ré-écras�
   for (const f of FILES) await db.exec(mig(f));
   assert.equal(await snap(), s1);
   assert.equal((await q(`select count(*)::int n from tx where categorie_code is null and deleted_at is null and libelle <> 'ancien libellé'`))[0].n, 0);
+});
+
+test('cohérence JS ↔ SQL : rôle par défaut et slug identiques', async () => {
+  await db.exec('reset role');
+  const cases = [['Perso', 'Dépense', 'La bourse', ''], ['Perso', 'Dépense', 'eCommerce', ''], ['Perso', 'Dépense', 'Impôts', ''], ['Perso', 'Dépense', 'Impôt sur le revenu', ''], ['Perso', 'Dépense', 'Impossible', ''],
+    ['Perso', 'Dépense', 'Loyer', 'Logement'], ['Perso', 'Dépense', 'Voyages', 'Voyages'], ['Perso', 'Dépense', 'Téléphone', 'Équipement'], ['Perso', 'Revenu', 'Salaire & primes', 'Revenus'],
+    ['Perso', 'Revenu', 'Distribution Amal 1', 'Revenus'], ['Perso', 'Revenu', 'Football', 'Revenus'], ['Perso', 'Revenu', 'Dividendes', 'Revenus'], ['Perso', 'Dépense', 'Ajustement de trésorerie', 'Autres'],
+    ['Immobilier', 'Revenu', 'Loyer', 'Revenus'], ['Immobilier', 'Dépense', 'Loyer', 'Exploitation'], ['Immobilier', 'Dépense', 'Eau & électricité', 'Exploitation'], ['Immobilier', 'Revenu', 'Prêt reçu', 'Financement'],
+    ['Immobilier', 'Dépense', 'Remboursement prêt', 'Financement'], ['Immobilier', 'Dépense', 'Distribution aux associés', 'Financement'], ['Immobilier', 'Revenu', 'Apport en capital', 'Financement'],
+    ['Immobilier', 'Revenu', 'Caution reçue', 'Financement'], ['Immobilier', 'Dépense', 'Restitution caution', 'Financement'], ['Perso', 'Dépense', 'Courses', 'Alimentation']];
+  for (const [a, s, l, g] of cases) {
+    const sqlRole = (await q('select public.ck_default_role($1, $2, $3, $4) r', [a, s, l, g]))[0].r || '';
+    assert.equal(sqlRole, defaultRole(a, s, l, g), `${a}/${s}/${l}`);
+  }
+  for (const l of ['Eau & électricité', 'Cœur d\'été', 'Impôts & frais admin', 'Ça va ?', '  Espaces  ']) assert.equal((await q('select public.ck_slug($1) r', [l]))[0].r, catSlug(l), l);
 });

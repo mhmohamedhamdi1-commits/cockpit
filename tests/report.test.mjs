@@ -4,9 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { columns, reportPerso, reportImmo } from '../app/js/report.js';
 import { cashflowSeries } from '../app/js/core.js';
+import { defaultRole } from '../app/js/roles.js';
 
-const T = (date, sens, categorie, montantEur, extra = {}) => ({ date, activite: 'Perso', sens, categorie, montantEur, nature: 'Courant', ...extra });
 const GROUPS = { Loyer: 'Logement', Courses: 'Alimentation', Restaurant: 'Alimentation', Voyages: 'Voyages', Meubles: 'Exceptionnel', Téléphone: 'Équipement', Mobile: 'Télécoms & abonnements', 'La bourse': 'Investissements', Immobilier: 'Investissements', Impôts: 'Impôts & frais admin', Divers: 'Autres', Inconnue: 'Groupe inconnu' };
+// le rôle de chaque catégorie est celui qu'elle reçoit à la création (voir roles.js) ; le Reporting ne regarde que le rôle
+const T = (date, sens, categorie, montantEur, extra = {}) => ({ date, activite: 'Perso', sens, categorie, montantEur, nature: 'Courant', role: defaultRole('Perso', sens, categorie, GROUPS[categorie] || ''), ...extra });
 const tx = [
   T('2025-11-27', 'Revenu', 'Salaire & primes', 4000), T('2025-12-05', 'Dépense', 'Loyer', 1100),
   T('2026-01-27', 'Revenu', 'Salaire & primes', 4700), T('2026-01-10', 'Dépense', 'Loyer', 1150), T('2026-01-12', 'Dépense', 'Courses', 300), T('2026-01-15', 'Dépense', 'Restaurant', 80),
@@ -37,10 +39,11 @@ test('perso : lignes de la feuille (revenus, dépense courante / exceptionnelle,
   assert.equal(v('revenu', 'Y2026'), 4700 * 2 + 120 + 1000 + 60 + 15);
   assert.equal(v('revenu', 'Y2025'), 4000);
   assert.equal(v('dc:Logement', '2026-02'), 1150);
-  assert.equal(v('dc:Alimentation & Restauration', '2026-01'), 380);
-  assert.equal(v('dc:Autres', '2026-02'), 7, 'groupe inconnu → Autres');
+  assert.equal(v('dc:Alimentation', '2026-01'), 380);
+  assert.equal(v('dc:Groupe inconnu', '2026-02'), 7, 'un groupe quelconque forme sa propre ligne');
   assert.equal(v('de:Voyages', '2026-02'), 900);
-  assert.equal(v('de:Événements exceptionnels', '2026-02'), 1000, 'Exceptionnel + Équipement');
+  assert.equal(v('de:Exceptionnel', '2026-02'), 400);
+  assert.equal(v('de:Équipement', '2026-02'), 600);
   assert.equal(v('depc', '2026-02'), 1150 + 20 + 7);
   assert.equal(v('depe', '2026-02'), 1900);
   assert.equal(v('dept', '2026-02'), 1177 + 1900);
@@ -50,7 +53,7 @@ test('perso : lignes de la feuille (revenus, dépense courante / exceptionnelle,
   assert.equal(v('imp', '2026-02'), 500);
   assert.ok(Math.abs(v('ep', '2026-02') - (5820 - 3077) / 5820) < 1e-9);
   assert.equal(v('revenu', '2026-02') - 999 < 6000, true, 'l’immobilier n’entre pas dans le perso');
-  assert.ok(row(r, 'dc:Alimentation & Restauration').expandable && row(r, 'dc:Alimentation & Restauration/Courses').parent === 'dc:Alimentation & Restauration');
+  assert.ok(row(r, 'dc:Alimentation').expandable && row(r, 'dc:Alimentation/Courses').parent === 'dc:Alimentation');
 });
 
 test('perso : CashFlow = formule de la feuille (identique à cashflowSeries) ; un ajustement de trésorerie est une vraie opération', () => {
@@ -82,4 +85,13 @@ test('immobilier : revenus / exploitation / résultat, investissement et finance
   assert.equal(row(r, 'rev:Loyer').values.Y2026, 1000);
   assert.ok(r.rows.findIndex((x) => x.id === 'rev:Loyer') < r.rows.findIndex((x) => x.id === 'rev:Charges refacturées'), 'catégories triées par montant');
   assert.ok(!r.rows.some((x) => x.parent === undefined && x.cls === 'k-detail' && Object.values(x.values).every((y) => !y)), 'aucune ligne de détail vide');
+});
+
+test('perso : les lignes dépendent du RÔLE, pas du libellé (renommer « Loyer », « La bourse », « Impôts » ne change rien)', () => {
+  const rename = { Loyer: 'Logement mensuel', 'La bourse': 'Mes placements', 'Impôts': 'Fisc', 'Salaire & primes': 'Paie', Voyages: 'Vacances' };
+  const tx2 = tx.map((t) => (rename[t.categorie] ? { ...t, categorie: rename[t.categorie] } : t));   // même rôle, nouveau libellé
+  const a = reportPerso(ctx), b = reportPerso({ ...ctx, tx: tx2, groupOf: (t) => GROUPS[Object.keys(rename).find((k) => rename[k] === t.categorie) || t.categorie] || 'Autres' });
+  for (const id of ['revenu', 'depc', 'depe', 'dept', 'res', 'inv', 'imp', 'cf']) assert.deepEqual(b.rows.find((r) => r.id === id).values, a.rows.find((r) => r.id === id).values, id);
+  assert.equal(b.rows.find((r) => r.id === 'rev:Revenu entreprise').values['2026-01'], 4700, 'le revenu du travail reste rattaché à sa ligne');
+  assert.ok(b.rows.some((r) => r.id === 'inv:Mes placements'), 'la ligne d’investissement porte le nouveau libellé');
 });

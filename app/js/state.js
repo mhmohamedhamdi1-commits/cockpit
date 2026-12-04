@@ -64,14 +64,16 @@ function rebuild() {
 }
 const persist = debounce(() => {
   const dump = {}; for (const t of TABLES) dump[t.key] = [...rows[t.key].values()];
-  idbSet('data', { rows: dump, watermark, user: S.user && S.user.id, memberships: S.memberships, sharedKnown }).catch(() => {});
+  idbSet('data', { v: CACHE_V, rows: dump, watermark, user: S.user && S.user.id, memberships: S.memberships, sharedKnown }).catch(() => {});
 }, 400);
+// Version du cache local : à incrémenter quand le format des lignes change (force un rechargement complet depuis le serveur)
+const CACHE_V = 2;
 const persistOutbox = () => idbSet('outbox', outbox).catch(() => {});
 
 export async function loadCache(userId) {
   const c = await idbGet('data').catch(() => null);
   outbox = (await idbGet('outbox').catch(() => null)) || [];
-  if (!c || (userId && c.user && c.user !== userId)) return false;
+  if (!c || c.v !== CACHE_V || (userId && c.user && c.user !== userId)) return false;   // cache d'une ancienne version (sans codes de catégories) : rechargement complet
   for (const t of TABLES) { rows[t.key].clear(); for (const r of c.rows[t.key] || []) rows[t.key].set(r.id, r); }
   watermark = c.watermark;
   S.memberships = c.memberships || [];
@@ -291,8 +293,15 @@ function applyLocal(batch) {
       continue;
     }
     if (o.e === 'category') {
-      const m = rows.categories; const cur = [...m.values()].find((c) => c.activite === o.item.activite && c.sens === o.item.sens && c.categorie === o.item.categorie);
-      if (o.op === 'delete') { if (cur) m.delete(cur.id); } else m.set(cur ? cur.id : 'local-' + uuid(), { groupe: 'Autres', nature: 'Courant', icone: '•', ...cur, ...o.item, _pending: true });
+      const m = rows.categories, it = o.item;
+      const cur = [...m.values()].find((c) => (it.id && c.id === it.id) || (it.code && c.code === it.code) || (c.activite === it.activite && c.sens === it.sens && c.categorie === it.categorie));
+      if (o.op === 'delete') { if (cur) m.delete(cur.id); continue; }
+      const next = { groupe: 'Autres', nature: 'Courant', icone: '•', role: '', code: '', ...cur, ...it, _pending: true };
+      if (cur) next.code = cur.code;   // le code ne change jamais ; le serveur en génère un pour une nouvelle catégorie
+      m.set(cur ? cur.id : 'local-' + uuid(), next);
+      if (cur && cur.code && it.categorie && it.categorie !== cur.categorie) {   // renommage : le libellé suit sur les lignes liées (comme la cascade serveur)
+        for (const k of ['tx', 'recurring', 'import_lignes']) for (const r of rows[k].values()) if (r.categorieCode === cur.code) r.categorie = it.categorie;
+      }
       continue;
     }
     const def = BY_ENTITY[o.e], m = rows[def.key];
@@ -445,4 +454,11 @@ export function partLabel(projetId) {
 }
 // Options pour les calculs d'associés d'un projet immobilier
 export const assocOpts = (p) => ({ memberships: S.memberships, ownerName: S.P.nom, amOwner: isMine(p) });
+// Catégorie portant un rôle (voir roles.js). Si elle n'existe pas (rôle retiré, compte neuf), renvoie aussi l'opération qui la crée avec ses valeurs par défaut.
+export function ensureRoleCat(activite, sens, role, def) {
+  const cat = S.data.categories.find((c) => c.activite === activite && c.sens === sens && c.role === role) || S.data.categories.find((c) => c.activite === activite && c.sens === sens && c.code === def.code);
+  if (cat) return { cat, pre: [] };
+  const item = { activite, sens, categorie: def.categorie, groupe: def.groupe || 'Autres', nature: def.nature || 'Courant', icone: def.icone || '•', code: def.code, role };
+  return { cat: item, pre: [{ e: 'category', op: 'upsert', item }] };
+}
 export const projetOfLot = (lotNom) => { const l = S.data.lots.find((x) => x.nom === lotNom && isMine(x)) || S.data.lots.find((x) => x.nom === lotNom); return l ? l.projetId : ''; };

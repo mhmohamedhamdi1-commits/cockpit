@@ -58,6 +58,12 @@ export function defaultRole(activite, sens, label, groupe = '') {
   return '';
 }
 
+// Code d'une catégorie de base à partir de son libellé d'origine (même règle que ck_slug / le déclencheur SQL ck_cat_code) : sert à désigner
+// les catégories de base PAR CODE (classement automatique des relevés, données de test) sans dépendre de leur libellé actuel.
+export const catSlug = (p) => (String(p).toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[àâäáãå]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[íìîï]/g, 'i').replace(/[óòôöõ]/g, 'o').replace(/[úùûü]/g, 'u')
+  .replace(/ç/g, 'c').replace(/ñ/g, 'n').replace(/[ÿý]/g, 'y').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')) || 'cat';
+export const baseCode = (activite, sens, label) => `${activite === 'Immobilier' ? 'immo' : 'perso'}.${sens === 'Revenu' ? 'rev' : 'dep'}.${catSlug(label)}`;
+
 // Pose t.role (rôle de la catégorie de l'opération) sur les opérations, récurrents et lignes importées, et normalise cat.role ('' = aucun).
 // Le lien se fait par CODE ; une ligne ancienne sans code retombe sur (activité, sens, libellé). Appelée par core.buildIndex à chaque reconstruction.
 export function annotateRoles(data) {

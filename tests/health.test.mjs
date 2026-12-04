@@ -75,7 +75,7 @@ test('rappel facture d\'électricité : du 1 au 3, jusqu\'à saisie du paiement,
 });
 
 test('cashflow : formule du classeur (Résultat − Projets & Investissement + cashflow précédent − Impôts dès 2023), cumul depuis le 1er mois', () => {
-  const t = (date, sens, categorie, v) => ({ date, sens, categorie, montantEur: v });
+  const t = (date, sens, categorie, v) => ({ date, activite: 'Perso', sens, categorie, montantEur: v });
   const ser = core.cashflowSeries([
     t('2022-01-05', 'Revenu', 'Salaire & primes', 3000), t('2022-01-10', 'Dépense', 'Courses', 500), t('2022-01-20', 'Dépense', 'La bourse', 1000), t('2022-01-25', 'Dépense', 'Impôts', 200),   // 2022 : impôts non déduits (comme l'Excel)
     t('2022-03-05', 'Revenu', 'Salaire & primes', 3000),                                                                                                                                         // février 2022 sans opération : le cashflow est reporté
@@ -96,7 +96,7 @@ test('cashflow : somme des résultats des mois précédents + résultat du mois 
     const snap = (date, compte, v) => ({ ...d.snapshots[0], id: crypto.randomUUID(), date, compte, solde: v, solde_eur: v, devise: 'EUR' });
     d.snapshots = [snap('2026-09-30', 'Courant', 99999), snap('2026-11-28', 'Courant', releveNov), snap('2026-11-28', 'Caution', 1200), snap('2026-11-28', 'Résidence Test', 50000)];
     const base = d.tx.find((x) => x.activite === 'Perso');
-    const tx = (date, sens, categorie, m) => ({ ...base, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite: 'Perso', sens, nature: 'Courant', categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
+    const tx = (date, sens, categorie, m) => ({ ...base, categorie_code: null, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite: 'Perso', sens, nature: 'Courant', categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
     d.tx = [tx('2026-10-05', 'Revenu', 'Salaire & primes', 5000), tx('2026-10-08', 'Dépense', 'Courses', 1000), tx('2026-11-05', 'Revenu', 'Salaire & primes', 3000), tx('2026-11-10', 'Dépense', 'Courses', 800),
       tx('2026-11-12', 'Dépense', 'La bourse', 500), tx('2026-11-15', 'Dépense', 'Impôts', 100), ...extra.map((e) => tx(...e))];
     return ctxFrom(d, today);
@@ -135,11 +135,11 @@ test('ajustement de trésorerie : une vraie opération (revenu ou dépense) dat�
   d.accounts = [{ ...d.accounts[0], nom: 'Courant', dispo: 'Oui' }];
   d.snapshots = [{ ...d.snapshots[0], id: crypto.randomUUID(), date: '2026-11-28', compte: 'Courant', solde: 2059.06, solde_eur: 2059.06, devise: 'EUR' }];
   const base = d.tx.find((x) => x.activite === 'Perso');
-  const T = (date, sens, categorie, m) => ({ ...base, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite: 'Perso', sens, categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, nature: 'Courant', projet_id: null });
+  const T = (date, sens, categorie, m) => ({ ...base, categorie_code: null, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite: 'Perso', sens, categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, nature: 'Courant', projet_id: null });
   d.tx = [T('2026-11-05', 'Revenu', 'Salaire & primes', 1000)];
   const sans = core.cashflowCalc(ctxFrom(d, '2026-11-28'));
   assert.equal(sans.diff, 1059.06);
-  d.tx.push(T('2026-11-28', 'Revenu', core.CASH_AJUST_CAT, 1059.06));
+  d.tx.push(T('2026-11-28', 'Revenu', 'Ajustement de trésorerie', 1059.06));
   const avec = core.cashflowCalc(ctxFrom(d, '2026-11-28'));
   assert.equal(avec.value, 2059.06); assert.equal(avec.diff, 0);
   // une dépense oubliée retrouvée ensuite : la différence réapparaît, sans alerte

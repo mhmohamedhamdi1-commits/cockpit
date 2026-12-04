@@ -5,6 +5,7 @@
 // Ordre de priorité : (1) type Revolut (change, rechargement, virement entre ses comptes → à ignorer ; frais ; intérêts…),
 // (2) historique de l'utilisateur (même commerçant déjà catégorisé), (3) règles de mots-clés.
 import { normLabel } from './revolut.js';
+import { baseCode } from './roles.js';
 
 const STOP = new Set(['paiement', 'carte', 'card', 'payment', 'to', 'from', 'a', 'de', 'du', 'des', 'la', 'le', 'les', 'sas', 'sarl', 'sa', 'eurl', 'ltd', 'inc', 'gmbh', 'www', 'com', 'fr', 'paris', 'pos', 'cb', 'achat', 'virement', 'transfer', 'sepa', 'ref', 'reference', 'facture', 'frais']);
 const tokens = (s) => normLabel(s).split(' ').filter((t) => t.length >= 3 && !/\d/.test(t) && !STOP.has(t));
@@ -55,10 +56,16 @@ const KIND_CATS = {
 };
 const ACT_KEY = { Perso: 'p', Immobilier: 'i' };
 
-// Catégorie de l'utilisateur correspondant à l'un des noms candidats (égalité normalisée, puis inclusion)
+// Code d'une catégorie de base à partir de son nom d'origine (même règle que la fonction SQL ck_slug) : les noms candidats ci-dessous désignent
+// les catégories de base PAR CODE, donc renommer « Courses » en « Supermarché » ne casse pas le classement automatique
+const codeOf = baseCode;
+
+// Catégorie de l'utilisateur correspondant à l'un des noms candidats (code de la catégorie de base, puis égalité normalisée, puis inclusion)
 export function pickCategory(categories, activite, sens, names) {
   const cs = categories.filter((c) => c.activite === activite && c.sens === sens);
   for (const nm of names || []) {
+    const byCode = cs.find((c) => c.code && c.code === codeOf(activite, sens, nm));
+    if (byCode) return byCode;
     const n = normLabel(nm);
     const eq = cs.find((c) => normLabel(c.categorie) === n);
     if (eq) return eq;
@@ -140,9 +147,9 @@ export function findDuplicates(lines, tx) {
 export function classifyLine(l, { categories = [], hist = null, ownNames = [] } = {}, { activite = 'Perso' } = {}) {
   const sens = l.montant > 0 ? 'Revenu' : 'Dépense';
   const ak = ACT_KEY[activite] || 'p';
-  const res = { activite, sens, categorie: '', nature: '', tiers: '', score: 0, how: '', ignore: false, ignoreReason: '', review: false };
+  const res = { activite, sens, categorie: '', categorieCode: '', nature: '', tiers: '', score: 0, how: '', ignore: false, ignoreReason: '', review: false };
   const label = normLabel(l.libelle);
-  const set = (cat, how, score) => { res.categorie = cat.categorie; res.nature = cat.nature || ''; res.how = how; res.score = score; return res; };
+  const set = (cat, how, score) => { res.categorie = cat.categorie; res.categorieCode = cat.code || ''; res.nature = cat.nature || ''; res.how = how; res.score = score; return res; };
 
   // 1. virements internes
   if (l.kind === 'exchange') return { ...res, ignore: true, ignoreReason: 'Change de devise (mouvement interne)', how: 'type', score: 1 };

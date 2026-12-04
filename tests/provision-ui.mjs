@@ -18,7 +18,7 @@ async function open(dev, { cible, future = [], noFuture = false } = {}) {
   const ctx = await b.newContext(dev); const db = buildMockDb();
   if (noFuture) db.tx = db.tx.filter((t) => t.date <= inDays(0));   // les données fictives contiennent déjà des opérations à venir
   const base = db.tx.find((t) => t.activite === 'Perso' && t.sens === 'Dépense');
-  for (const [k, sens, categorie, m, libelle] of future) db.tx.push({ ...base, id: crypto.randomUUID(), date: inDays(k), periode: inDays(k).slice(0, 7), sens, categorie, libelle, nature: 'Courant', montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
+  for (const [k, sens, categorie, m, libelle] of future) db.tx.push({ ...base, categorie_code: null, id: crypto.randomUUID(), date: inDays(k), periode: inDays(k).slice(0, 7), sens, categorie, libelle, nature: 'Courant', montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
   if (cible != null) db.params.push({ ...db.params[0], id: crypto.randomUUID(), cle: 'cashflow_cible', valeur: String(cible) });
   await installMockApi(ctx, db);
   await initSession(ctx, makeSession(), { uiV: 2, activity: 'Perso' });

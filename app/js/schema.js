@@ -8,14 +8,14 @@ export const TABLES = [
     { k: 'devise', x: 'Devise', w: 8 }, { k: 'note', x: 'Note', w: 40 }, { k: 'meta', x: 'Paramètres (JSON)', t: 'json', w: 40 }] },
   { key: 'tx', entity: 'tx', sheet: 'Transactions', tbl: 'tblTransactions', id: true, cols: [
     { k: 'date', x: 'Date', t: 'date', w: 12 }, { k: 'activite', x: 'Activité', w: 12 }, { k: 'sens', x: 'Sens', w: 9 },
-    { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'detail', x: 'Détail', w: 18 }, { k: 'libelle', x: 'Libellé', w: 34 },
+    { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'categorieCode', db: 'categorie_code', x: 'Code catégorie', w: 22 }, { k: 'detail', x: 'Détail', w: 18 }, { k: 'libelle', x: 'Libellé', w: 34 },
     { k: 'montant', x: 'Montant', t: 'money', w: 13 }, { k: 'devise', x: 'Devise', w: 8 }, { k: 'taux', x: 'Taux vers EUR', t: 'rate', w: 13 },
     { k: 'montantEur', db: 'montant_eur', x: 'Montant EUR', t: 'money', w: 13 }, { k: 'nature', x: 'Nature', w: 14 },
     { k: 'tiers', x: 'Tiers', w: 22 }, { k: 'lot', x: 'Lot', w: 28 }, { k: 'periode', x: 'Période', w: 10 },
     { k: 'ref', x: 'Réf', w: 14 }, { k: 'note', x: 'Note', w: 30 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }] },
   { key: 'categories', entity: 'category', sheet: 'Catégories', tbl: 'tblCategories', id: false, cols: [
     { k: 'activite', x: 'Activité', w: 12 }, { k: 'sens', x: 'Sens', w: 9 }, { k: 'categorie', x: 'Catégorie', w: 28 },
-    { k: 'groupe', x: 'Groupe', w: 26 }, { k: 'nature', x: 'Nature par défaut', w: 18 }, { k: 'icone', x: 'Icône', w: 8 }] },
+    { k: 'groupe', x: 'Groupe', w: 26 }, { k: 'nature', x: 'Nature par défaut', w: 18 }, { k: 'icone', x: 'Icône', w: 8 }, { k: 'code', x: 'Code', w: 22 }, { k: 'role', x: 'Rôle', w: 16 }] },
   { key: 'lots', entity: 'lot', sheet: 'Lots', tbl: 'tblLots', id: true, cols: [
     { k: 'code', x: 'Code', w: 8 }, { k: 'nom', x: 'Nom du lot', w: 32 }, { k: 'loyer', x: 'Loyer de référence (MAD)', t: 'money', w: 24 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }] },
   { key: 'tenants', entity: 'tenant', sheet: 'Locataires', tbl: 'tblLocataires', id: true, cols: [
@@ -25,7 +25,7 @@ export const TABLES = [
     { k: 'contact', x: 'Contact', w: 18 }, { k: 'metier', x: 'Métier', w: 24 }, { k: 'note', x: 'Note', w: 40 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }] },
   { key: 'recurring', entity: 'recurring', sheet: 'Récurrents', tbl: 'tblRecurrents', id: true, cols: [
     { k: 'libelle', x: 'Libellé', w: 30 }, { k: 'activite', x: 'Activité', w: 12 }, { k: 'sens', x: 'Sens', w: 9 },
-    { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'montant', x: 'Montant', t: 'money', w: 12 }, { k: 'devise', x: 'Devise', w: 8 },
+    { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'categorieCode', db: 'categorie_code', x: 'Code catégorie', w: 22 }, { k: 'montant', x: 'Montant', t: 'money', w: 12 }, { k: 'devise', x: 'Devise', w: 8 },
     { k: 'jour', x: 'Jour du mois', t: 'int', w: 12 }, { k: 'debut', x: 'Début', t: 'date', w: 12 }, { k: 'fin', x: 'Fin', t: 'date', w: 12 },
     { k: 'actif', x: 'Actif (Oui/Non)', w: 14 }, { k: 'nature', x: 'Nature', w: 14 }, { k: 'tiers', x: 'Tiers', w: 20 }, { k: 'lot', x: 'Lot', w: 24 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }] },
   { key: 'accounts', entity: 'account', sheet: 'Comptes', tbl: 'tblComptes', id: true, cols: [
@@ -48,7 +48,7 @@ export const TABLES = [
     { k: 'date', x: 'Date', t: 'date', w: 12 }, { k: 'libelle', x: 'Libellé', w: 40 }, { k: 'montant', x: 'Montant (signé)', t: 'money', w: 14 },
     { k: 'devise', x: 'Devise', w: 8 }, { k: 'solde', x: 'Solde', t: 'money', w: 14 }, { k: 'typeOp', db: 'type_op', x: 'Type', w: 16 },
     { k: 'source', x: 'Source', w: 12 }, { k: 'compte', x: 'Compte', w: 16 }, { k: 'statut', x: 'Statut', w: 10 }, { k: 'activite', x: 'Activité', w: 12 },
-    { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'detail', x: 'Détail', w: 18 }, { k: 'nature', x: 'Nature', w: 14 },
+    { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'categorieCode', db: 'categorie_code', x: 'Code catégorie', w: 22 }, { k: 'detail', x: 'Détail', w: 18 }, { k: 'nature', x: 'Nature', w: 14 },
     { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }, { k: 'hash', x: 'Empreinte', w: 30 }, { k: 'txRef', db: 'tx_ref', x: 'Réf. opération', w: 20 }, { k: 'note', x: 'Note', w: 30 }] },
 ];
 

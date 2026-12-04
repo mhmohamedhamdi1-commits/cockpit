@@ -1,7 +1,7 @@
 // Cartes partagées par les accueils Finance (perso) et Finance Immo : alertes « À faire », Cashflow (formule de l'Excel),
 // santé financière et comparaison. (Anciennement dans dashboard.js, dont le reste appartenait à l'application complète supprimée.)
 import { h, icon, eur, pct, monthLong, monthLabel, addMonths, fmtDate, mad, sum } from '../util.js';
-import { S, ops, action, upsert, partOf, immoProjets, assocOpts, emit } from '../state.js';
+import { S, ops, action, upsert, partOf, immoProjets, assocOpts, emit, ensureRoleCat } from '../state.js';
 import * as core from '../core.js';
 import { scoreRing } from '../charts.js';
 import { modal, confirmBox, empty, segmented } from '../ui.js';
@@ -59,14 +59,14 @@ export function cashCalcCard({ onDone } = {}) {
   return h('div', { class: 'card' }, head, calc, futur, bankPart,
     h('div', { class: 'row-actions', style: { marginTop: '10px' } }, h('a', { class: 'btn ghost', href: '#/wealth', onClick: () => onDone && onDone() }, icon('bank', 15), 'Nouveau relevé'), h('a', { class: 'btn ghost', href: '#/ops', onClick: () => onDone && onDone() }, 'Voir les opérations')));
 }
-// Ajustement : une VRAIE opération Perso (revenu si la banque a plus, dépense sinon), datée du relevé, catégorie « Ajustement de
-// trésorerie ». Elle compte partout comme les autres ; on la modifie ou la supprime dans Opérations si on retrouve la cause.
+// Ajustement : une VRAIE opération Perso (revenu si la banque a plus, dépense sinon), datée du relevé, de catégorie de rôle « ajustement ». Elle compte partout comme les autres ; on la modifie ou la supprime dans Opérations si on retrouve la cause.
 async function addAdjustment(rc, onDone) {
-  const d = rc.diff, sens = d > 0 ? 'Revenu' : 'Dépense', montant = Math.round(Math.abs(d) * 100) / 100, cat = core.CASH_AJUST_CAT;
-  if (!(await confirmBox(`Ajouter ${sens === 'Revenu' ? 'un revenu' : 'une dépense'} de ${eur(montant, 2)} au ${fmtDate(rc.bank.date)}, catégorie « ${cat} » ?\n\nC’est une vraie opération : le cashflow sera aligné sur ta banque. Si tu retrouves l’opération oubliée, modifie ou supprime cet ajustement dans Opérations.`, { ok: 'Ajouter', title: 'Opération d’ajustement' }))) return;
-  const list = [];
-  if (!S.data.categories.some((c) => c.activite === 'Perso' && c.sens === sens && c.categorie === cat)) list.push({ e: 'category', op: 'upsert', item: { activite: 'Perso', sens, categorie: cat, groupe: 'Autres', nature: 'Courant', icone: '⚖️' } });
-  list.push(upsert('tx', { date: rc.bank.date, activite: 'Perso', sens, categorie: cat, libelle: `Ajustement sur le relevé du ${fmtDate(rc.bank.date)}`, montant, devise: 'EUR', taux: 0, nature: 'Courant', note: 'Créée depuis le cashflow pour s’aligner sur le disponible en banque' }));
+  const d = rc.diff, sens = d > 0 ? 'Revenu' : 'Dépense', montant = Math.round(Math.abs(d) * 100) / 100;
+  // catégorie portant le rôle « ajustement » (créée au besoin) : son libellé est libre
+  const { cat, pre } = ensureRoleCat('Perso', sens, 'ajustement', { categorie: 'Ajustement de trésorerie', groupe: 'Autres', nature: 'Courant', icone: '⚖️', code: sens === 'Revenu' ? 'perso.rev.ajustement' : 'perso.dep.ajustement' });
+  if (!(await confirmBox(`Ajouter ${sens === 'Revenu' ? 'un revenu' : 'une dépense'} de ${eur(montant, 2)} au ${fmtDate(rc.bank.date)}, catégorie « ${cat.categorie} » ?\n\nC’est une vraie opération : le cashflow sera aligné sur ta banque. Si tu retrouves l’opération oubliée, modifie ou supprime cet ajustement dans Opérations.`, { ok: 'Ajouter', title: 'Opération d’ajustement' }))) return;
+  const list = [...pre];
+  list.push(upsert('tx', { date: rc.bank.date, activite: 'Perso', sens, categorie: cat.categorie, categorieCode: cat.code, libelle: `Ajustement sur le relevé du ${fmtDate(rc.bank.date)}`, montant, devise: 'EUR', taux: 0, nature: 'Courant', note: 'Créée depuis le cashflow pour s’aligner sur le disponible en banque' }));
   if (await ops(list, 'Ajustement ajouté') && onDone) onDone();
 }
 

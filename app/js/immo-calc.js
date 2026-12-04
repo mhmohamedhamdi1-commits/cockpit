@@ -2,14 +2,15 @@
 // taux d'occupation sur une période, analyses et recommandations. Montants en MAD (devise des projets), sauf mention.
 import { addMonths, monthEnd, monthStart, monthsBetween, daysBetween, norm, sum } from './util.js';
 import { rentCell } from './core.js';
+import { roleOf } from './roles.js';
 
 const toMad = (ctx, t) => (t.devise === 'MAD' ? t.montant : t.montantEur / ctx.P.taux);
 const firstWord = (s) => norm(String(s || '').replace(/\(.*?\)/g, '').trim()).split(/\s+/)[0] || '';
 const display = (s) => String(s || '').replace(/\(.*?\)/g, '').trim() || String(s || '');
 const round2 = (v) => Math.round(v * 100) / 100;
 
-export const CAT_APPORT = 'Apport en capital';
-export const CAT_RETRAIT = 'Distribution aux associés';
+// rôles de catégories (voir roles.js)
+const ROLE_APPORT = 'apport', ROLE_RETRAIT = 'distribution';
 
 // Transactions d'un projet (100 %)
 const txOf = (ctx, projetId) => ctx.data.tx.filter((t) => t.activite === 'Immobilier' && (!projetId || t.projetId === projetId));
@@ -25,7 +26,7 @@ export function associatesOf(ctx, projet, { memberships = [], ownerName = ctx.P.
   }
   const names = new Map();   // key -> nom affiché, d'après les opérations
   for (const t of txOf(ctx, projet && projet.id)) {
-    if ((t.categorie === CAT_APPORT || t.categorie === CAT_RETRAIT) && t.tiers) { const k = firstWord(t.tiers); if (k && !names.has(k)) names.set(k, display(t.tiers)); }
+    if ((roleOf(t) === ROLE_APPORT || roleOf(t) === ROLE_RETRAIT) && t.tiers) { const k = firstWord(t.tiers); if (k && !names.has(k)) names.set(k, display(t.tiers)); }
   }
   const list = [];
   const part = projet ? Number(projet.part) : 1;
@@ -63,8 +64,8 @@ export function partnerBalances(ctx, projet, opts = {}) {
   for (const t of txs) {
     const v = toMad(ctx, t);
     treso += t.sens === 'Revenu' ? v : -v;
-    if (t.categorie === CAT_APPORT && t.sens === 'Revenu') { const a = byKey.get(firstWord(t.tiers)); if (a) a.apports += v; }
-    else if (t.categorie === CAT_RETRAIT && t.sens === 'Dépense') {
+    if (roleOf(t) === ROLE_APPORT && t.sens === 'Revenu') { const a = byKey.get(firstWord(t.tiers)); if (a) a.apports += v; }
+    else if (roleOf(t) === ROLE_RETRAIT && t.sens === 'Dépense') {
       const a = byKey.get(firstWord(t.tiers));
       if (a) { a.retraits += v; a.nbRetraits++; if (t.date > a.last) a.last = t.date; } else { unassigned += v; nUnassigned++; }
     }
@@ -124,11 +125,11 @@ export function capitalRecovery(ctx, projet, { growth = 0, months = 12 } = {}) {
     const v = toMad(ctx, t), k = t.date.slice(0, 7), sg = t.sens === 'Revenu' ? 1 : -1;
     treso += sg * v;
     if (!firstDate || t.date < firstDate) firstDate = t.date;
-    if (t.categorie === CAT_APPORT && t.sens === 'Revenu') { apports += v; m(k).apports += v; }
-    else if (t.categorie === CAT_RETRAIT && t.sens === 'Dépense') { retraits += v; m(k).retraits += v; }
+    if (roleOf(t) === ROLE_APPORT && t.sens === 'Revenu') { apports += v; m(k).apports += v; }
+    else if (roleOf(t) === ROLE_RETRAIT && t.sens === 'Dépense') { retraits += v; m(k).retraits += v; }
     if (t.nature === 'Investissement') cout += (t.sens === 'Dépense' ? 1 : -1) * v;
     if (t.nature === 'Courant') m(k).libre += sg * v;
-    else if (t.categorie === 'Remboursement prêt') m(k).libre -= v;
+    else if (roleOf(t) === 'remb_pret') m(k).libre -= v;
   }
   // 12 derniers mois complets
   const from = addMonths(cur, -months), win = monthsBetween(from, addMonths(cur, -1));
@@ -209,8 +210,8 @@ export function projectInsights(ctx, projet, { lots = [], balances = null, recov
   const since = addMonths(cur, -11) + '-01';
   const win = txs.filter((t) => t.date >= since);
   const sumW = (list, f) => sum(list.filter(f), (t) => toMad(ctx, t));
-  const loyers = sumW(win, (t) => t.categorie === 'Loyer' && t.sens === 'Revenu');
-  const refact = sumW(win, (t) => t.categorie === 'Charges refacturées' && t.sens === 'Revenu');
+  const loyers = sumW(win, (t) => roleOf(t) === 'loyer' && t.sens === 'Revenu');
+  const refact = sumW(win, (t) => roleOf(t) === 'charges_refact' && t.sens === 'Revenu');
   const chargesEx = sumW(win, (t) => t.nature === 'Courant' && t.sens === 'Dépense');
   const revC = sumW(win, (t) => t.nature === 'Courant' && t.sens === 'Revenu');
   const cout = sum(txs.filter((t) => t.nature === 'Investissement'), (t) => (t.sens === 'Dépense' ? 1 : -1) * toMad(ctx, t));
@@ -233,7 +234,7 @@ export function projectInsights(ctx, projet, { lots = [], balances = null, recov
     out.push({ id: 'charges', kind: r <= 0.35 ? 'good' : r <= 0.55 ? 'warn' : 'bad', title: 'Poids des charges', value: pct(r), text: `Les charges d’exploitation absorbent ${pct(r)} des revenus (${nf(chargesEx)} MAD sur ${nf(revC)} MAD).`, advice: r > 0.35 ? 'Regarde le détail des charges ci-dessous : agence, entretien, eau & électricité, frais bancaires.' : 'Niveau de charges sain.' });
   }
   // refacturation de l'eau / électricité
-  const eau = sumW(win, (t) => t.categorie === 'Eau & électricité' && t.sens === 'Dépense');
+  const eau = sumW(win, (t) => roleOf(t) === 'eau_elec' && t.sens === 'Dépense');
   if (eau > 0) {
     const r = refact / eau;
     out.push({ id: 'refact', kind: r >= 0.95 ? 'good' : r >= 0.75 ? 'warn' : 'bad', title: 'Eau & électricité refacturées', value: pct(r), text: `Tu refactures ${nf(refact)} MAD de charges pour ${nf(eau)} MAD d’eau et d’électricité payés (${pct(r)}).`, advice: r < 0.95 ? `Manque à gagner d’environ ${nf(Math.max(0, eau - refact))} MAD par an : ajuste le forfait de charges des locataires.` : 'Les consommations sont bien répercutées.' });
@@ -249,7 +250,7 @@ export function projectInsights(ctx, projet, { lots = [], balances = null, recov
     if (low.length) out.push({ id: 'loyers_bas', kind: 'info', title: 'Loyers sous la moyenne', value: `${low.length} lot${low.length > 1 ? 's' : ''}`, text: `${low.map((x) => `${x.l.nom.replace(/^\d+\.\s*/, '')} (${nf(x.t.loyer)} MAD)`).join(', ')} : loyer inférieur de plus de 10 % à la moyenne de l’immeuble (${nf(avg)} MAD).`, advice: 'À la prochaine révision ou au prochain locataire, aligne ces loyers (vérifie le plafond légal de révision de ton contrat).' });
   }
   // cautions détenues
-  const cautionRecue = sumW(txs, (t) => t.categorie === 'Caution reçue' && t.sens === 'Revenu'), cautionRendue = sumW(txs, (t) => t.categorie === 'Restitution caution' && t.sens === 'Dépense');
+  const cautionRecue = sumW(txs, (t) => roleOf(t) === 'caution_in' && t.sens === 'Revenu'), cautionRendue = sumW(txs, (t) => roleOf(t) === 'caution_out' && t.sens === 'Dépense');
   const detenue = cautionRecue - cautionRendue;
   if (cautionRecue > 0) out.push({ id: 'cautions', kind: 'info', title: 'Cautions à restituer', value: `${nf(Math.max(0, detenue))} MAD`, text: `Cautions reçues ${nf(cautionRecue)} MAD, restituées ${nf(cautionRendue)} MAD : ${nf(Math.max(0, detenue))} MAD appartiennent aux locataires et ne sont pas des revenus.`, advice: 'Garde cette somme disponible : elle doit être restituée aux départs. Retire-la mentalement de la trésorerie distribuable.' });
   // mauvais payeurs
@@ -261,7 +262,7 @@ export function projectInsights(ctx, projet, { lots = [], balances = null, recov
   const bad = [...late.entries()].filter(([, e]) => e.n >= 3 && e.late / e.n >= 0.25).sort((a, b) => b[1].late - a[1].late);
   if (bad.length) out.push({ id: 'payeurs', kind: 'warn', title: 'Locataires souvent en retard', value: `${bad.length}`, text: bad.slice(0, 3).map(([n, e]) => `${n} : ${e.late} loyer${e.late > 1 ? 's' : ''} sur ${e.n}`).join(' · '), advice: 'Propose un prélèvement ou un virement permanent, et relance dès le 5 du mois.' });
   // dette
-  const dette = sumW(txs, (t) => t.categorie === 'Prêt reçu' && t.sens === 'Revenu') - sumW(txs, (t) => t.categorie === 'Remboursement prêt' && t.sens === 'Dépense');
+  const dette = sumW(txs, (t) => roleOf(t) === 'pret' && t.sens === 'Revenu') - sumW(txs, (t) => roleOf(t) === 'remb_pret' && t.sens === 'Dépense');
   if (dette > 1) out.push({ id: 'dette', kind: cout > 0 && dette / cout > 0.5 ? 'warn' : 'info', title: 'Prêts à rembourser', value: `${nf(dette)} MAD`, text: `${nf(dette)} MAD de prêts restent à rembourser${cout > 0 ? ` (${pct(dette / cout)} du capital investi)` : ''}.` });
   // prévision de trésorerie à 6 mois
   const loy = sum(lots, (l) => { const t = ctx.data.tenants.find((x) => x.lot === l.nom && (!x.sortie || x.sortie >= ctx.today)); return t ? t.loyer + (t.charges || 0) : 0; });

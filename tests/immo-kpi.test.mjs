@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { flows, ratios, monthly, levelRend, levelOcc, levelLtv, levelDscr } from '../app/js/immo-kpi.js';
 
-const T = (date, sens, categorie, montant, nature = 'Courant', projetId = 'p1') => ({ date, sens, categorie, montant, nature, projetId });
+const T = (date, sens, categorie, montant, nature = 'Courant', projetId = 'p1') => ({ date, activite: 'Immobilier', sens, categorie, montant, nature, projetId });
 const mad = (t) => t.montant;
 const tx = [
   T('2024-01-10', 'Dépense', 'Acquisition', 1000000, 'Investissement'), T('2024-02-01', 'Dépense', 'Travaux', 200000, 'Investissement'), T('2024-03-01', 'Revenu', 'Remboursement travaux', 20000, 'Investissement'),

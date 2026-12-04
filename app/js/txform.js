@@ -37,7 +37,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
     activite: initial.activite || (S.activity !== 'Tout' && allowsActivity(S.activity) ? S.activity : allowsActivity(S.lastActivity) ? S.lastActivity : ACTS[0].value),
     montant: initial.montant || '',
     devise: initial.devise || '',
-    categorie: initial.categorie || '',
+    categorie: initial.categorie || '', categorieCode: initial.categorieCode || '',
     libelle: initial.libelle || '',
     date: initial.date || S.today,
     tiers: initial.tiers || '', lot: initial.lot || '', detail: initial.detail || '',
@@ -54,13 +54,13 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   let err;
 
   // --- éléments
-  const sensSeg = segmented([{ value: 'Dépense', label: 'Dépense' }, { value: 'Revenu', label: 'Revenu' }], f.sens, (v) => { f.sens = v; if (!editing || f.categorie !== origCat) f.categorie = ''; showAll = false; renderCats(); renderExtras(); }, 'lg block');
+  const sensSeg = segmented([{ value: 'Dépense', label: 'Dépense' }, { value: 'Revenu', label: 'Revenu' }], f.sens, (v) => { f.sens = v; if (!editing || f.categorie !== origCat) { f.categorie = ''; f.categorieCode = ''; } showAll = false; renderCats(); renderExtras(); }, 'lg block');
   const amountIn = h('input', { class: 'amount num', type: 'text', inputmode: 'decimal', placeholder: '0', value: f.montant ? String(f.montant).replace('.', ',') : '', autofocus: true, 'aria-label': 'Montant' });
   const devSeg = segmented(CURRENCIES.map((c) => ({ value: c.code, label: c.sym })), f.devise, (v) => { f.devise = v; deviseTouched = true; f.taux = 0; conv(); }, 'lg');
   const convEl = h('div', { class: 'muted num', style: { fontSize: '12.5px', minHeight: '18px', marginTop: '-8px' } });
   const conv = () => { const v = parseAmount(amountIn.value); const tx = f.taux || rateToEur(f.devise); convEl.textContent = f.devise !== 'EUR' && v ? `≈ ${eur(v * tx, 2)} (1 ${f.devise} = ${tx.toFixed(4).replace('.', ',')} €)` : ''; updateSim(); };
   amountIn.addEventListener('input', conv);
-  const actSeg = segmented(ACTS, f.activite, (v) => { f.activite = v; if (v !== 'Immobilier') f.projetId = ''; else if (v !== activitePrev) f.projetId = ''; activitePrev = v; if (!deviseTouched) { f.devise = defDevise(); devSeg.set(f.devise); } if (!editing) f.categorie = ''; f.tiers = ''; f.lot = ''; renderCats(); renderExtras(); conv(); }, 'block');
+  const actSeg = segmented(ACTS, f.activite, (v) => { f.activite = v; if (v !== 'Immobilier') f.projetId = ''; else if (v !== activitePrev) f.projetId = ''; activitePrev = v; if (!deviseTouched) { f.devise = defDevise(); devSeg.set(f.devise); } if (!editing) { f.categorie = ''; f.categorieCode = ''; } f.tiers = ''; f.lot = ''; renderCats(); renderExtras(); conv(); }, 'block');
   const catsBox = h('div'); const extras = h('div', { class: 'grid2' });
   const libIn = h('input', { type: 'text', placeholder: 'ex. Lidl, Loyer novembre, Facture mission…', value: f.libelle, autocomplete: 'off', 'aria-label': 'Libellé' });
   const sugBox = h('div', { class: 'suggest', style: { display: 'none' } });
@@ -75,7 +75,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
     const v = parseAmount(amountIn.value), date = dateIn.value;
     simEl.style.display = 'none';
     if (readOnly || f.activite !== 'Perso' || !(v > 0) || !date) return;
-    const skipId = editing ? initial.id : null, hyp = { id: '__sim', date, activite: 'Perso', sens: f.sens, categorie: f.categorie, montantEur: v * (f.devise === 'EUR' ? 1 : (f.taux || rateToEur(f.devise))) };
+    const skipId = editing ? initial.id : null, hyp = { id: '__sim', date, activite: 'Perso', sens: f.sens, categorie: f.categorie, role: roleOfSelected(), montantEur: v * (f.devise === 'EUR' ? 1 : (f.taux || rateToEur(f.devise))) };
     const before = cashflowProvision(S, { skipId }), after = cashflowProvision(S, { skipId, extra: [hyp] });
     if (after.status !== 'ok') return;
     const jr = (d) => fmtDate(d).replace(/ \d{4}$/, ''), future = date > S.today, rank = { ok: 0, warn: 1, danger: 2 };
@@ -89,12 +89,15 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
     clear(simEl); simEl.className = 'sim ' + kind; simEl.append(icon(ic, 16), h('span', null, txt)); simEl.style.display = '';
   }
 
+  // rôle de la catégorie choisie (lien par code, repli sur le libellé)
+  const roleOfSelected = () => { const c = S.data.categories.find((x) => (f.categorieCode && x.code === f.categorieCode) || (x.activite === f.activite && x.sens === f.sens && x.categorie === f.categorie)); return c ? c.role : ''; };
+
   let showAll = false;
   function renderCats() {
     clear(catsBox);
     const cats = catsFor(f.activite, f.sens);
     const freq = frequentCats(f.activite, f.sens).filter((c) => cats.some((x) => x.categorie === c));
-    const mk = (c) => h('button', { type: 'button', class: 'cat' + (f.categorie === c.categorie ? ' on' : ''), onClick: () => { f.categorie = c.categorie; renderCats(); renderExtras(); amountIn.focus(); } }, h('span', { class: 'em' }, c.icone), c.categorie);
+    const mk = (c) => h('button', { type: 'button', class: 'cat' + (f.categorie === c.categorie ? ' on' : ''), onClick: () => { f.categorie = c.categorie; f.categorieCode = c.code || ''; renderCats(); renderExtras(); amountIn.focus(); } }, h('span', { class: 'em' }, c.icone), c.categorie);
     if (!cats.length) { catsBox.append(h('div', { class: 'muted' }, 'Aucune catégorie : ajoute-en dans Paramètres.')); return; }
     catsBox.append(h('div', { class: 'lbl', style: { marginBottom: '8px' } }, 'Catégorie'));
     const useFreq = freq.length >= 3 && !editing;
@@ -130,13 +133,13 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
         const list = [...new Set([...activeTenants(f.date).filter((t) => t.lot === lotSel.value).map((t) => t.nom)])];
         clear(tenSel); tenSel.append(h('option', { value: '' }, '— Aucun —'), ...list.map((n) => h('option', { value: n }, n)));
         if (f.tiers && !list.includes(f.tiers)) tenSel.append(h('option', { value: f.tiers }, f.tiers));
-        tenSel.value = f.tiers || (list.length === 1 && f.categorie === 'Loyer' ? list[0] : '');
+        tenSel.value = f.tiers || (list.length === 1 && roleOfSelected() === 'loyer' ? list[0] : '');
         f.tiers = tenSel.value;
       };
       lotSel.addEventListener('change', () => { f.lot = lotSel.value; if (f.lot) f.projetId = projetOfLot(f.lot) || f.projetId; fillTen(); });
       tenSel.addEventListener('change', () => { f.tiers = tenSel.value; });
       fillTen();
-      const det = h('input', { type: 'text', value: f.detail, placeholder: f.categorie === 'Travaux' ? 'ex. Maçonnerie, Plomberie…' : 'Précision (facultatif)' });
+      const det = h('input', { type: 'text', value: f.detail, placeholder: 'Précision (facultatif : ex. Maçonnerie, Plomberie…)' });
       det.addEventListener('input', () => { f.detail = det.value; });
       extras.append(projs.length ? h('div', { style: { gridColumn: '1 / -1' } }, field('Projet', projSel)) : null, field('Lot concerné', lotSel), field('Locataire', tenSel), h('div', { style: { gridColumn: '1 / -1' } }, field('Détail', det)));
     } else {
@@ -151,7 +154,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   const closeSug = () => { sugBox.style.display = 'none'; sel = -1; };
   const pick = (e) => {
     libIn.value = e.libelle; f.libelle = e.libelle; closeSug();
-    f.categorie = e.t.categorie; if (e.t.devise && !deviseTouched) { f.devise = e.t.devise; devSeg.set(f.devise); }
+    f.categorie = e.t.categorie; f.categorieCode = e.t.categorieCode || ''; if (e.t.devise && !deviseTouched) { f.devise = e.t.devise; devSeg.set(f.devise); }
     if (!parseAmount(amountIn.value)) { amountIn.value = String(e.t.montant).replace('.', ','); conv(); }
     if (e.t.lot) f.lot = e.t.lot; if (e.t.tiers) f.tiers = e.t.tiers; if (e.t.detail) f.detail = e.t.detail;
     renderCats(); renderExtras();
@@ -185,7 +188,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
     if (!dateIn.value) { errEl.textContent = 'Choisis une date.'; return; }
     f.montant = v; f.date = dateIn.value; f.note = noteIn.value.trim(); f.libelle = libIn.value.trim();
     const item = {
-      id: f.id, date: f.date, activite: f.activite, sens: f.sens, categorie: f.categorie, detail: f.detail, libelle: f.libelle || f.categorie,
+      id: f.id, date: f.date, activite: f.activite, sens: f.sens, categorie: f.categorie, categorieCode: f.categorieCode, detail: f.detail, libelle: f.libelle || f.categorie,
       montant: v, devise: f.devise, taux: f.taux || 0, nature: natureTouched ? natSel.value : (editing && f.categorie === origCat ? f.nature : ''),
       projetId: f.activite === 'Immobilier' ? f.projetId : '', tiers: f.tiers, lot: f.lot, periode: editing && f.date.slice(0, 7) === (initial.date || '').slice(0, 7) ? f.periode : '', ref: f.ref, note: f.note,
       ...(editing ? { version: initial.version, _base: initial } : {}),

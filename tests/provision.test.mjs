@@ -9,7 +9,7 @@ import { buildMockDb } from './mockdata.mjs';
 function mk({ cible, extra = [], today = '2026-12-04' } = {}) {
   const d = buildMockDb({ withBackup: false });
   const base = d.tx.find((x) => x.activite === 'Perso');
-  const tx = (date, sens, categorie, m, activite = 'Perso') => ({ ...base, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite, sens, nature: 'Courant', categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
+  const tx = (date, sens, categorie, m, activite = 'Perso') => ({ ...base, categorie_code: null, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite, sens, nature: 'Courant', categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
   d.tx = [tx('2026-10-05', 'Revenu', 'Salaire & primes', 5000), tx('2026-10-08', 'Dépense', 'Courses', 1000), tx('2026-11-05', 'Revenu', 'Salaire & primes', 3000), tx('2026-11-10', 'Dépense', 'Courses', 800), ...extra.map((e) => tx(...e))];
   d.accounts = []; d.snapshots = []; d.rappels = []; d.recurring = [];
   if (cible != null) d.params = [...d.params.filter((p) => p.cle !== 'cashflow_cible'), { ...d.params[0], cle: 'cashflow_cible', valeur: String(cible) }];

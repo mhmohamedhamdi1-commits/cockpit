@@ -21,8 +21,8 @@ test('patrimoine : comptes supprimés ignorés, compte portant le nom d\'un proj
       { date: '2026-11-25', compte: 'Résidence Test', solde: 1500000, soldeEur: 150000, devise: 'MAD' },
       { date: '2026-11-28', compte: 'Compte A', solde: 300, soldeEur: 300, devise: 'EUR' }, { date: '2026-11-28', compte: 'Caution', solde: 1200, soldeEur: 1200, devise: 'EUR' }],
     projets: [{ id: 'p1', nom: 'Résidence Test', type: 'Immobilier', part: 0.5, meta: {} }],
-    tx: [{ projetId: 'p1', nature: 'Investissement', sens: 'Dépense', montant: 10000, devise: 'MAD', montantEur: 1000 }, { projetId: 'p1', nature: 'Financement', categorie: 'Prêt reçu', sens: 'Revenu', montant: 2000, devise: 'MAD', montantEur: 200 },
-      { projetId: 'p1', nature: 'Courant', categorie: 'Loyer', sens: 'Revenu', montant: 500, devise: 'MAD', montantEur: 50 }],
+    tx: [{ activite: 'Immobilier', projetId: 'p1', nature: 'Investissement', sens: 'Dépense', montant: 10000, devise: 'MAD', montantEur: 1000 }, { activite: 'Immobilier', projetId: 'p1', nature: 'Financement', categorie: 'Prêt reçu', sens: 'Revenu', montant: 2000, devise: 'MAD', montantEur: 200 },
+      { activite: 'Immobilier', projetId: 'p1', nature: 'Courant', categorie: 'Loyer', sens: 'Revenu', montant: 500, devise: 'MAD', montantEur: 50 }],
     ordres: [],
   };
   const nw = market.netWorthParts();

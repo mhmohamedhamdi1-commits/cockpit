@@ -106,7 +106,7 @@ async function addToQueue() {
   const items = p.fresh.map((l, i) => {
     const c = p.cls[i];
     const it = { id: uuid(), _insert: true, date: l.date, libelle: l.libelle, montant: l.montant, devise: l.devise, typeOp: l.typeOp || '', source: l.source, compte: im.compte.trim(), statut: c.ignore ? 'ignore' : 'attente',
-      activite: c.activite, categorie: c.categorie, detail: tag, nature: c.nature, projetId: im.activite === 'Perso' ? '' : im.projetId, hash: l.hash, note: c.ignore ? c.ignoreReason : '' };
+      activite: c.activite, categorie: c.categorie, categorieCode: c.categorieCode || '', detail: tag, nature: c.nature, projetId: im.activite === 'Perso' ? '' : im.projetId, hash: l.hash, note: c.ignore ? c.ignoreReason : '' };
     if (l.solde != null) it.solde = l.solde;
     return it;
   });
@@ -138,7 +138,7 @@ async function runBatches(lines, build, okMsg) {
 function txItemOf(l) {
   const sens = sensOf(l);
   const ref = 'REV:' + l.hash;
-  return { date: l.date, activite: l.activite, sens, categorie: l.categorie, libelle: (l.libelle || '').trim() || l.categorie, montant: Math.abs(l.montant), devise: l.devise,
+  return { date: l.date, activite: l.activite, sens, categorie: l.categorie, categorieCode: l.categorieCode || '', libelle: (l.libelle || '').trim() || l.categorie, montant: Math.abs(l.montant), devise: l.devise,
     tiers: '', projetId: l.activite === 'Perso' ? '' : (l.projetId || ''), ref, nature: l.nature || '', note: `Import ${l.source}${l.compte ? ' · ' + l.compte : ''}` };
 }
 async function validate(lines) {
@@ -161,7 +161,7 @@ async function validate(lines) {
   const n = await runBatches(todo, (l) => {
     const out = [];
     if (!haveTx.has('REV:' + l.hash)) out.push(upsert('tx', txItemOf(l)));
-    out.push(upsert('ligne', { id: l.id, statut: 'valide', txRef: 'REV:' + l.hash, categorie: l.categorie, activite: l.activite, libelle: l.libelle, projetId: l.projetId || '', nature: l.nature || '' }));
+    out.push(upsert('ligne', { id: l.id, statut: 'valide', txRef: 'REV:' + l.hash, categorie: l.categorie, categorieCode: l.categorieCode || '', activite: l.activite, libelle: l.libelle, projetId: l.projetId || '', nature: l.nature || '' }));
     return out;
   }, (k) => `${k} opération${k > 1 ? 's' : ''} validée${k > 1 ? 's' : ''} : elle${k > 1 ? 's sont' : ' est'} maintenant dans Opérations et dans tous les calculs`);
   for (const l of todo.slice(0, n)) { U.sel.delete(l.id); U.edits.delete(l.id); }
@@ -204,7 +204,7 @@ function askCategories(missing) {
     const m = modal({ title: 'Choisis une catégorie', sub: `${missing.length} ligne${missing.length > 1 ? 's' : ''} sans catégorie`, width: 520, onClose: () => { if (!done) resolve(null); }, body: [h('p', { class: 'sec' }, 'Ces lignes n’ont pas pu être classées automatiquement. Une catégorie par groupe suffit ; tu pourras corriger une ligne ensuite dans Opérations.'), ...rows],
       footer: [h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary lg', onClick: () => {
         const patch = new Map();
-        for (const [, ls, sel] of sels) if (sel.value) { const c = catsOf(ls[0].activite, sensOf(ls[0])).find((x) => x.categorie === sel.value); for (const l of ls) patch.set(l.id, { categorie: sel.value, nature: c ? c.nature : '' }); }
+        for (const [, ls, sel] of sels) if (sel.value) { const c = catsOf(ls[0].activite, sensOf(ls[0])).find((x) => x.categorie === sel.value); for (const l of ls) patch.set(l.id, { categorie: sel.value, categorieCode: c ? c.code || '' : '', nature: c ? c.nature : '' }); }
         done = true; m.close(); resolve(patch);
       } }, 'Valider')] });
   });
@@ -327,7 +327,7 @@ function listCard() {
     bulk.addEventListener('change', () => {
       if (!bulk.value) return;
       const [sens, cat] = bulk.value.split('|'); let n = 0;
-      for (const l of sel) if (sensOf(l) === sens) { const c = catsOf(l.activite, sens).find((x) => x.categorie === cat); if (c) { queueEdit(l.id, { categorie: cat, nature: c.nature || '' }); n++; } }
+      for (const l of sel) if (sensOf(l) === sens) { const c = catsOf(l.activite, sens).find((x) => x.categorie === cat); if (c) { queueEdit(l.id, { categorie: cat, categorieCode: c.code || '', nature: c.nature || '' }); n++; } }
       toast(`${n} ligne${n > 1 ? 's' : ''} classée${n > 1 ? 's' : ''} en « ${cat} »`); emit();
     });
     bar.append(h('label', { class: 'imp-all' }, allBox, h('span', null, sel.length ? `${sel.length} sélectionnée${sel.length > 1 ? 's' : ''}` : 'Tout sélectionner')), bulk,
@@ -359,11 +359,11 @@ function row(l, dup, redraw) {
   lib.addEventListener('change', () => { if (lib.value.trim()) queueEdit(l.id, { libelle: lib.value.trim() }); });
   const cats = catsOf(l.activite, sens);
   const cat = select([{ value: '', label: '— Choisir une catégorie —' }, ...cats.map((c) => ({ value: c.categorie, label: `${c.icone || ''} ${c.categorie}`.trim() })), ...(l.categorie && !cats.some((c) => c.categorie === l.categorie) ? [{ value: l.categorie, label: l.categorie }] : [])], l.categorie || '', { class: 'imp-cat' + (l.categorie ? '' : ' empty'), 'aria-label': 'Catégorie' });
-  cat.addEventListener('change', () => { const c = cats.find((x) => x.categorie === cat.value); queueEdit(l.id, { categorie: cat.value, nature: c ? c.nature || '' : '' }); cat.classList.toggle('empty', !cat.value); });
+  cat.addEventListener('change', () => { const c = cats.find((x) => x.categorie === cat.value); queueEdit(l.id, { categorie: cat.value, categorieCode: c ? c.code || '' : '', nature: c ? c.nature || '' : '' }); cat.classList.toggle('empty', !cat.value); });
   const act = select(ACTS.map((a) => ({ value: a, label: a })), l.activite, { class: 'imp-act', 'aria-label': 'Activité' });
   act.addEventListener('change', () => {
     const keep = catsOf(act.value, sens).find((c) => c.categorie === l.categorie);
-    queueEdit(l.id, { activite: act.value, projetId: act.value === 'Perso' ? '' : defaultProjet(act.value), categorie: keep ? keep.categorie : '', nature: keep ? keep.nature || '' : '' });
+    queueEdit(l.id, { activite: act.value, projetId: act.value === 'Perso' ? '' : defaultProjet(act.value), categorie: keep ? keep.categorie : '', categorieCode: keep ? keep.code || '' : '', nature: keep ? keep.nature || '' : '' });
     emit();
   });
   const badges = [];

@@ -3,6 +3,7 @@
 import { sb } from './supa.js';
 import { S, emit } from './state.js';
 import { portfolio } from './core.js';
+import { roleOf } from './roles.js';
 
 export const M = { quotes: {}, fx: {}, hist: {}, loadedAt: 0, loading: false, error: '' };
 export const fxOf = (d) => (d === 'EUR' ? 1 : d === 'MAD' ? S.P.taux : d === 'USD' || d === 'GBP' || d === 'CHF' ? (M.fx[d] || S.fx[d] || null) : M.fx[d] || null);
@@ -107,7 +108,7 @@ export function immoParts() {
     const tx = S.data.tx.filter((t) => t.projetId === p.id);
     const sum0 = (f) => tx.filter(f).reduce((s0, t) => s0 + toMad(t), 0);
     const cout = tx.filter((t) => t.nature === 'Investissement').reduce((s0, t) => s0 + (t.sens === 'Dépense' ? 1 : -1) * toMad(t), 0);
-    const dette = sum0((t) => t.categorie === 'Prêt reçu' && t.sens === 'Revenu') - sum0((t) => t.categorie === 'Remboursement prêt' && t.sens === 'Dépense');
+    const dette = sum0((t) => roleOf(t) === 'pret' && t.sens === 'Revenu') - sum0((t) => roleOf(t) === 'remb_pret' && t.sens === 'Dépense');
     const treso = tx.reduce((s0, t) => s0 + (t.sens === 'Revenu' ? 1 : -1) * toMad(t), 0);
     const valeur = Number(p.meta && p.meta.valeur) || cout;
     const part = Number(p.uid && S.user && p.uid !== S.user.id ? (S.memberships.find((m) => m.projet_id === p.id) || { part: p.part }).part : p.part);

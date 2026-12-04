@@ -42,7 +42,7 @@ function build() {
   }
   ensureQuotes();
   const immo = netWorthParts().immo;
-  return reportPerso({ tx: S.data.tx.filter((t) => t.date <= S.today), groupOf, today: S.today, year,   // vrais chiffres : pas les opérations futures
+  return reportPerso({ tx: S.data.tx.filter((t) => t.date <= S.today), groupOf, categories: S.data.categories, today: S.today, year,   // vrais chiffres : pas les opérations futures
     patrimoineAt: (date) => comptesAt(date) + (S.data.ordres && S.data.ordres.length ? valueAt(date) : 0) + immo });
 }
 

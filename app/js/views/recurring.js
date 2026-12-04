@@ -9,15 +9,15 @@ const st = { month: null };
 
 function openForm(r = {}) {
   const editing = !!r.id;
-  const f = { activite: r.activite || 'Perso', sens: r.sens || 'Dépense', categorie: r.categorie || '' };
+  const f = { activite: r.activite || 'Perso', sens: r.sens || 'Dépense', categorie: r.categorie || '', categorieCode: r.categorieCode || '' };
   const lib = h('input', { type: 'text', value: r.libelle || '', placeholder: 'ex. Loyer, Navigo, Abonnement…' });
   const act = select(['Perso', 'Immobilier'], f.activite);
   const sens = select(['Dépense', 'Revenu'], f.sens);
   const cat = h('select');
-  const fillCat = () => { clear(cat); catsFor(f.activite, f.sens).forEach((c) => cat.append(h('option', { value: c.categorie, selected: c.categorie === f.categorie }, `${c.icone} ${c.categorie}`))); f.categorie = cat.value; };
-  act.addEventListener('change', () => { f.activite = act.value; f.categorie = ''; fillCat(); });
-  sens.addEventListener('change', () => { f.sens = sens.value; f.categorie = ''; fillCat(); });
-  cat.addEventListener('change', () => { f.categorie = cat.value; });
+  const fillCat = () => { clear(cat); catsFor(f.activite, f.sens).forEach((c) => cat.append(h('option', { value: c.code || c.categorie, selected: f.categorieCode ? c.code === f.categorieCode : c.categorie === f.categorie }, `${c.icone} ${c.categorie}`))); f.categorie = cat.value; };
+  act.addEventListener('change', () => { f.activite = act.value; f.categorie = ''; f.categorieCode = ''; fillCat(); });
+  sens.addEventListener('change', () => { f.sens = sens.value; f.categorie = ''; f.categorieCode = ''; fillCat(); });
+  cat.addEventListener('change', () => { const c = catsFor(f.activite, f.sens).find((x) => (x.code || x.categorie) === cat.value); f.categorie = c ? c.categorie : cat.value; f.categorieCode = c ? c.code || '' : ''; });
   fillCat();
   const mont = h('input', { type: 'number', step: 0.01, min: 0, value: r.montant || '' });
   const dev = select(CUR_CODES, r.devise || 'EUR');
@@ -28,7 +28,7 @@ function openForm(r = {}) {
   const err = h('div', { class: 'err' });
   const save = async () => {
     if (!lib.value.trim() || !(+mont.value > 0) || !f.categorie) { err.textContent = 'Libellé, catégorie et montant sont obligatoires.'; return; }
-    const item = { id: r.id || 0, libelle: lib.value.trim(), activite: f.activite, sens: f.sens, categorie: f.categorie, montant: +mont.value, devise: dev.value, jour: +jour.value || 1, debut: deb.value, fin: fin.value, actif: actif.value, nature: r.nature || '', tiers: tiers.value.trim(), lot: r.lot || '' };
+    const item = { id: r.id || 0, libelle: lib.value.trim(), activite: f.activite, sens: f.sens, categorie: f.categorie, categorieCode: f.categorieCode, montant: +mont.value, devise: dev.value, jour: +jour.value || 1, debut: deb.value, fin: fin.value, actif: actif.value, nature: r.nature || '', tiers: tiers.value.trim(), lot: r.lot || '' };
     if (await ops([upsert('recurring', item)], editing ? 'Automatisme modifié' : 'Automatisme créé')) m.close();
   };
   const m = modal({ title: editing ? 'Modifier l’automatisme' : 'Nouvel automatisme', width: 620,

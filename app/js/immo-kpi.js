@@ -8,8 +8,10 @@
 //   ROI sur mes apports  = (valeur nette + retraits déjà perçus − apports) ÷ apports   (non annualisé)
 //   cash-on-cash         = cash-flow des 12 mois ÷ apports ;  retour sur capital = années pour récupérer les apports restants au rythme du cash-flow
 import { addMonths, sum } from './util.js';
+import { roleOf } from './roles.js';
 
-export const CAT = { loyer: 'Loyer', refact: 'Charges refacturées', pret: 'Prêt reçu', remb: 'Remboursement prêt', apport: 'Apport en capital', retrait: 'Distribution aux associés' };
+// rôles des catégories (voir roles.js) : le libellé d'une catégorie peut changer sans effet sur ces indicateurs
+export const CAT = { loyer: 'loyer', refact: 'charges_refact', pret: 'pret', remb: 'remb_pret', apport: 'apport', retrait: 'distribution' };
 const ratio = (a, b) => (b > 0 ? a / b : null);
 
 export function flows(tx, { w = () => 1, mad, cur }) {
@@ -18,14 +20,14 @@ export function flows(tx, { w = () => 1, mad, cur }) {
   const win = tx.filter((t) => t.date >= since);
   const S = (list, f) => sum(list.filter(f), v);
   const revC12 = S(win, (t) => t.nature === 'Courant' && t.sens === 'Revenu'), charges12 = S(win, (t) => t.nature === 'Courant' && t.sens === 'Dépense');
-  const remb12 = S(win, (t) => t.categorie === CAT.remb && t.sens === 'Dépense');
+  const remb12 = S(win, (t) => roleOf(t) === CAT.remb && t.sens === 'Dépense');
   return {
     cout: sum(tx.filter((t) => t.nature === 'Investissement'), (t) => (t.sens === 'Dépense' ? 1 : -1) * v(t)),
-    apports: S(tx, (t) => t.categorie === CAT.apport && t.sens === 'Revenu'), retraits: S(tx, (t) => t.categorie === CAT.retrait && t.sens === 'Dépense'),
+    apports: S(tx, (t) => roleOf(t) === CAT.apport && t.sens === 'Revenu'), retraits: S(tx, (t) => roleOf(t) === CAT.retrait && t.sens === 'Dépense'),
     treso: sum(tx, (t) => (t.sens === 'Revenu' ? 1 : -1) * v(t)),
-    dette: Math.max(0, S(tx, (t) => t.categorie === CAT.pret && t.sens === 'Revenu') - S(tx, (t) => t.categorie === CAT.remb && t.sens === 'Dépense')),
+    dette: Math.max(0, S(tx, (t) => roleOf(t) === CAT.pret && t.sens === 'Revenu') - S(tx, (t) => roleOf(t) === CAT.remb && t.sens === 'Dépense')),
     cumRes: S(tx, (t) => t.nature === 'Courant' && t.sens === 'Revenu') - S(tx, (t) => t.nature === 'Courant' && t.sens === 'Dépense'),
-    loyers12: S(win, (t) => t.categorie === CAT.loyer && t.sens === 'Revenu'), refact12: S(win, (t) => t.categorie === CAT.refact && t.sens === 'Revenu'),
+    loyers12: S(win, (t) => roleOf(t) === CAT.loyer && t.sens === 'Revenu'), refact12: S(win, (t) => roleOf(t) === CAT.refact && t.sens === 'Revenu'),
     revC12, charges12, remb12, net12: revC12 - charges12, cash12: revC12 - charges12 - remb12,
   };
 }
@@ -50,8 +52,8 @@ export function monthly(tx, { w = () => 1, mad }, months) {
   for (const t of tx) {
     const e = by.get(t.date.slice(0, 7)); if (!e) continue;
     const x = mad(t) * w(t);
-    if (t.nature === 'Courant') { if (t.sens === 'Revenu') { e.revC += x; if (t.categorie === CAT.loyer) e.loyers += x; } else e.charges += x; }
-    else if (t.categorie === CAT.remb && t.sens === 'Dépense') e.remb += x;
+    if (t.nature === 'Courant') { if (t.sens === 'Revenu') { e.revC += x; if (roleOf(t) === CAT.loyer) e.loyers += x; } else e.charges += x; }
+    else if (roleOf(t) === CAT.remb && t.sens === 'Dépense') e.remb += x;
   }
   return months.map((m) => { const e = by.get(m); return { ...e, net: e.revC - e.charges, cash: e.revC - e.charges - e.remb }; });
 }

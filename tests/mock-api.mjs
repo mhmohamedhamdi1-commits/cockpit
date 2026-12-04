@@ -7,6 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { BY_ENTITY, TABLES } from '../app/js/schema.js';
 import { UID, MOCK_QUOTES } from './mockdata.mjs';
+import { baseCode, defaultRole } from '../app/js/roles.js';
 
 export const FAKE_URL = 'https://abcdefghijklmnopqrst.supabase.co';
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
@@ -47,7 +48,10 @@ function normalize(db, table, r, fx) {
     const rate = r.devise === 'EUR' ? 1 : (r.taux > 0 && r.taux !== 1 ? r.taux : fx[r.devise] || 1);
     r.taux = rate; r.montant = round2(Number(r.montant)); r.montant_eur = round2(r.montant * rate);
     r.periode = r.periode || r.date.slice(0, 7);
-    if (!r.nature) r.nature = (db.categories.find((c) => c.activite === r.activite && c.sens === r.sens && c.categorie === r.categorie) || {}).nature || 'Courant';
+    // comme le serveur : la catégorie se retrouve par code (le libellé est alors recopié) ou, à défaut, par libellé (le code est alors renseigné)
+    const cat = db.categories.find((c) => !c.deleted_at && c.activite === r.activite && c.sens === r.sens && (r.categorie_code ? c.code === r.categorie_code : c.categorie === r.categorie));
+    if (cat) { r.categorie_code = cat.code; r.categorie = cat.categorie; } else r.categorie_code = null;
+    if (!r.nature) r.nature = (cat || {}).nature || 'Courant';
     for (const k of ['detail', 'libelle', 'tiers', 'lot', 'ref', 'note']) r[k] = r[k] ?? '';
   } else if (table === 'lots' && !String(r.code || '').trim()) {
     const used = db.lots.filter((l) => !l.deleted_at && (l.projet_id || null) === (r.projet_id || null) && /^\d+$/.test(l.code)).map((l) => +l.code);
@@ -86,7 +90,23 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
         for (const o of body.p_ops) {
           if (o.e === 'action') continue;
           if (o.e === 'param') { const cur = db.params.find((p) => p.cle === o.item.cle); if (cur) Object.assign(cur, { valeur: o.item.valeur, updated_at: now, version: cur.version + 1 }); else db.params.push({ id: crypto.randomUUID(), user_id: UID, seq: newSeq++, version: 1, created_at: now, updated_at: now, deleted_at: null, ...o.item }); continue; }
-          if (o.e === 'category') continue;
+          if (o.e === 'category') {
+            const it = o.item;
+            let cat = db.categories.find((c) => (it.id && c.id === it.id) || (it.code && c.code === it.code) || (c.activite === it.activite && c.sens === it.sens && c.categorie === it.categorie));
+            if (o.op === 'delete') { if (cat) { cat.deleted_at = now; cat.version++; } continue; }
+            if (!cat) {
+              cat = { id: crypto.randomUUID(), user_id: UID, seq: newSeq++, legacy_id: null, version: 0, created_at: now, deleted_at: null, groupe: 'Autres', nature: 'Courant', icone: '•', activite: it.activite, sens: it.sens, categorie: String(it.categorie).trim(),
+                code: it.code || baseCode(it.activite, it.sens, it.categorie), role: 'role' in it ? it.role : defaultRole(it.activite, it.sens, it.categorie, it.groupe) };
+              db.categories.push(cat);
+            }
+            const old = cat.categorie;
+            if (it.categorie) cat.categorie = String(it.categorie).trim();
+            for (const k of ['groupe', 'nature', 'icone']) if (it[k]) cat[k] = it[k];
+            if ('role' in it) cat.role = it.role ?? '';
+            cat.deleted_at = null; cat.updated_at = now; cat.version++;
+            if (old !== cat.categorie) for (const k of ['tx', 'recurring', 'import_lignes']) for (const r of db[k] || []) if (r.categorie_code === cat.code) { r.categorie = cat.categorie; r.updated_at = now; r.version = (r.version || 0) + 1; }
+            continue;
+          }
           const def = BY_ENTITY[o.e]; if (!def) continue;
           const table = db[def.key];
           if (o.op === 'delete') { const r = table.find((x) => x.id === o.id); if (r) { r.deleted_at = now; r.updated_at = now; r.version++; } continue; }
