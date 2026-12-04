@@ -21,7 +21,7 @@ export function meta() {
   return { title: `${hr < 18 ? 'Bonjour' : 'Bonsoir'}${S.P.nom ? ' ' + S.P.nom : ''}`, sub: 'Ce qu’il faut regarder aujourd’hui', activity: false, immoToggle: false };
 }
 
-// Revenus, dépenses, moyennes, graphique, dernières opérations : les vrais chiffres seulement (opérations datées jusqu'à aujourd'hui) ; le futur est dans « Cashflow (provision) »
+// Revenus, dépenses, moyennes, graphique, dernières opérations : les vrais chiffres seulement (opérations datées jusqu'à aujourd'hui) ; le futur est dans « Cashflow estimé (Provision) »
 const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso' && t.date <= S.today);
 const sg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
 
@@ -44,22 +44,22 @@ function patrimoineTile() {
 }
 function cashTile() {
   const rc = core.cashflowCalc(S);
-  if (rc.status !== 'ok') return tile({ id: 'cash', label: 'Cashflow calculé', size: 'big', value: '—', sub: h('span', { class: 'muted' }, 'Saisis tes opérations pour l’activer'), onClick: () => openDetail('cash') });
+  if (rc.status !== 'ok') return tile({ id: 'cash', label: 'Cashflow', size: 'big', value: '—', sub: h('span', { class: 'muted' }, 'Saisis tes opérations pour l’activer'), onClick: () => openDetail('cash') });
   const tg = rc.target;
-  return tile({ id: 'cash', label: 'Cashflow calculé', size: 'big', value: eur(rc.value), onClick: () => openDetail('cash'),
+  return tile({ id: 'cash', label: 'Cashflow', size: 'big', value: eur(rc.value), onClick: () => openDetail('cash'),
     sub: [tg.set ? chip(tg.reached ? 'good' : 'warn', tg.reached ? 'Seuil atteint' : `Manque ${eur(tg.manque)}`, tg.reached ? 'check' : 'alert') : null,
       h('span', { class: 'muted' }, rc.bank ? `En banque : ${eur(rc.bank.disponible)} · relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')}` : 'Aucun relevé de soldes')] });
 }
-// Cashflow (provision) : le cashflow en comptant aussi les opérations à venir ; dit si l'argent suffira (point bas vs cible)
+// Cashflow estimé (Provision) : le cashflow en comptant aussi les opérations à venir ; dit si l'argent suffira (point bas vs cible)
 function provTile() {
   const pv = core.cashflowProvision(S);
   if (pv.status !== 'ok') return null;
   const jr = (d) => fmtDate(d).replace(/ \d{4}$/, ''), cible = pv.cible;
-  if (!pv.n) return tile({ id: 'prov', label: 'Cashflow (provision)', size: 'big wide', value: eur(pv.value), onClick: () => openDetail('prov'), sub: h('span', { class: 'muted' }, 'Ajoute tes dépenses et revenus à venir pour voir si ça tiendra') });
+  if (!pv.n) return tile({ id: 'prov', label: 'Cashflow estimé (Provision)', size: 'big wide', value: eur(pv.value), onClick: () => openDetail('prov'), sub: h('span', { class: 'muted' }, 'Ajoute tes dépenses et revenus à venir pour voir si ça tiendra') });
   const bad = pv.level === 'danger', warn = pv.level === 'warn', ratio = cible > 0 ? Math.max(0, pv.low.solde) / cible : null;
   const status = bad ? chip('bad', `Sous zéro le ${jr(pv.firstNeg.date)}`, 'alert') : warn ? chip('warn', `Sous ta cible le ${jr(pv.firstBelow.date)}`, 'alert') : chip('good', cible > 0 ? `Marge ${eur(pv.marge)}` : 'Ça tient', 'check');
   const bar = ratio != null ? h('span', { class: `kt-prog ${bad ? 'over' : warn ? 'warn' : 'ok'}`, 'aria-hidden': 'true' }, h('i', { style: { width: Math.min(100, Math.round(ratio * 100)) + '%' } })) : null;
-  return tile({ id: 'prov', label: 'Cashflow (provision)', size: 'big wide', tone: bad ? 'danger' : warn ? 'warn' : '', value: eur(pv.value), onClick: () => openDetail('prov'), extra: bar,
+  return tile({ id: 'prov', label: 'Cashflow estimé (Provision)', size: 'big wide', tone: bad ? 'danger' : warn ? 'warn' : '', value: eur(pv.value), onClick: () => openDetail('prov'), extra: bar,
     sub: [status, h('span', { class: 'muted' }, `point bas ${eur(pv.low.solde)}${pv.lowInFuture ? ` le ${jr(pv.low.date)}` : ''} · ${pv.n} opération${pv.n > 1 ? 's' : ''} à venir`)] });
 }
 

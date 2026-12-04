@@ -28,7 +28,7 @@
 ### Points forts
 
 1. **Tout ton patrimoine au même endroit :** perso, entreprise, immobilier au Maroc (lots, locataires, loyers, associés, ta part de 67 %), bourse, impôt. Peu d’applications savent gérer un salarié français qui est aussi entrepreneur et bailleur au Maroc.
-2. **Des chiffres justes et vérifiables :** cashflow calculé avec la formule de ton Excel et comparé au disponible du dernier relevé, alerte en cas d’écart. Patrimoine sans double comptage. Taux MAD/EUR réel au jour de chaque opération.
+2. **Des chiffres justes et vérifiables :** cashflow avec la formule de ton Excel et comparé au disponible du dernier relevé, alerte en cas d’écart. Patrimoine sans double comptage. Taux MAD/EUR réel au jour de chaque opération.
 3. **Sécurité de niveau bancaire :** code à 6 chiffres (MFA) côté serveur, verrouillage Face ID sur l’appareil, données isolées par compte, sauvegardes externes chiffrées, points de restauration, historique des suppressions.
 4. **Marche partout, même hors ligne :** iPhone, PC et web avec la même base, synchronisation en temps réel, saisie hors connexion envoyée au retour du réseau.
 5. **Gestion locative complète :** quittances et retards de loyers, relances SMS/WhatsApp en arabe, rappels (électricité, URSSAF, déclarations), lien d’invitation en lecture seule pour un associé.

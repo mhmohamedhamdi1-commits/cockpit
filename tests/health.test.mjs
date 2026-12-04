@@ -91,7 +91,7 @@ test('cashflow : formule du classeur (Résultat − Projets & Investissement + c
   assert.equal(ser.length, 13);
 });
 
-test('cashflow calculé : somme des résultats des mois précédents + résultat du mois (formule Excel), disponible en banque à côté, aucune alerte', () => {
+test('cashflow : somme des résultats des mois précédents + résultat du mois (formule Excel), disponible en banque à côté, aucune alerte', () => {
   const mk = (releveNov, extra = [], today = '2026-11-28') => {
     const d = buildMockDb({ withBackup: false });
     d.accounts = [{ ...d.accounts[0], nom: 'Courant', dispo: 'Oui' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Caution', dispo: 'Non' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Amal 1', dispo: 'Oui' }];
@@ -111,7 +111,7 @@ test('cashflow calculé : somme des résultats des mois précédents + résultat
   assert.equal(ok.diff, 0);
   // différence : simple calcul, jamais d'alerte
   const bad = core.cashflowCalc(mk(5000));
-  assert.equal(bad.diff, -600); assert.equal(bad.value, 5600, 'le cashflow calculé ne dépend pas du relevé');
+  assert.equal(bad.diff, -600); assert.equal(bad.value, 5600, 'le cashflow ne dépend pas du relevé');
   assert.ok(!core.computeAlerts(mk(5000)).some((a) => /cart|trésorerie/i.test(a.title)), 'aucune alerte d\'écart');
   // la différence se calcule à la date du relevé : les opérations postérieures n'y entrent pas, mais comptent dans le cashflow du jour
   const later = core.cashflowCalc(mk(5600, [['2026-12-02', 'Dépense', 'Courses', 250]], '2026-12-04'));
@@ -125,7 +125,7 @@ test('cashflow calculé : somme des résultats des mois précédents + résultat
   // l'entreprise n'est jamais additionnée
   const ent = mk(5600); ent.data.tx.push({ ...ent.data.tx[0], id: crypto.randomUUID(), activite: 'Entreprise', sens: 'Revenu', date: '2026-11-20', montantEur: 9999 });
   assert.equal(core.cashflowCalc(ent).value, 5600);
-  // pas de relevé : le cashflow calculé reste affiché, sans différence
+  // pas de relevé : le cashflow reste affiché, sans différence
   const sansReleve = mk(5600); sansReleve.data.snapshots = [];
   const nr = core.cashflowCalc(sansReleve); assert.equal(nr.status, 'ok'); assert.equal(nr.bank, null); assert.equal(nr.diff, null);
   const none = buildMockDb({ withBackup: false }); none.tx = none.tx.filter((t) => t.activite !== 'Perso');

@@ -108,7 +108,7 @@ export function lastBusinessDay(month) {
 }
 
 // =====================================================================================
-// Cashflow calculé — formule du classeur « 01. [PERSO] Suivi PnL (EUR) », feuille Reporting, ligne CashFlow :
+// Cashflow — formule du classeur « 01. [PERSO] Suivi PnL (EUR) », feuille Reporting, ligne CashFlow :
 //   CashFlow(mois) = Résultat − Projets & Investissement + CashFlow(mois précédent) − Impôts
 //   Résultat       = Revenus − Dépense Totale   (Dépense Totale = dépenses courantes + exceptionnelles)
 //   Projets & Inv. = dépenses des types « Immobilier », « La bourse », « Entreprise », « eCommerce »
@@ -151,7 +151,7 @@ export function cashflowSeries(txs, { impotsDepuis = PNL_IMPOTS_DEPUIS, upTo = '
   }
   return out;
 }
-// Cashflow calculé à une date donnée (opérations Perso datées jusqu'à cette date incluse)
+// Cashflow à une date donnée (opérations Perso datées jusqu'à cette date incluse)
 export function cashflowAt(txs, date) {
   const s = cashflowSeries(txs, { upToDate: date });
   return s.length ? s[s.length - 1].cashflow : 0;
@@ -202,8 +202,8 @@ export function cashTarget(value, cible = 0) {
 }
 
 // =====================================================================================
-// Cashflow (provision) : le cashflow calculé INCLUANT les opérations Perso datées dans le futur (dépenses et revenus estimés).
-// Le cashflow calculé, lui, ne les compte qu'à leur date. Même formule : chaque opération modifie le cashflow de ± son montant.
+// Cashflow estimé (Provision) : le cashflow INCLUANT les opérations Perso datées dans le futur (dépenses et revenus estimés).
+// Le cashflow, lui, ne les compte qu'à leur date. Même formule : chaque opération modifie le cashflow de ± son montant.
 // On déroule jour par jour : solde au fil des mouvements prévus, point bas, premier passage sous la cible et sous zéro.
 //   extra  = opérations hypothétiques à ajouter (simulation « et si je dépense X le … »), skipId = opération modifiée à ignorer.
 // level : ok (reste au-dessus de la cible), warn (passe sous la cible), danger (passe sous zéro).

@@ -37,7 +37,7 @@ const txt = (p, sel) => p.$eval(sel, (e) => e.innerText).catch(() => '');
   // accueil
   ok((await txt(p, '.top h1')).startsWith('Accueil'), 'accueil : titre « Accueil »');
   ok(await vis(p, '.top .seg') === 0, 'accueil : pas de filtre d’activité en haut');
-  ok(await vis(p, '.hero-cash') === 1 && /Cashflow calculé/.test(await txt(p, '.hero-cash')) && /banque/.test(await txt(p, '.hero-cash')), 'accueil : cashflow calculé (+ banque en petit) sous le patrimoine');
+  ok(await vis(p, '.hero-cash') === 1 && /Cashflow/.test(await txt(p, '.hero-cash')) && /banque/.test(await txt(p, '.hero-cash')), 'accueil : cashflow (+ banque en petit) sous le patrimoine');
   ok(await vis(p, '.stats3 .st') === 3, 'accueil : 3 chiffres (revenus, dépenses, résultat)');
   ok(await vis(p, '.card.todo') === 1, 'accueil : carte « À faire »');
   ok(!(await txt(p, '.card.todo')).includes('Écart de trésorerie'), 'À faire : aucune alerte d’écart de trésorerie');

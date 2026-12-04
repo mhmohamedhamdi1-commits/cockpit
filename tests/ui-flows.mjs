@@ -64,10 +64,10 @@ try {
     ok((await text(p, '.legendv')).join('').includes('Technologie'), '13. répartition par secteur (Technologie)');
     ok(!p.errs.length, '1. aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
-  // ---------- cashflow calculé : différence avec la banque, sans alerte ; ajustement = vraie opération ----------
+  // ---------- cashflow : différence avec la banque, sans alerte ; ajustement = vraie opération ----------
   {
     const { ctx, p } = await session();
-    const card = '.card:has(h2:text("Cashflow calculé"))';
+    const card = '.card:has(h2:text-is("Cashflow"))';
     const t0 = await p.$eval(card, (e) => e.innerText);
     ok(!(await p.$(card + ' .owe')) && !/Cohérent|Écart/.test(t0) && /différence avec ta banque/i.test(t0), 'cashflow : différence affichée, sans alerte ni verdict');
     await p.click(card + ' button:has-text("d’ajustement")'); await p.waitForSelector('.modal');

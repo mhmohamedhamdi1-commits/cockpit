@@ -68,7 +68,7 @@ try {
   });
   await step('Finance : accueil perso, menu avec Reporting, reporting façon Excel, aucune erreur', async () => {
     const t = await txt(F.p, '.page');
-    assert.ok(/Patrimoine total/.test(t) && /Cashflow calculé/.test(t) && /Revenus/.test(t) && /Mes moyennes/.test(t), 'accueil perso');
+    assert.ok(/Patrimoine total/.test(t) && /Cashflow/.test(t) && /Revenus/.test(t) && /Mes moyennes/.test(t), 'accueil perso');
     const nav = await F.p.$$eval('.nav > a', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
     assert.deepEqual(nav, ['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Automatismes', 'Paramètres']);
     await F.p.goto(URLS.perso + '/#/report'); await F.p.waitForSelector('table.rp');

@@ -31,7 +31,7 @@ export function compareBase(period) {
   return { list: txs({ period: prevPeriod(period), activity: 'Perso', real: true }), label: period.from === period.to ? 'vs mois précédent' : 'vs période précédente', short: period.from === period.to ? 'vs mois précédent' : 'vs période précédente' };
 }
 
-export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow calculé', prov: 'Cashflow (provision)', pat: 'Patrimoine total' };
+export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow', prov: 'Cashflow estimé (Provision)', pat: 'Patrimoine total' };
 const PAT_PART = { comptes: 'Comptes bancaires', bourse: 'Bourse', immo: 'Immobilier (ma part)' };
 
 // ---------- ouverture ----------
@@ -253,11 +253,11 @@ function moyView(v, { st, pickMonth }) {
   return { title: 'Mes moyennes', sub: span, nodes };
 }
 
-// ---------- cashflow calculé ----------
+// ---------- cashflow ----------
 const jour = (d) => fmtDate(d).replace(/ \d{4}$/, '');
 function cashView() {
   const rc = core.cashflowCalc(S), tg = rc.status === 'ok' ? rc.target : null, head = rc.status === 'ok'
-    ? hero({ label: `Cashflow calculé · ${fmtDate(S.today)}`, amount: eur(rc.value), chips: [tg && tg.set ? h('span', { class: 'delta ' + (tg.reached ? 'good' : 'warn') }, tg.reached ? 'Seuil atteint' : `Il manque ${eur(tg.manque)}`) : null,
+    ? hero({ label: `Cashflow · ${fmtDate(S.today)}`, amount: eur(rc.value), chips: [tg && tg.set ? h('span', { class: 'delta ' + (tg.reached ? 'good' : 'warn') }, tg.reached ? 'Seuil atteint' : `Il manque ${eur(tg.manque)}`) : null,
       rc.bank ? h('span', { class: 'muted' }, `En banque : ${eur(rc.bank.disponible)} (relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')})`) : h('span', { class: 'muted' }, 'aucun relevé de soldes')] }) : null;
   return { title: LABEL.cash, sub: 'ce que tu devrais avoir en banque', nodes: [head, rc.status === 'ok' ? targetBlock(rc.value) : null, h('div', { class: 'flatcard' }, cashCalcCard({ onDone: () => closeDetail() }))] };
 }
@@ -292,7 +292,7 @@ function provView() {
     : lvl === 'danger' ? h('span', { class: 'delta bad' }, icon('alert', 12), `Passe sous zéro le ${jour(pv.firstNeg.date)}`)
     : lvl === 'warn' ? h('span', { class: 'delta warn' }, icon('alert', 12), `Passe sous ta cible le ${jour(pv.firstBelow.date)}`)
     : h('span', { class: 'delta good' }, icon('check', 12), cible > 0 ? 'Reste au-dessus de ta cible' : 'Reste au-dessus de zéro');
-  const nodes = [hero({ label: fut ? `Cashflow (provision) · après le ${jour(pv.end)}` : `Cashflow (provision) · aujourd’hui`, amount: eur(pv.value), chips: [chip], cls: pv.value < 0 ? 'neg' : '' })];
+  const nodes = [hero({ label: fut ? `Cashflow estimé (Provision) · après le ${jour(pv.end)}` : `Cashflow estimé (Provision) · aujourd’hui`, amount: eur(pv.value), chips: [chip], cls: pv.value < 0 ? 'neg' : '' })];
   if (fut) {
     // le verdict, en une phrase
     const ratio = cible > 0 ? Math.max(0, pv.low.solde) / cible : pv.low.solde > 0 ? 1 : 0, kind = lvl === 'danger' ? 'over' : lvl === 'warn' ? 'warn' : 'ok';
@@ -312,14 +312,14 @@ function provView() {
     const pts = [{ date: S.today, y: pv.base, label: 'Auj.', full: `Aujourd’hui (${fmtDate(S.today)})` }, ...pv.steps.map((st) => ({ date: st.date, y: st.solde, delta: st.delta, label: jour(st.date), full: fmtDate(st.date), items: st.items.map((t) => t.libelle || t.categorie) }))];
     nodes.push(section('Jour par jour', 'ton cashflow au fil des opérations prévues'), projectionChart({ points: pts, cible, low: pv.lowInFuture ? pv.low.date : '' }));
     nodes.push(section('Comment il se calcule', 'réel + opérations à venir'),
-      h('div', { class: 'dt-list' }, row({ left: 'Cashflow calculé aujourd’hui', sub: 'opérations datées jusqu’à aujourd’hui', right: eur(pv.base) }),
+      h('div', { class: 'dt-list' }, row({ left: 'Cashflow aujourd’hui', sub: 'opérations datées jusqu’à aujourd’hui', right: eur(pv.base) }),
         row({ left: 'Opérations à venir', sub: `${pv.n} opération${pv.n > 1 ? 's' : ''} datée${pv.n > 1 ? 's' : ''} après aujourd’hui`, right: signed(pv.net), color: pv.net >= 0 ? 'var(--flow-in)' : 'var(--ink-3)' }),
-        row({ left: 'Cashflow (provision)', right: eur(pv.value), rsub: `après le ${jour(pv.end)}` })));
+        row({ left: 'Cashflow estimé (Provision)', right: eur(pv.value), rsub: `après le ${jour(pv.end)}` })));
     nodes.push(section('Prochains mouvements', 'touche une ligne pour la modifier'),
       h('div', { class: 'dt-list' }, pv.steps.slice(0, 60).map((st) => row({ left: st.items.map((t) => t.libelle || t.categorie).join(', '), sub: `${fmtDate(st.date)}${st.items.length > 1 ? ` · ${st.items.length} opérations` : ` · ${st.items[0].categorie}`}`, right: signed(st.delta), rsub: `solde ${eur(st.solde)}`,
         color: st.solde < 0 ? 'var(--crit)' : cible > 0 && st.solde < cible ? 'var(--warn)' : 'var(--flow-in)', onClick: () => openTxForm(st.items[0]) }))));
   }
-  nodes.push(note(h('p', null, 'Le « Cashflow calculé » ne compte que ce qui est déjà passé (opérations datées jusqu’à aujourd’hui). La « provision » ajoute aussi tes dépenses et revenus estimés des prochains jours : c’est ton cashflow si tout se passe comme prévu.'),
+  nodes.push(note(h('p', null, 'Le « Cashflow » ne compte que ce qui est déjà passé (opérations datées jusqu’à aujourd’hui). Le « Cashflow estimé (Provision) » ajoute aussi tes dépenses et revenus estimés des prochains jours : c’est ton cashflow si tout se passe comme prévu.'),
     h('p', null, 'Mets la date réelle (ou estimée) de chaque dépense ou revenu à venir : l’alerte te prévient avant que ton cashflow ne passe sous ta cible ou sous zéro.')));
   return { title: LABEL.prov, sub: 'avec tes dépenses et revenus à venir', nodes };
 }

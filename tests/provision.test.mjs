@@ -1,11 +1,11 @@
-// Cashflow (provision) et cashflow cible : le calculé ignore le futur, la provision l'inclut, la cible dit « au seuil / il manque », l'alerte prévient avant la chute.
+// Cashflow estimé (Provision) et cashflow cible : le calculé ignore le futur, la provision l'inclut, la cible dit « au seuil / il manque », l'alerte prévient avant la chute.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TABLES, fromDb } from '../app/js/schema.js';
 import * as core from '../app/js/core.js';
 import { buildMockDb } from './mockdata.mjs';
 
-// Mois de novembre 2026 : cashflow calculé au 04/12 = 5000 − 1000 = 4000 (octobre) + 3000 − 800 = 6200 ; aujourd'hui = 2026-12-04
+// Mois de novembre 2026 : cashflow au 04/12 = 5000 − 1000 = 4000 (octobre) + 3000 − 800 = 6200 ; aujourd'hui = 2026-12-04
 function mk({ cible, extra = [], today = '2026-12-04' } = {}) {
   const d = buildMockDb({ withBackup: false });
   const base = d.tx.find((x) => x.activite === 'Perso');
@@ -18,7 +18,7 @@ function mk({ cible, extra = [], today = '2026-12-04' } = {}) {
   return { data, today, immoView: 'mine', ...core.buildIndex(data) };
 }
 
-test('le cashflow calculé ignore le futur ; la provision l\'inclut (revenus et dépenses à venir)', () => {
+test('le cashflow ignore le futur ; la provision l\'inclut (revenus et dépenses à venir)', () => {
   const c = mk({ extra: [['2026-12-10', 'Dépense', 'Loyer', 900], ['2026-12-15', 'Revenu', 'Salaire & primes', 3000], ['2027-01-05', 'Dépense', 'Impôts', 400], ['2026-12-12', 'Dépense', 'La bourse', 500]] });
   assert.equal(core.cashflowCalc(c).value, 6200, 'le calculé ne compte pas les opérations datées après aujourd\'hui');
   const p = core.cashflowProvision(c);

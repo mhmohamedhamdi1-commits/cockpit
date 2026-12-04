@@ -68,7 +68,7 @@ const digits = (s) => (s.match(/\d/g) || []).join('');
   ok((await txt(p, '.pcur')).toLowerCase().includes(month.toLowerCase()), 'retour sur « Ce mois-ci »');
 
   // fiches de détail
-  for (const [k, title] of [['pat', 'Patrimoine total'], ['cash', 'Cashflow calculé'], ['rev', 'Revenus'], ['dep', 'Dépenses'], ['res', 'Résultat net'], ['inv', 'Investi'], ['moy', 'Mes moyennes']]) {
+  for (const [k, title] of [['pat', 'Patrimoine total'], ['cash', 'Cashflow'], ['rev', 'Revenus'], ['dep', 'Dépenses'], ['res', 'Résultat net'], ['inv', 'Investi'], ['moy', 'Mes moyennes']]) {
     await sheet(p, k);
     ok((await txt(p, '.dt-ttl h2')) === title && (await txt(p, '.dt-body')).trim().length > 40, `fiche « ${title} » ouverte`);
     await closeSheet(p);

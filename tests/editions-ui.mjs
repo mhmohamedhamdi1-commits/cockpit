@@ -214,7 +214,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok((await p.$eval('html', (e) => e.dataset.ui)) === 'complet', 'Cockpit : affichage complet par défaut (ancien choix automatique oublié)');
   const seg = await p.$$eval('.top .seg button', (els) => els.map((e) => e.innerText.trim()));
   ok(seg.join('|') === 'Tout|Perso|Entreprise|Immobilier|Bourse', 'Cockpit : bouton de répartition Tout / Perso / Entreprise / Immobilier / Bourse', seg.join('|'));
-  ok(/Cashflow calculé/.test(await txt(p, '.page')), 'Cockpit : brique cashflow visible');
+  ok(/Cashflow/.test(await txt(p, '.page')), 'Cockpit : brique cashflow visible');
   ok((await txt(p, '.side .brand')).trim() === 'Cockpit', 'Cockpit : marque inchangée');
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp');
   await p.click('.rp-bar .seg button:has-text("Immobilier")'); await p.waitForTimeout(300);

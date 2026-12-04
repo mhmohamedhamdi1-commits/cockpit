@@ -1,4 +1,4 @@
-// Cashflow (provision) + cashflow cible : tuile, fiche, alerte, simulation dans le formulaire, réglage. Fausse API.
+// Cashflow estimé (Provision) + cashflow cible : tuile, fiche, alerte, simulation dans le formulaire, réglage. Fausse API.
 // node tests/provision-ui.mjs
 import { devices } from 'playwright';
 import { launch } from './browser.mjs';
@@ -33,17 +33,17 @@ const closeSheet = async (p) => { for (let i = 0; i < 6 && await p.$('.dt'); i++
 {
   console.log('—— Sans opération future');
   const { ctx, p } = await open({ viewport: { width: 1280, height: 900 } }, { noFuture: true });
-  ok(await p.$('[data-kpi="prov"]') !== null, 'tuile « Cashflow (provision) » présente');
+  ok(await p.$('[data-kpi="prov"]') !== null, 'tuile « Cashflow estimé (Provision) » présente');
   const t = await txt(p, '[data-kpi="prov"]');
-  ok(/Cashflow \(provision\)/.test(t) && /dépenses et revenus à venir/.test(t), 'invite à ajouter des opérations à venir', t);
+  ok(/Cashflow estimé \(Provision\)/.test(t) && /dépenses et revenus à venir/.test(t), 'invite à ajouter des opérations à venir', t);
   const calc = (await txt(p, '[data-kpi="cash"] .kt-v')).replace(/\D/g, ''), prov = (await txt(p, '[data-kpi="prov"] .kt-v')).replace(/\D/g, '');
-  ok(calc === prov, 'sans futur : provision = cashflow calculé', `${calc} vs ${prov}`);
+  ok(calc === prov, 'sans futur : provision = cashflow', `${calc} vs ${prov}`);
   await p.click('[data-kpi="prov"]'); await p.waitForSelector('.dt'); await p.waitForTimeout(300);
   ok(/Prévoir une opération/.test(await txt(p, '.dt-body')) && /Fixe ton cashflow cible/.test(await txt(p, '.dt-body')), 'fiche : « Prévoir une opération » + « Fixe ton cashflow cible »');
   await p.click('.dt-budget.empty'); await p.waitForSelector('.modal:not(.sheet) input'); await p.fill('.modal:not(.sheet) input', '1500'); await p.click('.modal:not(.sheet) .btn.primary'); await p.waitForTimeout(700);
   ok(/Seuil atteint|Il manque/.test(await txt(p, '.dt-body')), 'cible enregistrée : « seuil atteint » ou « il manque »', await txt(p, '.dt-body'));
   await closeSheet(p);
-  ok(/Seuil atteint|Manque/.test(await txt(p, '[data-kpi="cash"]')), 'tuile Cashflow calculé : pastille du seuil');
+  ok(/Seuil atteint|Manque/.test(await txt(p, '[data-kpi="cash"]')), 'tuile Cashflow : pastille du seuil');
   // simulation : une dépense datée dans le futur → verdict
   await p.goto(srv.url + '/#/ops?new=1'); await p.waitForSelector('.modal .amount', { timeout: 8000 }); await p.waitForTimeout(300);
   await p.fill('.modal .amount', '20'); await p.fill('.modal input[type=date]', inDays(5)); await p.waitForTimeout(300);
@@ -72,7 +72,7 @@ const closeSheet = async (p) => { for (let i = 0; i < 6 && await p.$('.dt'); i++
   await p.click('[data-kpi="todo"]'); await p.waitForSelector('.alerts'); await p.waitForTimeout(200);
   await p.click('.alerts .btn >> text=Voir'); await p.waitForSelector('.dt'); await p.waitForTimeout(400);
   const body = await txt(p, '.dt-body');
-  ok(/Cashflow \(provision\)/.test(await txt(p, '.dt-ttl')) && /Il te manquera/.test(body), 'l\'alerte ouvre la fiche provision : « Il te manquera … »', body.slice(0, 160));
+  ok(/Cashflow estimé \(Provision\)/.test(await txt(p, '.dt-ttl')) && /Il te manquera/.test(body), 'l\'alerte ouvre la fiche provision : « Il te manquera … »', body.slice(0, 160));
   ok(await p.$('.dt .chart svg') !== null && /Prochains mouvements/.test(body) && /Voyage énorme/.test(body) && /solde/.test(body), 'fiche : graphique en escalier + prochains mouvements avec solde');
   ok(/Comment il se calcule/.test(body) && /Opérations à venir/.test(body), 'fiche : calcul réel + à venir');
   await p.click('.dt-op, .dt-row:not(.static) >> nth=0').catch(() => {}); await p.waitForTimeout(300);
