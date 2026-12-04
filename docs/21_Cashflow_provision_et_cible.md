@@ -16,3 +16,6 @@ La provision est déroulée jour par jour : point bas, premier passage sous la c
 
 La fonction `rappels` doit être redéployée pour que la notification push parte (l'alerte dans l'app marche sans).
 Tests : `tests/provision.test.mjs`, `tests/provision-ui.mjs`.
+
+## Vrais chiffres uniquement
+Revenus, dépenses, résultat net, investi, budget du mois, moyennes, graphique, dernières opérations et Reporting (Perso) ne comptent que les opérations datées jusqu'à aujourd'hui (`txs({ real: true })`). Les opérations futures n'entrent QUE dans le Cashflow (provision). Elles restent visibles dans Opérations.
