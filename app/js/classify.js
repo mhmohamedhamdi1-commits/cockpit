@@ -1,6 +1,6 @@
 // Classification automatique des lignes importées (module PUR, sans DOM).
 // Propose pour chaque ligne : activité, catégorie, nature, et repère les virements internes et les doublons.
-//   ctx  = { tx: [opérations existantes], categories: [{activite, sens, categorie, nature}], ownNames: ['Mohamed Hamdi', …] }
+//   ctx  = { tx: [opérations existantes], categories: [{activite, sens, categorie, nature}], ownNames: ['Alex Martin', …] }
 //   opts = { activite: 'Perso' | 'Immobilier' }   (activité du compte importé)
 // Ordre de priorité : (1) type Revolut (change, rechargement, virement entre ses comptes → à ignorer ; frais ; intérêts…),
 // (2) historique de l'utilisateur (même commerçant déjà catégorisé), (3) règles de mots-clés.

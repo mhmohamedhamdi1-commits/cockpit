@@ -1,6 +1,6 @@
 -- =====================================================================================
 -- Cockpit — projets immobiliers partagés
--- Immobilier -> Projet (ex. « Amal 1 ») -> lots -> locataires / opérations.
+-- Immobilier -> Projet (ex. « Résidence Test ») -> lots -> locataires / opérations.
 -- Un projet appartient à son propriétaire ; il peut inviter des personnes en LECTURE SEULE
 -- (lien secret à usage unique). Un invité ne voit QUE les projets auxquels il est invité.
 -- =====================================================================================
@@ -39,7 +39,7 @@ create table if not exists public.projet_membres (
   owner_id uuid not null references auth.users(id) on delete cascade,
   owner_email text not null default '',
   user_id uuid references auth.users(id) on delete cascade,          -- null tant que l'invitation n'est pas acceptée
-  label text not null default '',                                     -- ex. « Fatima (sœur) »
+  label text not null default '',                                     -- ex. « Julie (sœur) »
   role text not null default 'lecteur' check (role in ('lecteur')),
   part numeric(6, 4) not null default 0 check (part >= 0 and part <= 1),
   token_hash text,

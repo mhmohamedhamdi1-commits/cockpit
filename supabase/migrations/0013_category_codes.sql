@@ -27,7 +27,7 @@ language sql immutable set search_path = public, pg_temp as $$
     when a = 'Perso' and s = 'Dépense' and lower(g) = 'logement' then 'logement'
     when a = 'Perso' and s = 'Dépense' and lower(g) in ('voyages', 'exceptionnel', 'équipement') then 'exceptionnel'
     when a = 'Perso' and s = 'Revenu' and lower(btrim(l)) in ('salaire & primes', 'salaire', 'revenu entreprise') then 'rev_travail'
-    when a = 'Perso' and s = 'Revenu' and lower(btrim(l)) in ('revenu immobilier', 'distribution amal 1', 'loyer perçu') then 'rev_immo'
+    when a = 'Perso' and s = 'Revenu' and (lower(btrim(l)) in ('revenu immobilier', 'loyer perçu') or lower(btrim(l)) ~ '^distribution($|[^a-zà-ÿ])') then 'rev_immo'
     when a = 'Perso' and s = 'Revenu' and lower(btrim(l)) in ('revenu boursier', 'dividendes') then 'rev_bourse'
     when a = 'Perso' and s = 'Revenu' and lower(btrim(l)) = 'football' then 'rev_football'
     when a = 'Perso' and s = 'Revenu' and lower(btrim(l)) in ('e-commerce', 'ecommerce') then 'rev_ecommerce'

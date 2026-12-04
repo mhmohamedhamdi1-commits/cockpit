@@ -12,7 +12,7 @@ const T = (date, sens, categorie, montantEur, extra = {}) => ({ date, activite: 
 const tx = [
   T('2025-11-27', 'Revenu', 'Salaire & primes', 4000), T('2025-12-05', 'Dépense', 'Loyer', 1100),
   T('2026-01-27', 'Revenu', 'Salaire & primes', 4700), T('2026-01-10', 'Dépense', 'Loyer', 1150), T('2026-01-12', 'Dépense', 'Courses', 300), T('2026-01-15', 'Dépense', 'Restaurant', 80),
-  T('2026-02-27', 'Revenu', 'Salaire & primes', 4700), T('2026-02-14', 'Revenu', 'Revenu boursier', 120), T('2026-02-20', 'Revenu', 'Distribution Amal 1', 1000, { nature: 'Financement' }),
+  T('2026-02-27', 'Revenu', 'Salaire & primes', 4700), T('2026-02-14', 'Revenu', 'Revenu boursier', 120), T('2026-02-20', 'Revenu', 'Distribution Résidence Test', 1000, { nature: 'Financement' }),
   T('2026-02-10', 'Dépense', 'Loyer', 1150), T('2026-02-11', 'Dépense', 'Voyages', 900), T('2026-02-12', 'Dépense', 'Meubles', 400), T('2026-02-13', 'Dépense', 'Téléphone', 600),
   T('2026-02-15', 'Dépense', 'La bourse', 2000, { nature: 'Investissement' }), T('2026-02-16', 'Dépense', 'Impôts', 500), T('2026-02-17', 'Dépense', 'Mobile', 20), T('2026-02-18', 'Dépense', 'Inconnue', 7),
   T('2026-03-27', 'Revenu', 'Football', 60), T('2026-03-28', 'Revenu', 'Remboursement', 15),
@@ -32,7 +32,7 @@ test('perso : lignes de la feuille (revenus, dépense courante / exceptionnelle,
   const r = reportPerso(ctx);
   const v = (id, k) => row(r, id).values[k];
   assert.equal(v('rev:Revenu entreprise', '2026-01'), 4700);
-  assert.equal(v('rev:Revenu immobilier', '2026-02'), 1000, 'distribution Amal 1 → revenu immobilier');
+  assert.equal(v('rev:Revenu immobilier', '2026-02'), 1000, 'distribution d’un projet → revenu immobilier');
   assert.equal(v('rev:Revenu boursier', '2026-02'), 120);
   assert.equal(v('rev:Revenu Football', '2026-03'), 60);
   assert.equal(v('rev:Autres', '2026-03'), 15, 'catégories non prévues → Autres');

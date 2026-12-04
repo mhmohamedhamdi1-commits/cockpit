@@ -143,7 +143,7 @@ test('cohérence JS ↔ SQL : rôle par défaut et slug identiques', async () =>
   await db.exec('reset role');
   const cases = [['Perso', 'Dépense', 'La bourse', ''], ['Perso', 'Dépense', 'eCommerce', ''], ['Perso', 'Dépense', 'Impôts', ''], ['Perso', 'Dépense', 'Impôt sur le revenu', ''], ['Perso', 'Dépense', 'Impossible', ''],
     ['Perso', 'Dépense', 'Loyer', 'Logement'], ['Perso', 'Dépense', 'Voyages', 'Voyages'], ['Perso', 'Dépense', 'Téléphone', 'Équipement'], ['Perso', 'Revenu', 'Salaire & primes', 'Revenus'],
-    ['Perso', 'Revenu', 'Distribution Amal 1', 'Revenus'], ['Perso', 'Revenu', 'Football', 'Revenus'], ['Perso', 'Revenu', 'Dividendes', 'Revenus'], ['Perso', 'Dépense', 'Ajustement de trésorerie', 'Autres'],
+    ['Perso', 'Revenu', 'Distribution Résidence Test', 'Revenus'], ['Perso', 'Revenu', 'Football', 'Revenus'], ['Perso', 'Revenu', 'Dividendes', 'Revenus'], ['Perso', 'Dépense', 'Ajustement de trésorerie', 'Autres'],
     ['Immobilier', 'Revenu', 'Loyer', 'Revenus'], ['Immobilier', 'Dépense', 'Loyer', 'Exploitation'], ['Immobilier', 'Dépense', 'Eau & électricité', 'Exploitation'], ['Immobilier', 'Revenu', 'Prêt reçu', 'Financement'],
     ['Immobilier', 'Dépense', 'Remboursement prêt', 'Financement'], ['Immobilier', 'Dépense', 'Distribution aux associés', 'Financement'], ['Immobilier', 'Revenu', 'Apport en capital', 'Financement'],
     ['Immobilier', 'Revenu', 'Caution reçue', 'Financement'], ['Immobilier', 'Dépense', 'Restitution caution', 'Financement'], ['Perso', 'Dépense', 'Courses', 'Alimentation']];

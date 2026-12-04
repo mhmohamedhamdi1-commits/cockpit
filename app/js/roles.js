@@ -45,7 +45,7 @@ export function defaultRole(activite, sens, label, groupe = '') {
     } else if (sens === 'Revenu') {
       if (l === 'ajustement de trésorerie') return 'ajustement';
       if (['salaire & primes', 'salaire', 'revenu entreprise'].includes(l)) return 'rev_travail';
-      if (['revenu immobilier', 'distribution amal 1', 'loyer perçu'].includes(l)) return 'rev_immo';
+      if (['revenu immobilier', 'loyer perçu'].includes(l) || /^distribution($|[^a-zà-ÿ])/.test(l)) return 'rev_immo';   // « Distribution <projet> » : retrait d'un projet immobilier
       if (['revenu boursier', 'dividendes'].includes(l)) return 'rev_bourse';
       if (l === 'football') return 'rev_football';
       if (['e-commerce', 'ecommerce'].includes(l)) return 'rev_ecommerce';

@@ -70,7 +70,7 @@ begin
     ('notif_declarations', 'Oui', 'Rappeler les échéances de déclaration et de paiement des entreprises'),
     ('notif_actus', 'Oui', 'Briefing du matin : politique, sport, finance… liés à tes projets'),
     ('actus_categories', 'politique,sport,finance,immobilier,fiscalite,maroc,tech', 'Catégories du briefing du matin'),
-    ('actus_interets', 'LVMH, luxe, Maroc, immobilier, micro-entreprise, URSSAF, impôt sur le revenu, loi de finances, CAC 40, intelligence artificielle, football', 'Mots-clés qui font remonter un article dans le briefing')
+    ('actus_interets', 'luxe, Maroc, immobilier, micro-entreprise, URSSAF, impôt sur le revenu, loi de finances, CAC 40, intelligence artificielle, football', 'Mots-clés qui font remonter un article dans le briefing')
   ) as v(cle, valeur, libelle)
   where not exists (select 1 from public.params x where x.user_id = p_uid and x.cle = v.cle);
   insert into public.categories (user_id, activite, sens, groupe, nature, icone, categorie)

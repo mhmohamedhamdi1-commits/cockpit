@@ -1,7 +1,5 @@
 // Jeu de données de démonstration pour les tests d'interface (aucune base réelle).
-//   • Immobilier : si la sauvegarde locale backups/avant-fusion-amal1-*.json existe (privée, ignorée par git), on l'utilise ;
-//     sinon un immeuble fictif de 8 lots.
-//   • Perso, entreprise, comptes, bourse : données fictives déterministes.
+//   • Immobilier (immeuble fictif de 8 lots), Perso, comptes, bourse : données fictives déterministes.
 // Format : lignes « base de données » (colonnes snake_case) prêtes à servir par une fausse API Supabase.
 import fs from 'node:fs';
 import path from 'node:path';

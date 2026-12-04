@@ -19,7 +19,7 @@ C'est un nouvel écran **Reporting**, reproduit d'après la capture de ta feuill
 - **Détail** : une ligne marquée ▸ se déplie pour montrer ses catégories. Le bouton « Tout déplier / replier » agit sur tout le tableau.
 - **Correspondance avec tes catégories** :
   - Salaire & primes → Revenu entreprise
-  - Distribution Amal 1 → Revenu immobilier
+  - Distribution <projet> → Revenu immobilier (rôle rev_immo)
   - Dividendes → Revenu boursier
   - Groupe Alimentation → Alimentation & Restauration
   - Groupes Exceptionnel + Équipement → Événements exceptionnels

@@ -1,5 +1,5 @@
 -- =====================================================================================
--- Cockpit v3 — retours de la recette de Mohamed (novembre 2026)
+-- Cockpit v3 — retours de recette (novembre 2026)
 --   • « Freelance » devient « Entreprise » ; une entreprise = un projet (comme un projet immobilier)
 --   • devises : EUR, MAD, USD, GBP, CHF (taux réels par devise)
 --   • import de relevés bancaires (opérations à valider), objectifs, impôt sur le revenu,

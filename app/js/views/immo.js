@@ -379,7 +379,7 @@ function projectsBar() {
     list.map((p) => chip(p.id, p.nom, isMine(p) ? null : h('span', { class: 'pill mute', title: 'Partagé avec toi (lecture seule)' }, icon('user', 12), 'partagé'))),
     h('button', { type: 'button', class: 'pchip add', onClick: () => openProjet() }, icon('plus', 14), 'Nouveau projet'));
   if (!P) {
-    if (!list.length) return h('div', { class: 'card' }, head, h('div', { class: 'infobox', style: { marginTop: '12px' } }, 'Crée un projet (ex. « Immeuble Amal 1 ») puis ajoute ses lots : tu pourras ensuite le partager en lecture seule avec tes associés.'));
+    if (!list.length) return h('div', { class: 'card' }, head, h('div', { class: 'infobox', style: { marginTop: '12px' } }, 'Crée un projet (ex. « Résidence Exemple ») puis ajoute ses lots : tu pourras ensuite le partager en lecture seule avec tes associés.'));
     return h('div', { class: 'card' }, head, h('div', { class: 'pcards' }, list.map(projectCard)));
   }
   const mine = isMine(P);
@@ -413,7 +413,7 @@ function projectCard(p) {
 
 export function openProjet(p = {}) {
   const editing = !!p.id;
-  const nom = h('input', { type: 'text', value: p.nom || '', placeholder: 'ex. Immeuble Amal 1' });
+  const nom = h('input', { type: 'text', value: p.nom || '', placeholder: 'ex. Résidence Exemple' });
   const part = h('input', { type: 'number', min: 0, max: 100, step: 1, value: Math.round((p.part ?? 1) * 100) });
   const dev = select(CUR_CODES, p.devise || 'MAD');
   const valeur = h('input', { type: 'number', min: 0, step: 1000, value: (p.meta && p.meta.valeur) || '', placeholder: 'facultatif' });
@@ -475,7 +475,7 @@ function openShare(p) {
         h('button', { class: 'btn sm ghost danger', title: 'Retirer l’accès', onClick: async () => { if (!(await confirmBox(`Retirer l’accès de ${x.label || 'cet invité'} au projet « ${p.nom} » ? Effet immédiat sur tous ses appareils.`, { ok: 'Retirer', danger: true }))) return; const { error } = await sb.rpc('remove_membre', { p_id: x.id }); if (error) return toast(error.message, 'error'); const { pull } = await import('../state.js'); await pull(); emit(); draw(); toast('Accès retiré'); } }, icon('trash', 13))))))) : h('div', { class: 'muted' }, 'Personne n’a encore accès à ce projet.'));
   };
   draw();
-  const label = h('input', { type: 'text', placeholder: 'ex. Fatima (sœur)' });
+  const label = h('input', { type: 'text', placeholder: 'ex. Julie (sœur)' });
   const part = h('input', { type: 'number', min: 0, max: 100, step: 1, placeholder: '33' });
   const out = h('div');
   const m = modal({ title: `Partager « ${p.nom} »`, sub: 'Les invités voient uniquement ce projet (lots, locataires, loyers, charges), en lecture seule.', width: 600, body: [

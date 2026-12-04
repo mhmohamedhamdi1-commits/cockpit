@@ -284,7 +284,7 @@ export function groupLines(items) {
   for (const l of out) l.items.sort((a, b) => a.x - b.x);
   return out;
 }
-// pdf.js peut fusionner plusieurs cellules voisines en un seul item (« Money out Money in », « Nov 12, 2026To Fatima ») :
+// pdf.js peut fusionner plusieurs cellules voisines en un seul item (« Money out Money in », « Nov 12, 2026To Julie ») :
 // on les redécoupe en estimant la position de chaque morceau au prorata des caractères.
 const HEADER_PHRASES = Object.values(PDF_COLS).flat().sort((a, b) => b.length - a.length);
 const sub = (it, from, to, x0 = null) => { const n = Math.max(1, it.str.length); return { ...it, str: it.str.slice(from, to), x: x0 ?? it.x + (it.w || 0) * from / n, w: (it.w || 0) * (to - from) / n }; };

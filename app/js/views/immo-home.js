@@ -63,7 +63,7 @@ const series12 = (end, tx) => { const e = end > todayMonth() ? end : todayMonth(
 export function render() {
   const lots = lotsOf(), list = projetsVisibles();
   if (!list.length && !S.data.tx.some((t) => t.activite === 'Immobilier')) {
-    return [h('div', { class: 'card welcome' }, h('div', { class: 'wl-ic' }, icon('building', 28)), h('h2', null, 'Bienvenue'), h('p', null, 'Crée ton premier projet (ex. « Immeuble Amal 1 »), ajoute ses lots et ses locataires : le rendement, le cash-flow et le ROI se calculent tout seuls.'),
+    return [h('div', { class: 'card welcome' }, h('div', { class: 'wl-ic' }, icon('building', 28)), h('h2', null, 'Bienvenue'), h('p', null, 'Crée ton premier projet (ex. « Résidence Exemple »), ajoute ses lots et ses locataires : le rendement, le cash-flow et le ROI se calculent tout seuls.'),
       h('div', { class: 'wl-act' }, h('a', { class: 'btn primary lg', href: '#/loyers' }, icon('plus', 16), 'Créer mon premier projet')))];
   }
   const m = model(), { r, f } = m, cur = m.cur;
