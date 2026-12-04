@@ -15,7 +15,7 @@ const S = ENV_NAME === 'dev' ? '-dev' : '';
 const URLS = { perso: `https://finance-mh${S}.pages.dev`, immo: `https://finance-immo-mh${S}.pages.dev` };
 const env = loadEnv(); const keys = await apiKeys(env);
 const results = [];
-const step = async (name, fn) => { try { await fn(); results.push(['✅', name]); console.log('✅', name); } catch (e) { results.push(['❌', name, e.message]); console.log('❌', name, '\n   ', String(e.message).split('\n')[0]); for (const [i, pg] of pages.entries()) { try { await pg.screenshot({ path: `/tmp/e2e-ed-fail-${i}.png` }); } catch { /* fermée */ } } } };
+const step = async (name, fn) => { try { await fn(); results.push(['✅', name]); console.log('✅', name); } catch (e) { results.push(['❌', name, e.message]); console.log('❌', name, '\n   ', String(e.message).split('\n').slice(0, 4).join(' | ')); for (const [i, pg] of pages.entries()) { try { await pg.screenshot({ path: `/tmp/e2e-ed-fail-${i}.png` }); } catch { /* fermée */ } } } };
 function totp(secret, t = Date.now()) {
   const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
   for (const c of secret.replace(/=+$/, '').toUpperCase()) bits += alpha.indexOf(c).toString(2).padStart(5, '0');
@@ -30,7 +30,8 @@ const U = { id: cu.user.id, email, password };
 const client = createClient(SB_URL, keys.publishable, { auth: { persistSession: false } });
 await client.auth.signInWithPassword({ email, password });
 const { data: f } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'e2e' }); U.secret = f.totp.secret;
-await client.auth.mfa.challengeAndVerify({ factorId: f.id, code: totp(U.secret) });
+const enrollCode = totp(U.secret);
+await client.auth.mfa.challengeAndVerify({ factorId: f.id, code: enrollCode });
 const src = parseWorkbook(XLSX, fs.readFileSync(process.env.COCKPIT_XLSX || '/tmp/cockpit-sample/sample.xlsx'));
 { const r = await fetch(`${SB_URL}/rest/v1/rpc/ck_restore`, { method: 'POST', headers: serviceHeaders(keys.service), body: JSON.stringify({ p_uid: U.id, p_data: src.data, p_label: 'e2e' }) }); if (!r.ok) throw new Error(await r.text()); }
 console.log('Compte de test :', email, '·', ENV_NAME);
@@ -38,7 +39,7 @@ console.log('Compte de test :', email, '·', ENV_NAME);
 const pages = []; let browser;
 const tag = crypto.randomBytes(2).toString('hex');
 // Un code TOTP ne sert qu'une fois : si le dernier code utilisé est encore valable, on attend la fenêtre de 30 s suivante (sinon la connexion échoue au hasard)
-let lastCode = '';
+let lastCode = enrollCode;   // le code qui a servi à l'enrôlement ne sert plus (un code = un usage)
 async function freshCode() {
   let c = totp(U.secret);
   while (c === lastCode) { await new Promise((r) => setTimeout(r, 1000)); c = totp(U.secret); }
