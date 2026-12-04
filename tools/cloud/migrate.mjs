@@ -131,7 +131,9 @@ R(); R('## 5. Fichier Excel d’origine'); R(); R(h0 === h1 ? `✅ Inchangé (SH
 if (h0 !== h1) mismatches++;
 R(); R(`## Verdict : ${mismatches ? `❌ ${mismatches} écart(s) à analyser` : '✅ migration sans perte'}`);
 R(); R('Un point de restauration « Avant migration initiale depuis Excel » a été créé dans la base avant le chargement.');
-const out = path.join(ROOT, 'docs/03_Rapport_Migration.md');
+// le rapport contient des chiffres réels : il est écrit dans un dossier ignoré par Git, jamais dans docs/
+const out = path.join(ROOT, 'tools/cloud/reports/Rapport_Migration.md');
+fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, report.join('\n') + '\n');
 log(mismatches ? `ÉCARTS : ${mismatches} (voir ${out})` : 'Migration sans perte ✅', '— rapport :', path.relative(ROOT, out));
 process.exit(mismatches ? 3 : 0);
