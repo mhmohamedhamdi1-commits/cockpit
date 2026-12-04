@@ -14,6 +14,7 @@ export function buildIndex(data) {
       seuilTva: n('seuil_tva', 37500), seuilTvaMaj: n('seuil_tva_maj', 41250), cotis: n('taux_cotis', 0.256),
       cfp: n('taux_cfp', 0.002), provision: n('taux_provision', 0.4), nom: P.nom || '', microDebut: P.micro_debut || '2027-01-01',
       notif: (k) => (P['notif_' + k] ?? 'Oui') !== 'Non', notifNum: (k, d) => n('notif_' + k, d),
+      cible: Math.max(0, n('cashflow_cible', 0)),   // Finance : seuil de cashflow à garder en poche (€, 0 = pas de cible)
       budget: n('budget_mensuel', 0), objEpargne: n('objectif_epargne', 0.2),   // Finance : budget de dépenses du mois (€, 0 = aucun) et objectif de taux d'épargne
     },
     catMap,
@@ -188,7 +189,49 @@ export function cashflowCalc(ctx) {
   return { status: 'ok', month: cur, value: r2(mois.cashflow), precedent: r2(mois.precedent), revenus: mois.revenus, depenses: mois.depenses, invest: mois.invest, impots: mois.impotsDeduits,
     resultatMois: r2(mois.cashflow - mois.precedent), depuis: series.length ? series[0].month : cur, nMois: series.length,
     futur: { n: futur.length, net: r2(futur.reduce((s, t) => s + (t.sens === 'Revenu' ? t.montantEur : -t.montantEur), 0)) },
-    bank, calcAtBank, diff, after };
+    bank, calcAtBank, diff, after, target: cashTarget(r2(mois.cashflow), ctx.P.cible) };
+}
+
+// =====================================================================================
+// Cashflow cible : le seuil à garder « en poche ». Comparé au cashflow RÉEL (calculé) : au seuil (≥ cible) ou il reste à remplir
+// les poches (manque). set = false tant qu'aucune cible n'est fixée dans les paramètres.
+// =====================================================================================
+export function cashTarget(value, cible = 0) {
+  const set = cible > 0, gap = r2(value - cible);
+  return { set, cible, gap, reached: set && gap >= 0, manque: set ? Math.max(0, -gap) : 0, ratio: set ? Math.max(0, value) / cible : null };
+}
+
+// =====================================================================================
+// Cashflow (provision) : le cashflow calculé INCLUANT les opérations Perso datées dans le futur (dépenses et revenus estimés).
+// Le cashflow calculé, lui, ne les compte qu'à leur date. Même formule : chaque opération modifie le cashflow de ± son montant.
+// On déroule jour par jour : solde au fil des mouvements prévus, point bas, premier passage sous la cible et sous zéro.
+//   extra  = opérations hypothétiques à ajouter (simulation « et si je dépense X le … »), skipId = opération modifiée à ignorer.
+// level : ok (reste au-dessus de la cible), warn (passe sous la cible), danger (passe sous zéro).
+// =====================================================================================
+export function cashflowProvision(ctx, { extra = [], skipId = null } = {}) {
+  const today = ctx.today, cible = ctx.P.cible || 0;
+  const all = [...ctx.data.tx.filter((t) => t.activite === 'Perso' && !(skipId && t.id === skipId)), ...extra];
+  if (!all.length) return { status: 'nodata', today, cible };
+  const base = r2(cashflowAt(all, today));
+  const fut = all.filter((t) => t.date > today).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const days = new Map();
+  for (const t of fut) {
+    const e = days.get(t.date) || { date: t.date, delta: 0, items: [] };
+    e.delta += (t.sens === 'Revenu' ? 1 : -1) * t.montantEur; e.items.push(t); days.set(t.date, e);
+  }
+  const steps = []; let solde = base;
+  for (const e of days.values()) { solde += e.delta; steps.push({ date: e.date, delta: r2(e.delta), solde: r2(solde), items: e.items }); }
+  const value = steps.length ? steps[steps.length - 1].solde : base;
+  let low = { date: today, solde: base };
+  for (const st of steps) if (st.solde < low.solde) low = { date: st.date, solde: st.solde };
+  const firstBelow = cible > 0 ? steps.find((st) => st.solde < cible) || null : null;
+  const firstNeg = steps.find((st) => st.solde < 0) || null;
+  const level = low.solde < 0 ? 'danger' : cible > 0 && low.solde < cible ? 'warn' : 'ok';
+  return { status: 'ok', today, cible, base, value, end: steps.length ? steps[steps.length - 1].date : null, n: fut.length, net: r2(value - base),
+    steps, low, lowInFuture: low.date > today, firstBelow, firstNeg, level,
+    marge: r2(low.solde - cible),                       // ce que tu peux encore dépenser sans passer sous la cible (négatif : déjà dessous)
+    besoin: r2(Math.max(0, cible - low.solde)),          // à remettre en poche pour rester à la cible
+    besoinZero: r2(Math.max(0, -low.solde)) };           // à remettre en poche pour ne jamais passer sous zéro
 }
 
 // Rappel « facture d'électricité » : du jour `elec_debut` au jour `elec_fin` de chaque mois (1 → 3), tant qu'aucune dépense
@@ -239,6 +282,14 @@ export function computeAlerts(ctx) {
   const bu = budgetStatus(ctx);
   if (bu && bu.level !== 'ok') out.push({ id: `budget:${bu.month}:${bu.level}`, kind: bu.level === 'over' ? 'bad' : 'warn', ic: 'alert', title: bu.level === 'over' ? `Budget du mois dépassé de ${eur(-bu.reste)}` : `${Math.round(bu.ratio * 100)} % de ton budget du mois est dépensé`,
     sub: `${eur(bu.dep)} dépensés sur ${eur(bu.budget)}${bu.level === 'warn' ? ` · il reste ${eur(bu.reste)}` : ''}`, go: '#/dashboard', label: 'Voir' });
+  const pv = cashflowProvision(ctx);
+  if (pv.status === 'ok' && pv.n && pv.level !== 'ok' && pv.lowInFuture) {
+    const hit = pv.level === 'danger' ? pv.firstNeg : pv.firstBelow, jour = fmtDate(hit.date).replace(/ \d{4}$/, '');
+    out.push({ id: `projection:${hit.date}:${pv.level}`, kind: pv.level === 'danger' ? 'bad' : 'warn', ic: 'alert', detail: 'prov',
+      title: pv.level === 'danger' ? `Ton cashflow passera à ${eur(hit.solde)} le ${jour}` : `Ton cashflow passera sous ta cible le ${jour}`,
+      sub: pv.level === 'danger' ? `Il manquera ${eur(pv.besoinZero)} pour ne pas passer à découvert${pv.cible > 0 ? ` (${eur(pv.besoin)} pour rester à ta cible)` : ''}` : `Point bas ${eur(pv.low.solde)} le ${fmtDate(pv.low.date).replace(/ \d{4}$/, '')} · il manquera ${eur(pv.besoin)} pour rester à ${eur(pv.cible)}`,
+      go: '#/dashboard', label: 'Voir' });
+  }
   const el = elecDue(ctx);
   if (el.due) out.push({ id: 'elec', kind: 'warn', ic: 'alert', title: 'Facture d’électricité à payer', sub: `Du ${el.from} au ${el.to} du mois : pense à régler la facture (immeuble).`, go: '#/ops?new=1', label: 'Saisir' });
   const pend = (d.import_lignes || []).filter((l) => l.statut === 'attente').length;

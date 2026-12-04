@@ -44,8 +44,22 @@ function patrimoineTile() {
 function cashTile() {
   const rc = core.cashflowCalc(S);
   if (rc.status !== 'ok') return tile({ id: 'cash', label: 'Cashflow calculé', size: 'big', value: '—', sub: h('span', { class: 'muted' }, 'Saisis tes opérations pour l’activer'), onClick: () => openDetail('cash') });
+  const tg = rc.target;
   return tile({ id: 'cash', label: 'Cashflow calculé', size: 'big', value: eur(rc.value), onClick: () => openDetail('cash'),
-    sub: h('span', { class: 'muted' }, rc.bank ? `En banque : ${eur(rc.bank.disponible)} · relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')}` : 'Aucun relevé de soldes') });
+    sub: [tg.set ? chip(tg.reached ? 'good' : 'warn', tg.reached ? 'Seuil atteint' : `Manque ${eur(tg.manque)}`, tg.reached ? 'check' : 'alert') : null,
+      h('span', { class: 'muted' }, rc.bank ? `En banque : ${eur(rc.bank.disponible)} · relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')}` : 'Aucun relevé de soldes')] });
+}
+// Cashflow (provision) : le cashflow en comptant aussi les opérations à venir ; dit si l'argent suffira (point bas vs cible)
+function provTile() {
+  const pv = core.cashflowProvision(S);
+  if (pv.status !== 'ok') return null;
+  const jr = (d) => fmtDate(d).replace(/ \d{4}$/, ''), cible = pv.cible;
+  if (!pv.n) return tile({ id: 'prov', label: 'Cashflow (provision)', size: 'big wide', value: eur(pv.value), onClick: () => openDetail('prov'), sub: h('span', { class: 'muted' }, 'Ajoute tes dépenses et revenus à venir pour voir si ça tiendra') });
+  const bad = pv.level === 'danger', warn = pv.level === 'warn', ratio = cible > 0 ? Math.max(0, pv.low.solde) / cible : null;
+  const status = bad ? chip('bad', `Sous zéro le ${jr(pv.firstNeg.date)}`, 'alert') : warn ? chip('warn', `Sous ta cible le ${jr(pv.firstBelow.date)}`, 'alert') : chip('good', cible > 0 ? `Marge ${eur(pv.marge)}` : 'Ça tient', 'check');
+  const bar = ratio != null ? h('span', { class: `kt-prog ${bad ? 'over' : warn ? 'warn' : 'ok'}`, 'aria-hidden': 'true' }, h('i', { style: { width: Math.min(100, Math.round(ratio * 100)) + '%' } })) : null;
+  return tile({ id: 'prov', label: 'Cashflow (provision)', size: 'big wide', tone: bad ? 'danger' : warn ? 'warn' : '', value: eur(pv.value), onClick: () => openDetail('prov'), extra: bar,
+    sub: [status, h('span', { class: 'muted' }, `point bas ${eur(pv.low.solde)}${pv.lowInFuture ? ` le ${jr(pv.low.date)}` : ''} · ${pv.n} opération${pv.n > 1 ? 's' : ''} à venir`)] });
 }
 
 function monthTiles(list) {
@@ -105,7 +119,7 @@ function todoBand() {
 }
 function openTodo(alerts) {
   const m = modal({ title: 'À faire', width: 560, body: h('div', { class: 'alerts' }, alerts.map((a) => h('div', { class: 'alert ' + a.kind }, h('div', { class: 'ic' }, icon(a.ic || 'info', 17)), h('div', { class: 'tx' }, a.title, a.sub ? h('small', null, a.sub) : null),
-    a.label ? h('button', { class: 'btn sm', type: 'button', onClick: async () => { m.close(); if (a.act) await a.act(); else if (a.go) location.hash = a.go; } }, a.label) : null))) });
+    a.label ? h('button', { class: 'btn sm', type: 'button', onClick: async () => { m.close(); if (a.act) await a.act(); else if (a.detail) openDetail(a.detail); else if (a.go) location.hash = a.go; } }, a.label) : null))) });
 }
 
 function importBar() {
@@ -133,5 +147,5 @@ export function render() {
   ensureQuotes();
   if (!persoTx().length && !S.data.snapshots.length) return [welcome()];
   const list = txs({ activity: 'Perso' });
-  return [todoBand(), h('div', { class: 'home-top' }, patrimoineTile(), cashTile()), h('div', { class: 'home-kpis' }, monthTiles(list)), bourseTile(), averagesCard(), h('div', { class: 'row2e home-bot' }, chartCard(), recentCard(list)), importBar()];
+  return [todoBand(), h('div', { class: 'home-top' }, patrimoineTile(), cashTile(), provTile()), h('div', { class: 'home-kpis' }, monthTiles(list)), bourseTile(), averagesCard(), h('div', { class: 'row2e home-bot' }, chartCard(), recentCard(list)), importBar()];
 }

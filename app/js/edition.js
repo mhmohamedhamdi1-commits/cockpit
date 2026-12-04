@@ -32,14 +32,14 @@ export function normActivity(a) {
 }
 
 // À quelle application appartient une alerte / une notification
-const PERSO_IDS = /^(imports|releve|saisie|budget)/;
+const PERSO_IDS = /^(imports|releve|saisie|budget|projection)/;
 const IMMO_IDS = /^(loyers|elec|occupation|associes)/;
 const ALL_IDS = /^(recurrents|rappel)/;
 export function alertApp(id = '') { return PERSO_IDS.test(id) ? 'perso' : IMMO_IDS.test(id) ? 'immo' : ALL_IDS.test(id) ? 'all' : 'pro'; }
 export const alertVisible = (a) => isFull || alertApp(a.id) === 'all' || alertApp(a.id) === EDITION;
 
 // Réglages de notifications proposés dans chaque application
-const NOTIF_APP = { budget: 'perso', saisie: 'perso', releve: 'perso', imports: 'perso', recurrents: 'all', factures: 'pro', jours: 'pro', loyers: 'immo', echeances: 'all', provision: 'pro', elec: 'immo', declarations: 'pro', briefing: 'pro' };
+const NOTIF_APP = { budget: 'perso', projection: 'perso', saisie: 'perso', releve: 'perso', imports: 'perso', recurrents: 'all', factures: 'pro', jours: 'pro', loyers: 'immo', echeances: 'all', provision: 'pro', elec: 'immo', declarations: 'pro', briefing: 'pro' };
 export const notifVisible = (k) => isFull || (NOTIF_APP[k] || 'all') === 'all' || NOTIF_APP[k] === EDITION;
 
 // Adresses des applications (liens entre elles) : version dev si on est sur une adresse « -dev »

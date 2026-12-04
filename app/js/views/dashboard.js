@@ -192,10 +192,11 @@ function heroCard() {
   const simple = isSimple();
   // cashflow calculé (formule de ton Excel) ; en petit, le disponible en banque du dernier relevé — un clic ouvre le détail
   const cashLine = () => {
-    const rc = core.cashflowCalc(S);
+    const rc = core.cashflowCalc(S), pv = core.cashflowProvision(S);
     if (rc.status !== 'ok') return h('a', { class: 'hero-cash', href: '#/ops' }, 'Cashflow calculé : saisis tes opérations pour l’activer');
     return h('button', { type: 'button', class: 'hero-cash', onClick: openRecon, title: 'Somme des résultats des mois précédents + résultat du mois en cours' }, h('span', { class: 'hc-l' }, 'Cashflow calculé'), h('b', { class: 'num' }, eur(rc.value)),
-      rc.bank ? h('span', { class: 'hc-bank' }, `banque ${eur(rc.bank.disponible)}`) : null);
+      rc.bank ? h('span', { class: 'hc-bank' }, `banque ${eur(rc.bank.disponible)}`) : null,
+      pv.status === 'ok' && pv.n ? h('span', { class: 'hc-bank' + (pv.level === 'ok' ? '' : ' hc-' + pv.level), title: 'Cashflow en comptant tes opérations à venir' }, `provision ${eur(pv.value)}`) : null);
   };
   return h('div', { class: 'hero' + (tinted ? ' tinted' : '') },
     h('div', { class: 'hero-top' }, h('span', { class: 'hero-hello' }, `${hr < 18 ? 'Bonjour' : 'Bonsoir'}${S.P.nom ? ' ' + S.P.nom : ''}`)),
@@ -226,7 +227,7 @@ function todoCard() {
   const shown = items.slice(0, 5);
   return h('div', { class: 'card todo' }, h('header', null, h('h2', null, 'À faire'), items.length > shown.length ? h('span', { class: 'sub' }, `${items.length} points`) : null),
     shown.length ? h('div', { class: 'alerts' }, shown.map((a) => h('div', { class: 'alert ' + a.kind }, h('div', { class: 'ic' }, icon(a.ic || 'info', 17)), h('div', { class: 'tx' }, a.title, a.sub ? h('small', null, a.sub) : null),
-      a.label ? h('button', { class: 'btn sm', onClick: () => (a.act ? a.act() : (location.hash = a.go)) }, a.label) : null)))
+      a.label ? h('button', { class: 'btn sm', onClick: () => (a.act ? a.act() : a.detail ? import('./detail.js').then((d) => d.openDetail(a.detail)) : (location.hash = a.go)) }, a.label) : null)))
       : h('div', { class: 'alert good' }, h('div', { class: 'ic' }, icon('check', 17)), h('div', { class: 'tx' }, 'Tout est à jour', h('small', null, isPerso ? 'Rien à valider, relevés et opérations récurrentes à jour.' : 'Aucun loyer en retard, aucune facture en attente.'))));
 }
 

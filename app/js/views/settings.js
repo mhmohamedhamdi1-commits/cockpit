@@ -53,6 +53,7 @@ function goalsCard() {
   return h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mes objectifs'), h('span', { class: 'sub' }, 'pour que l’accueil te dise si tu es dans les clous')),
     h('div', { class: 'grid3' },
       paramInput('Budget de dépenses par mois (€)', 'budget_mensuel', { step: 50, hint: 'Tu es prévenu à 80 % puis à 100 % (laisse vide : pas de budget)' }),
+      paramInput('Cashflow cible (€)', 'cashflow_cible', { step: 50, hint: 'Le seuil à garder en poche : tu es prévenu si tes dépenses prévues te font passer dessous (laisse vide : seulement sous 0)' }),
       paramInput('Objectif d’épargne (% des revenus)', 'objectif_epargne', { pctMode: true, step: 1, hint: '20 % si laissé vide' }),
       field('Graphique de l’accueil', segmented([{ value: 'bar', label: 'Barres' }, { value: 'line', label: 'Courbes' }], S.chartType === 'line' ? 'line' : 'bar', (v) => { S.chartType = v; savePrefs(); emit(); }))));
 }
@@ -139,7 +140,7 @@ function openPassword() {
 // ---------- Notifications ----------
 const NOTIFS = [
   ['factures', 'Factures en retard / à envoyer'], ['jours', 'Jours travaillés en fin de mois (17 h)'], ['loyers', 'Loyers en retard / à encaisser'],
-  ['budget', 'Budget du mois : prévenu à 80 % puis à 100 %'], ['saisie', 'Rappel de saisie (20 h)'], ['recurrents', 'Opérations récurrentes à générer'], ['releve', 'Relevé de soldes de fin de mois'],
+  ['budget', 'Budget du mois : prévenu à 80 % puis à 100 %'], ['projection', 'Cashflow prévu : prévenu si tes dépenses à venir passent sous ta cible'], ['saisie', 'Rappel de saisie (20 h)'], ['recurrents', 'Opérations récurrentes à générer'], ['releve', 'Relevé de soldes de fin de mois'],
   ['echeances', 'Échéances (URSSAF, impôts, CFE…)'], ['provision', 'Montant à mettre de côté après une facture payée'],
   ['elec', 'Facture d’électricité de l’immeuble (du 1er au 3 du mois)'], ['imports', 'Opérations importées à valider (lundi)'], ['declarations', 'Échéances de déclaration des entreprises'], ['actus', 'Briefing du matin (politique, sport, finance…)'],
 ];

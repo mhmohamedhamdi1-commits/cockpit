@@ -5,6 +5,9 @@
 
 /* ---------- accueil : tuiles ---------- */
 .home-top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.home-top .kt.wide { grid-column: 1 / -1; }
+.kt.warn { box-shadow: inset 0 0 0 1.5px var(--warn); } .kt.danger { box-shadow: inset 0 0 0 1.5px var(--crit); }
+.delta.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .home-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .kt, .mo { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: start; font: inherit; color: var(--ink); cursor: pointer; border: 0; width: 100%;
   transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; -webkit-tap-highlight-color: transparent; }
@@ -153,3 +156,7 @@ table.rp td.rp-click:focus-visible { outline: 2px solid var(--accent-blue); outl
 a.kt { text-decoration: none; }
 .kt.wide { flex-direction: column; }
 .kt.wide.empty .kt-s { min-height: 0; }
+
+/* ---------- simulation dans le formulaire d'opération : « ça passe ? » ---------- */
+.sim { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; background: var(--good-bg); color: var(--good-ink); }
+.sim > svg { flex: none; margin-top: 2px; } .sim.warn { background: var(--warn-bg); color: var(--warn-ink); } .sim.danger { background: var(--crit-bg); color: var(--crit-ink); }

@@ -123,6 +123,7 @@ export const DEFAULT_PARAMS = [
   ['notif_jours', 'Oui', 'Demander les jours travaillés le dernier jour ouvré du mois (17 h)'],
   ['notif_loyers', 'Oui', 'Notifier les loyers en retard et à encaisser'],
   ['notif_loyer_jour', '5', 'Jour du mois à partir duquel un loyer non reçu est considéré en retard'],
+  ['notif_projection', 'Oui', 'Prévenir quand les dépenses prévues feront passer le cashflow sous la cible (ou sous zéro)'],
   ['notif_saisie', 'Oui', 'Rappeler de saisir les dépenses / revenus si rien n\'a été saisi récemment (20 h)'],
   ['notif_saisie_jours', '3', 'Nombre de jours sans saisie avant le rappel'],
   ['notif_recurrents', 'Oui', 'Notifier les opérations récurrentes à générer'],

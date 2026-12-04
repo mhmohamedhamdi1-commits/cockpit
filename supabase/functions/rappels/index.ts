@@ -223,6 +223,12 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
     if (bu) notes.push({ key: bu.id, title: bu.title, body: bu.sub, url: '/#/dashboard', tag: 'budget' });
   }
 
+  // cashflow (provision) : une notification quand les opérations futures font passer le cashflow sous la cible ou sous zéro (clé = date + niveau)
+  if (hour >= 8 && hour <= 21 && P.notif('projection')) {
+    const pj = alerts.find((a: any) => String(a.id).startsWith('projection:'));
+    if (pj) notes.push({ key: pj.id, title: pj.title, body: pj.sub, url: '/#/dashboard', tag: 'projection' });
+  }
+
   if (hour === 17 && P.notif('jours') && today === core.lastBusinessDay(month)) {
     const inv = data.invoices.filter((i: any) => i.periode === month && i.statut === 'Planifiée');
     const who = inv.length ? [...new Set(inv.map((i: any) => i.client))].join(', ') : 'tes clients';
@@ -243,7 +249,7 @@ async function compute(uid: string, now: ReturnType<typeof paris>, forceHour?: n
 
 // Application destinataire d'une notification selon son étiquette : Finance (perso), Finance Pro (projets) ou les deux.
 // Cockpit (application complète) reçoit tout.
-const PERSO_TAGS = /^(saisie|releve|ecart|imports|recurrents-perso|budget)$/;
+const PERSO_TAGS = /^(saisie|releve|ecart|imports|recurrents-perso|budget|projection)$/;
 const IMMO_TAGS = /^(loyers|loyers-mois|elec|recurrents-immo)$/;
 const ALL_TAGS = /^(test|recurrents)$/;
 function appsFor(tag: string, rappelCat = '') {

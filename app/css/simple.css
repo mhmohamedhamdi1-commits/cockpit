@@ -35,6 +35,7 @@
 .hero-cash { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; font: inherit; font-size: 13.5px; cursor: pointer; text-decoration: none; }
 .hero-cash b { font-weight: 720; }
 .hero-cash .hc-bank { font-size: 12px; font-weight: 500; opacity: .7; }
+.hero-cash .hc-bank.hc-warn { color: var(--warn-ink); opacity: 1; font-weight: 700; } .hero-cash .hc-bank.hc-danger { color: var(--crit-ink); opacity: 1; font-weight: 700; }
 .hero.tinted .hero-cash { background: rgba(255, 255, 255, .18); }
 .flatcard > .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: transparent !important; }
 .flatcard > .card > header { display: none; }

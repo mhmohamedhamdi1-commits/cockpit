@@ -1,4 +1,5 @@
 import { h, clear, icon, eur, parseAmount, norm, addDays, fmtDate, CURRENCIES, curSym } from './util.js';
+import { cashflowProvision } from './core.js';
 import { allowsActivity } from './edition.js';
 import { S, ops, upsert, del, catsFor, savePrefs, isMine, projetOfLot, rateToEur, immoProjets, entreprises } from './state.js';
 import { modal, segmented, field, select, confirmBox, toast } from './ui.js';
@@ -58,7 +59,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   const amountIn = h('input', { class: 'amount num', type: 'text', inputmode: 'decimal', placeholder: '0', value: f.montant ? String(f.montant).replace('.', ',') : '', autofocus: true, 'aria-label': 'Montant' });
   const devSeg = segmented(CURRENCIES.map((c) => ({ value: c.code, label: c.sym })), f.devise, (v) => { f.devise = v; deviseTouched = true; f.taux = 0; conv(); }, 'lg');
   const convEl = h('div', { class: 'muted num', style: { fontSize: '12.5px', minHeight: '18px', marginTop: '-8px' } });
-  const conv = () => { const v = parseAmount(amountIn.value); const tx = f.taux || rateToEur(f.devise); convEl.textContent = f.devise !== 'EUR' && v ? `≈ ${eur(v * tx, 2)} (1 ${f.devise} = ${tx.toFixed(4).replace('.', ',')} €)` : ''; };
+  const conv = () => { const v = parseAmount(amountIn.value); const tx = f.taux || rateToEur(f.devise); convEl.textContent = f.devise !== 'EUR' && v ? `≈ ${eur(v * tx, 2)} (1 ${f.devise} = ${tx.toFixed(4).replace('.', ',')} €)` : ''; updateSim(); };
   amountIn.addEventListener('input', conv);
   const actSeg = segmented(ACTS, f.activite, (v) => { f.activite = v; if (v !== 'Immobilier' && v !== 'Entreprise') f.projetId = ''; else if (v !== activitePrev) f.projetId = ''; activitePrev = v; if (!deviseTouched) { f.devise = defDevise(); devSeg.set(f.devise); } if (!editing) f.categorie = ''; f.tiers = ''; f.lot = ''; renderCats(); renderExtras(); conv(); }, 'block');
   const catsBox = h('div'); const extras = h('div', { class: 'grid2' });
@@ -69,6 +70,25 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   const natSel = select([{ value: '', label: 'Automatique (selon la catégorie)' }, { value: 'Courant', label: 'Courant — compte dans le résultat' }, { value: 'Investissement', label: 'Investissement — hors résultat' }, { value: 'Financement', label: 'Financement — apports, prêts, cautions' }], f.nature, { onChange: () => { natureTouched = true; } });
   natSel.addEventListener('change', () => { natureTouched = true; f.nature = natSel.value; });
   const errEl = h('div', { class: 'err' });
+  // Simulation : « et si je fais ça ? » — dit tout de suite si le cashflow prévu tiendra (point bas vs cible et vs zéro)
+  const simEl = h('div', { class: 'sim', role: 'status', 'aria-live': 'polite', style: { display: 'none' } });
+  function updateSim() {
+    const v = parseAmount(amountIn.value), date = dateIn.value;
+    simEl.style.display = 'none';
+    if (readOnly || f.activite !== 'Perso' || !(v > 0) || !date) return;
+    const skipId = editing ? initial.id : null, hyp = { id: '__sim', date, activite: 'Perso', sens: f.sens, categorie: f.categorie, montantEur: v * (f.devise === 'EUR' ? 1 : (f.taux || rateToEur(f.devise))) };
+    const before = cashflowProvision(S, { skipId }), after = cashflowProvision(S, { skipId, extra: [hyp] });
+    if (after.status !== 'ok') return;
+    const jr = (d) => fmtDate(d).replace(/ \d{4}$/, ''), future = date > S.today, rank = { ok: 0, warn: 1, danger: 2 };
+    if (!future && !(f.sens === 'Dépense' && rank[after.level] > rank[before.status === 'ok' ? before.level : 'ok'])) return;   // opération du jour : on ne prévient que si elle fait basculer
+    const nowPt = { date: S.today, solde: after.base };   // opération passée ou du jour : c'est déjà le solde d'aujourd'hui
+    const neg = after.firstNeg || nowPt, below = after.firstBelow || nowPt;
+    let kind = after.level, ic = 'check', txt;
+    if (after.level === 'danger') { ic = 'alert'; txt = `Ton cashflow ${neg === nowPt ? 'sera' : 'passera'} à ${eur(neg.solde)} ${neg === nowPt ? 'aujourd’hui' : 'le ' + jr(neg.date)}. Il manquera ${eur(after.besoinZero)}${after.cible > 0 ? ` (${eur(after.besoin)} pour rester à ta cible)` : ''}.`; }
+    else if (after.level === 'warn') { ic = 'alert'; txt = `Tu ${below === nowPt ? 'es' : 'passeras'} sous ta cible ${below === nowPt ? 'dès aujourd’hui' : 'le ' + jr(below.date)} : point bas ${eur(after.low.solde)} pour une cible de ${eur(after.cible)}. Il manquera ${eur(after.besoin)}.`; }
+    else txt = after.cible > 0 ? `Ça passe : ton point bas restera à ${eur(after.low.solde)}, soit ${eur(after.marge)} au-dessus de ta cible.` : `Ça passe : ton cashflow prévu ne descend pas sous ${eur(Math.min(after.low.solde, after.value))}.`;
+    clear(simEl); simEl.className = 'sim ' + kind; simEl.append(icon(ic, 16), h('span', null, txt)); simEl.style.display = '';
+  }
 
   let showAll = false;
   function renderCats() {
@@ -96,6 +116,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
     }
   }
   function renderExtras() {
+    updateSim();
     clear(extras);
     if (f.activite === 'Immobilier') {
       const projs = immoProjets().filter((p) => isMine(p) || p.id === f.projetId);
@@ -191,9 +212,10 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   amountIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !readOnly) { e.preventDefault(); save(false); } });
   const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !readOnly) { e.preventDefault(); save(false); } };
 
+  dateIn.addEventListener('input', updateSim); dateIn.addEventListener('change', updateSim);
   const dateRow = h('div', { class: 'split' }, h('div', { style: { flex: 1 } }, dateIn),
-    h('button', { type: 'button', class: 'btn sm', onClick: () => { dateIn.value = S.today; } }, 'Aujourd’hui'),
-    h('button', { type: 'button', class: 'btn sm', onClick: () => { dateIn.value = addDays(S.today, -1); } }, 'Hier'));
+    h('button', { type: 'button', class: 'btn sm', onClick: () => { dateIn.value = S.today; updateSim(); } }, 'Aujourd’hui'),
+    h('button', { type: 'button', class: 'btn sm', onClick: () => { dateIn.value = addDays(S.today, -1); updateSim(); } }, 'Hier'));
 
   const body = [
     sensSeg,
@@ -201,6 +223,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
     ACTS.length > 1 ? h('div', null, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Activité'), actSeg) : null,
     catsBox,
     h('div', { class: 'grid2' }, h('div', { class: 'field rel' }, h('label', null, 'Libellé'), libIn, sugBox), field('Date', dateRow)),
+    simEl,
     extras,
     h('details', { class: 'details' }, h('summary', null, icon('right', 14), 'Plus d’options'), h('div', { class: 'grid2' }, field('Nature comptable', natSel, 'Courant = compte dans le résultat ; Investissement / Financement = hors résultat.'), field('Note', noteIn))),
     errEl,

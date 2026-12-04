@@ -1,11 +1,11 @@
 // Fiches de détail de l'accueil « Finance » : un clic sur un chiffre ouvre sa fiche (c'est ici, et pas sur l'accueil, que se trouvent les textes et analyses).
 // Navigation par « mailles » : année (12 mois) → mois → groupe → catégorie → opérations. Un bouton retour revient d'un cran.
 // Chaque fiche part de la période de l'accueil ; toucher un mois de la frise change de mois sans quitter la fiche.
-import { h, icon, clear, eur, money, pct, monthLong, monthLabel, monthShort, addMonths, monthsBetween, fmtDate, parseAmount, norm } from '../util.js';
+import { h, icon, clear, eur, money, pct, monthLong, monthLabel, monthShort, addMonths, addDays, monthsBetween, fmtDate, parseAmount, norm } from '../util.js';
 import { S, ops, setParam, subscribe } from '../state.js';
 import { txs, groupOf, byDateDesc, prevPeriod } from '../calc.js';
 import * as core from '../core.js';
-import { lineChart, donut, PALETTE } from '../charts.js';
+import { lineChart, projectionChart, donut, PALETTE } from '../charts.js';
 import { modal, field, toast } from '../ui.js';
 import { openTxForm } from '../txform.js';
 import { txAvatar, amountEl, delta, goalBar } from './common.js';
@@ -30,7 +30,7 @@ export function compareBase(period) {
   return { list: txs({ period: prevPeriod(period), activity: 'Perso' }), label: period.from === period.to ? 'vs mois précédent' : 'vs période précédente', short: period.from === period.to ? 'vs mois précédent' : 'vs période précédente' };
 }
 
-export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow calculé', pat: 'Patrimoine total' };
+export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow calculé', prov: 'Cashflow (provision)', pat: 'Patrimoine total' };
 const PAT_PART = { comptes: 'Comptes bancaires', bourse: 'Bourse', immo: 'Immobilier (ma part)' };
 
 // ---------- ouverture ----------
@@ -253,10 +253,74 @@ function moyView(v, { st, pickMonth }) {
 }
 
 // ---------- cashflow calculé ----------
+const jour = (d) => fmtDate(d).replace(/ \d{4}$/, '');
 function cashView() {
-  const rc = core.cashflowCalc(S), head = rc.status === 'ok'
-    ? hero({ label: `Cashflow calculé · ${fmtDate(S.today)}`, amount: eur(rc.value), chips: [rc.bank ? h('span', { class: 'muted' }, `En banque : ${eur(rc.bank.disponible)} (relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')})`) : h('span', { class: 'muted' }, 'aucun relevé de soldes')] }) : null;
-  return { title: LABEL.cash, sub: 'ce que tu devrais avoir en banque', nodes: [head, h('div', { class: 'flatcard' }, cashCalcCard({ onDone: () => closeDetail() }))] };
+  const rc = core.cashflowCalc(S), tg = rc.status === 'ok' ? rc.target : null, head = rc.status === 'ok'
+    ? hero({ label: `Cashflow calculé · ${fmtDate(S.today)}`, amount: eur(rc.value), chips: [tg && tg.set ? h('span', { class: 'delta ' + (tg.reached ? 'good' : 'warn') }, tg.reached ? 'Seuil atteint' : `Il manque ${eur(tg.manque)}`) : null,
+      rc.bank ? h('span', { class: 'muted' }, `En banque : ${eur(rc.bank.disponible)} (relevé du ${fmtDate(rc.bank.date).replace(/ \d{4}$/, '')})`) : h('span', { class: 'muted' }, 'aucun relevé de soldes')] }) : null;
+  return { title: LABEL.cash, sub: 'ce que tu devrais avoir en banque', nodes: [head, rc.status === 'ok' ? targetBlock(rc.value) : null, h('div', { class: 'flatcard' }, cashCalcCard({ onDone: () => closeDetail() }))] };
+}
+
+// ---------- cashflow cible : au seuil, ou il reste à remplir les poches ----------
+export function suggestedTarget() { const a = averages(persoTx(), S.today); return a.months ? Math.round(a.dep / 50) * 50 : 0; }   // 1 mois de dépenses moyennes, arrondi à 50 €
+export function targetBlock(value) {
+  const tg = core.cashTarget(value, S.P.cible);
+  if (!tg.set) { const sug = suggestedTarget(); return h('button', { type: 'button', class: 'dt-budget empty', onClick: () => openCibleForm() }, icon('target', 18), h('span', null, h('b', null, 'Fixe ton cashflow cible'), h('small', null, sug ? `Le seuil à garder en poche. Idée : 1 mois de dépenses, soit ${eur(sug)}` : 'Le seuil à garder en poche : tu sauras si tu y es ou s’il faut remplir tes poches')), icon('right', 16)); }
+  return h('button', { type: 'button', class: 'dt-budget ' + (tg.reached ? 'ok' : value < 0 ? 'over' : 'warn'), onClick: () => openCibleForm() },
+    h('span', { class: 'bb-t' }, h('b', null, tg.reached ? `Seuil atteint (+${eur(tg.gap)} au-dessus)` : `Il manque ${eur(tg.manque)} pour remplir tes poches`), h('small', null, `${eur(value)} sur ${eur(tg.cible)} de cashflow cible · modifier`)),
+    h('span', { class: 'bb-bar' }, h('i', { style: { width: Math.min(100, Math.round(tg.ratio * 100)) + '%' } })));
+}
+export function openCibleForm() {
+  const sug = suggestedTarget(), input = h('input', { type: 'text', inputmode: 'decimal', value: S.P.cible > 0 ? String(S.P.cible) : '', placeholder: sug ? `ex. ${sug}` : 'ex. 2000', 'aria-label': 'Cashflow cible en euros', autofocus: true });
+  const save = async (val) => { if (await ops([setParam('cashflow_cible', String(val))], val > 0 ? 'Cible enregistrée' : 'Cible désactivée')) m.close(); };
+  const avg = averages(persoTx(), S.today).dep, chips = avg > 0 ? [1, 2, 3].map((k) => h('button', { type: 'button', class: 'btn sm', onClick: () => { input.value = String(Math.round((avg * k) / 50) * 50); } }, `${k} mois de dépenses · ${eur(Math.round((avg * k) / 50) * 50)}`)) : [];
+  const m = modal({ title: 'Cashflow cible', width: 460,
+    body: [h('p', { class: 'sec' }, 'Quel montant veux-tu toujours garder en poche ? Tant que ton cashflow est au-dessus, tout va bien ; en dessous, il reste à remplir tes poches. Tu es aussi prévenu si une dépense prévue te fait passer dessous.'), field('Cible (€)', input), chips.length ? h('div', { class: 'row-actions', style: { flexWrap: 'wrap' } }, chips) : null],
+    footer: [S.P.cible > 0 ? h('button', { class: 'btn ghost danger', type: 'button', onClick: () => save(0) }, 'Désactiver') : null, h('span', { class: 'sp' }), h('button', { class: 'btn', type: 'button', onClick: () => m.close() }, 'Annuler'),
+      h('button', { class: 'btn primary lg', type: 'button', onClick: () => { const v = parseAmount(input.value); if (!(v > 0)) return toast('Saisis un montant supérieur à 0.', 'error'); save(Math.round(v)); } }, 'Enregistrer')] });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const v = parseAmount(input.value); if (v > 0) save(Math.round(v)); } });
+  return m;
+}
+
+// ---------- cashflow (provision) : le cashflow en comptant les opérations à venir ----------
+function provView() {
+  const pv = core.cashflowProvision(S);
+  if (pv.status !== 'ok') return { title: LABEL.prov, sub: 'avec tes dépenses et revenus à venir', nodes: [h('div', { class: 'dt-empty' }, 'Saisis des opérations pour calculer ta provision.')] };
+  const lvl = pv.level, cible = pv.cible, fut = pv.n > 0;
+  const chip = !fut ? h('span', { class: 'muted' }, 'aucune opération future saisie')
+    : lvl === 'danger' ? h('span', { class: 'delta bad' }, icon('alert', 12), `Passe sous zéro le ${jour(pv.firstNeg.date)}`)
+    : lvl === 'warn' ? h('span', { class: 'delta warn' }, icon('alert', 12), `Passe sous ta cible le ${jour(pv.firstBelow.date)}`)
+    : h('span', { class: 'delta good' }, icon('check', 12), cible > 0 ? 'Reste au-dessus de ta cible' : 'Reste au-dessus de zéro');
+  const nodes = [hero({ label: fut ? `Cashflow (provision) · après le ${jour(pv.end)}` : `Cashflow (provision) · aujourd’hui`, amount: eur(pv.value), chips: [chip], cls: pv.value < 0 ? 'neg' : '' })];
+  if (fut) {
+    // le verdict, en une phrase
+    const ratio = cible > 0 ? Math.max(0, pv.low.solde) / cible : pv.low.solde > 0 ? 1 : 0, kind = lvl === 'danger' ? 'over' : lvl === 'warn' ? 'warn' : 'ok';
+    const titre = lvl === 'danger' ? `Il te manquera ${eur(pv.besoinZero)} le ${jour(pv.firstNeg.date)}`
+      : lvl === 'warn' ? `Il manquera ${eur(pv.besoin)} pour rester à ta cible`
+      : cible > 0 ? `Tu peux encore dépenser ${eur(pv.marge)} sans passer sous ta cible` : `Ton cashflow ne passera pas sous zéro (point bas ${eur(pv.low.solde)})`;
+    const sous = lvl === 'danger' ? `Remets au moins ${eur(pv.besoinZero)} en poche avant cette date${cible > 0 ? ` (${eur(pv.besoin)} pour rester à ta cible)` : ''}.`
+      : lvl === 'warn' ? `Point bas : ${eur(pv.low.solde)} le ${jour(pv.low.date)} · cible ${eur(cible)}.`
+      : cible > 0 ? `Point bas : ${eur(pv.low.solde)} le ${jour(pv.low.date)} · cible ${eur(cible)}.` : 'Fixe une cible pour être prévenu avant d’être trop juste.';
+    nodes.push(h('div', { class: 'dt-budget ' + kind, role: 'status' }, h('span', { class: 'bb-t' }, h('b', null, titre), h('small', null, sous)), h('span', { class: 'bb-bar' }, h('i', { style: { width: Math.min(100, Math.round(ratio * 100)) + '%' } }))));
+  } else {
+    nodes.push(h('div', { class: 'dt-empty' }, 'Ajoute une dépense ou un revenu daté dans le futur (loyer, impôt, salaire, voyage…) : ta provision te dira si ton cashflow tiendra.'),
+      h('button', { type: 'button', class: 'btn primary lg dt-cta', onClick: () => openTxForm({ date: addDays(S.today, 1) }) }, icon('plus', 16), 'Prévoir une opération'));
+  }
+  nodes.push(targetBlock(pv.base));
+  if (fut) {
+    const pts = [{ date: S.today, y: pv.base, label: 'Auj.', full: `Aujourd’hui (${fmtDate(S.today)})` }, ...pv.steps.map((st) => ({ date: st.date, y: st.solde, delta: st.delta, label: jour(st.date), full: fmtDate(st.date), items: st.items.map((t) => t.libelle || t.categorie) }))];
+    nodes.push(section('Jour par jour', 'ton cashflow au fil des opérations prévues'), projectionChart({ points: pts, cible, low: pv.lowInFuture ? pv.low.date : '' }));
+    nodes.push(section('Comment il se calcule', 'réel + opérations à venir'),
+      h('div', { class: 'dt-list' }, row({ left: 'Cashflow calculé aujourd’hui', sub: 'opérations datées jusqu’à aujourd’hui', right: eur(pv.base) }),
+        row({ left: 'Opérations à venir', sub: `${pv.n} opération${pv.n > 1 ? 's' : ''} datée${pv.n > 1 ? 's' : ''} après aujourd’hui`, right: signed(pv.net), color: pv.net >= 0 ? 'var(--flow-in)' : 'var(--ink-3)' }),
+        row({ left: 'Cashflow (provision)', right: eur(pv.value), rsub: `après le ${jour(pv.end)}` })));
+    nodes.push(section('Prochains mouvements', 'touche une ligne pour la modifier'),
+      h('div', { class: 'dt-list' }, pv.steps.slice(0, 60).map((st) => row({ left: st.items.map((t) => t.libelle || t.categorie).join(', '), sub: `${fmtDate(st.date)}${st.items.length > 1 ? ` · ${st.items.length} opérations` : ` · ${st.items[0].categorie}`}`, right: signed(st.delta), rsub: `solde ${eur(st.solde)}`,
+        color: st.solde < 0 ? 'var(--crit)' : cible > 0 && st.solde < cible ? 'var(--warn)' : 'var(--flow-in)', onClick: () => openTxForm(st.items[0]) }))));
+  }
+  nodes.push(note(h('p', null, 'Le « Cashflow calculé » ne compte que ce qui est déjà passé (opérations datées jusqu’à aujourd’hui). La « provision » ajoute aussi tes dépenses et revenus estimés des prochains jours : c’est ton cashflow si tout se passe comme prévu.'),
+    h('p', null, 'Mets la date réelle (ou estimée) de chaque dépense ou revenu à venir : l’alerte te prévient avant que ton cashflow ne passe sous ta cible ou sous zéro.')));
+  return { title: LABEL.prov, sub: 'avec tes dépenses et revenus à venir', nodes };
 }
 
 // ---------- patrimoine ----------
@@ -297,4 +361,4 @@ function patView(v, { go }) {
   return { title: LABEL.pat, sub: 'comptes + bourse + immobilier', nodes: nodes.flat() };
 }
 
-export const VIEWS = { rev: flowView, dep: flowView, inv: flowView, res: resView, moy: moyView, cash: cashView, pat: patView };
+export const VIEWS = { rev: flowView, dep: flowView, inv: flowView, res: resView, moy: moyView, cash: cashView, prov: provView, pat: patView };

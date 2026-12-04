@@ -153,6 +153,64 @@ export function lineChart({ points, height = 240, fmt = eur }) {
   return el;
 }
 
+// ---------- Cashflow prévu (escalier) : le solde au fil des mouvements à venir, avec la ligne zéro, la cible et le point bas ----------
+// points : [{ date, y, delta, label, items:[libellés] }] (le 1er = aujourd'hui) ; cible = seuil (0 = aucun) ; low = date du point bas
+export function projectionChart({ points, cible = 0, low = '', height = 230, fmt = eur }) {
+  const el = h('div', { class: 'chart' });
+  const T = (d) => new Date(d + 'T12:00:00').getTime();
+  const draw = (W) => {
+    clear(el);
+    const m = { l: 56, r: 14, t: 16, b: 30 }, H = height, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const t0 = T(points[0].date), t1 = T(points[points.length - 1].date), span = Math.max(1, t1 - t0);
+    // zéro et cible n'élargissent l'échelle que s'ils sont proches de la courbe (sinon l'escalier serait écrasé tout en haut du graphique)
+    const py = points.map((p) => p.y), pl = Math.min(...py), ph0 = Math.max(...py), sp = Math.max(ph0 - pl, Math.abs(ph0) * 0.02, 1);
+    const near = (v) => v >= pl - 3 * sp && v <= ph0 + 3 * sp, showZero = near(0), showCible = cible > 0 && near(cible);
+    const ys = [...py, ...(showZero ? [0] : []), ...(showCible ? [cible] : [])];
+    const lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo) * 0.12 || 1, a = lo - pad, b = hi + pad;
+    const X = (d) => m.l + (points.length === 1 ? 0 : ((T(d) - t0) / span) * pw), Y = (v) => m.t + ph - ((v - a) / (b - a)) * ph;
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Cashflow prévu au fil des opérations à venir' });
+    for (let i = 0; i <= 4; i++) {
+      const v = a + ((b - a) / 4) * i, yy = Y(v);
+      svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, style: 'stroke:var(--line-2)' }));
+      svg.append(sv('text', { x: m.l - 8, y: yy + 4, 'text-anchor': 'end', style: 'fill:var(--ink-3)', 'font-size': 11.5 }, compact(v)));
+    }
+    // zone en dessous de zéro, ligne zéro, ligne cible (pointillés)
+    if (showZero && a < 0) svg.append(sv('rect', { x: m.l, y: Y(0), width: pw, height: Math.max(0, m.t + ph - Y(0)), style: 'fill:var(--crit)', opacity: 0.07 }));
+    if (showZero) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), style: 'stroke:var(--crit)', 'stroke-width': 1.25, opacity: 0.55 }));
+    if (showZero) svg.append(sv('text', { x: m.l + 4, y: Y(0) + (showCible && Math.abs(Y(0) - Y(cible)) < 16 && Y(0) < Y(cible) ? 14 : -5), 'text-anchor': 'start', style: 'fill:var(--crit-ink)', 'font-size': 11, 'font-weight': 700 }, 'Zéro'));
+    if (showCible) {
+      svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: Y(cible), y2: Y(cible), style: 'stroke:var(--warn)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }));
+      svg.append(sv('text', { x: m.l + 4, y: Y(cible) - 5, 'text-anchor': 'start', style: 'fill:var(--warn-ink)', 'font-size': 11, 'font-weight': 700 }, `Cible ${compact(cible)}`));
+    }
+    // escalier : le solde reste le même jusqu'au mouvement suivant
+    let d = `M${X(points[0].date)},${Y(points[0].y)}`;
+    for (let i = 1; i < points.length; i++) d += ` H${X(points[i].date)} V${Y(points[i].y)}`;
+    d += ` H${W - m.r}`;
+    svg.append(sv('path', { d: `${d} V${Y(a)} H${X(points[0].date)} Z`, style: 'fill:var(--accent-blue)', opacity: 0.07 }));
+    svg.append(sv('path', { d, fill: 'none', style: 'stroke:var(--accent-blue)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    const every = Math.ceil(points.length / Math.max(1, Math.floor(pw / 80)));
+    const cross = sv('line', { y1: m.t, y2: m.t + ph, style: 'stroke:var(--ink-3)', 'stroke-dasharray': '3 3', opacity: 0 });
+    svg.append(cross);
+    points.forEach((p, i) => {
+      const x = X(p.date), y = Y(p.y), bad = p.y < 0, under = cible > 0 && p.y < cible, isLow = p.date === low && i > 0;
+      if (i % every === 0 || i === points.length - 1) svg.append(sv('text', { x: Math.min(W - m.r - 14, Math.max(m.l + 14, x)), y: H - 8, 'text-anchor': 'middle', style: 'fill:var(--ink-3)', 'font-size': 11.5 }, p.label));
+      svg.append(sv('circle', { cx: x, cy: y, r: isLow ? 6.5 : 4.5, style: `fill:${bad ? 'var(--crit)' : under ? 'var(--warn)' : 'var(--accent-blue)'};stroke:var(--surface)`, 'stroke-width': 2 }));
+      if (isLow) svg.append(sv('text', { x, y: y + 20, 'text-anchor': 'middle', style: 'fill:var(--ink-2)', 'font-size': 11, 'font-weight': 700 }, 'point bas'));
+      const hit = sv('circle', { cx: x, cy: y, r: 16, fill: 'transparent' });
+      hit.addEventListener('mousemove', (e) => {
+        cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('opacity', 1);
+        const mv = p.delta ? `<div class="tr"><span>${(p.items || []).slice(0, 3).join(', ') || 'Mouvement'}</span><b class="num ${p.delta > 0 ? 'pos' : 'neg'}">${p.delta > 0 ? '+' : '−'}${fmt(Math.abs(p.delta))}</b></div>` : '';
+        showTip(e, `<div class="th">${p.full || p.label}</div>${mv}<div class="tr"><span>Cashflow prévu</span><b class="num">${fmt(p.y)}</b></div>`);
+      });
+      onLeave(hit, () => { cross.setAttribute('opacity', 0); hideTip(); });
+      svg.append(hit);
+    });
+    el.append(svg);
+  };
+  observe(el, draw);
+  return el;
+}
+
 // ---------- Sparkline ----------
 export function spark(values, { w = 84, hgt = 30, color = 'var(--flow-in)' } = {}) {
   const svg = sv('svg', { width: w, height: hgt, viewBox: `0 0 ${w} ${hgt}`, class: 'spark', 'aria-hidden': 'true' });
