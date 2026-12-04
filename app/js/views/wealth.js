@@ -5,7 +5,7 @@ import { modal, field, select, confirmBox, empty, toast } from '../ui.js';
 import { kpi, delta } from './common.js';
 import { portfolioNow, ensureQuotes, valueAt, netWorthParts, eligibleAccounts, comptesAt } from '../market.js';
 import { donut, PALETTE } from '../charts.js';
-import { isPerso, isPro } from '../edition.js';
+import { isPerso } from '../edition.js';
 
 export function advLabel() { return 'la répartition du patrimoine'; }
 export function meta() { return { title: 'Patrimoine', sub: 'Soldes de tes comptes à chaque relevé', immoToggle: false }; }
@@ -118,7 +118,7 @@ export function render() {
   for (const p of nw0.immoList) rows.push(h('tr', isPerso ? {} : { class: 'click', onClick: () => { location.hash = '#/immo'; } }, h('td', null, `${p.nom} (ma part ${Math.round(p.part * 100)} %)`, h('span', { class: 'sub' }, `${p.estimee ? 'valeur estimée' : 'prix de revient'} ${Math.round(p.valeurMad).toLocaleString('fr-FR')} MAD${p.detteMad ? ` − dettes ${Math.round(p.detteMad).toLocaleString('fr-FR')}` : ''} + trésorerie du projet`)), h('td', null, h('span', { class: 'pill info' }, 'Automatique')),
     h('td', { class: 'r num' }, '—'), h('td', { class: 'r num' }, eur(p.mineEur)), h('td', { class: 'r num muted' }, '—')));
   const ignored = S.data.accounts.filter((a) => !eligible.has(a.nom));
-  const tbl = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mes comptes'), isPro ? h('span', { class: 'sub' }, 'lecture seule — les relevés se saisissent dans Finance') : h('div', { class: 'right' }, h('button', { class: 'btn sm', onClick: openAccounts }, icon('sliders', 14), 'Gérer les comptes'), h('button', { class: 'btn primary', onClick: openSnapshotForm }, icon('plus', 16), 'Nouveau relevé'))),
+  const tbl = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Mes comptes'), h('div', { class: 'right' }, h('button', { class: 'btn sm', onClick: openAccounts }, icon('sliders', 14), 'Gérer les comptes'), h('button', { class: 'btn primary', onClick: openSnapshotForm }, icon('plus', 16), 'Nouveau relevé'))),
     h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Compte'), h('th', null, 'Statut'), h('th', { class: 'r' }, 'Solde'), h('th', { class: 'r' }, 'En euros'), h('th', { class: 'r' }, 'Variation'))),
       h('tbody', null, rows),
       h('tfoot', null, h('tr', null, h('td', { colspan: 3 }, 'Patrimoine total'), h('td', { class: 'r num' }, eur(total)), h('td')))),

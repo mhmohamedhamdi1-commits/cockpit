@@ -1,7 +1,7 @@
 import { h, icon, eur, fmtDate, norm, clear, sum, num0 } from '../util.js';
 import { ED } from '../edition.js';
 import { S, isSimple, setActivity } from '../state.js';
-import { txs, eurOf, byDateDesc, summable } from '../calc.js';
+import { txs, eurOf, byDateDesc } from '../calc.js';
 import { empty, select, segmented } from '../ui.js';
 import { openTxForm } from '../txform.js';
 import { swipeTxRow } from '../swipe.js';
@@ -31,8 +31,8 @@ function simpleList(shown) {
 }
 
 export function render() {
-  if (isSimple() && !['Tout', 'Perso', 'Entreprise', 'Immobilier'].includes(S.activity)) S.activity = 'Tout';
-  const base = txs({ entreprise: true });   // la liste montre aussi l'entreprise ; les totaux du pied de tableau ne la cumulent pas avec le perso
+  if (isSimple() && !['Tout', 'Perso', 'Immobilier'].includes(S.activity)) S.activity = 'Tout';
+  const base = txs();
   const cats = [...new Set(base.map((t) => t.categorie))].sort((a, b) => a.localeCompare(b));
   const out = h('div');
   const body = h('div');
@@ -41,7 +41,7 @@ export function render() {
     let list = base.filter((t) => (!F.sens || t.sens === F.sens) && (!F.cat || t.categorie === F.cat) && (!F.nature || t.nature === F.nature) &&
       (!q || norm([t.libelle, t.categorie, t.tiers, t.lot, t.note, t.detail].join(' ')).includes(q)));
     list = list.sort(byDateDesc);
-    const sm = list.filter((t) => summable(t));
+    const sm = list;
     const rev = sum(sm.filter((t) => t.sens === 'Revenu' && t.nature === 'Courant'), eurOf), dep = sum(sm.filter((t) => t.sens === 'Dépense' && t.nature === 'Courant'), eurOf);
     clear(body);
     if (!list.length) { body.append(empty('Aucune opération', 'Aucun résultat avec ces filtres sur la période choisie.')); return; }
@@ -57,7 +57,7 @@ export function render() {
         h('td', { class: 'c-date', style: { whiteSpace: 'nowrap', color: 'var(--ink-2)' } }, fmtDate(t.date)),
         h('td', { class: 'c-lib' }, h('span', { class: 'lib' }, txAvatar(t), h('span', { class: 'txt' }, t.libelle, h('small', null, [h('span', { class: 'm-only' }, [fmtDate(t.date), t.categorie].join(' · ') + ([t.tiers, t.lot, t.detail].some(Boolean) ? ' · ' : '')), [t.tiers, t.lot, t.detail].filter(Boolean).join(' · ')])))),
         h('td', { class: 'c-cat' }, catChip(t)), h('td', { class: 'c-act', style: { whiteSpace: 'nowrap' } }, actDot(t.activite), t.activite), h('td', { class: 'c-nat' }, natureBadge(t)), h('td', { class: 'r c-amt' }, amountEl(t))), t))),
-      h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, `${list.length} opération${list.length > 1 ? 's' : ''}`), h('td', { class: 'r', colspan: 2 }, `${S.activity === 'Tout' && sm.length < list.length ? 'Hors Entreprise : ' : ''}Revenus ${eur(rev)} · Dépenses ${eur(dep)} · Résultat `, h('span', { class: rev - dep >= 0 ? 'pos' : 'neg' }, (rev - dep >= 0 ? '+' : '') + eur(rev - dep)))))));
+      h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, `${list.length} opération${list.length > 1 ? 's' : ''}`), h('td', { class: 'r', colspan: 2 }, `Revenus ${eur(rev)} · Dépenses ${eur(dep)} · Résultat `, h('span', { class: rev - dep >= 0 ? 'pos' : 'neg' }, (rev - dep >= 0 ? '+' : '') + eur(rev - dep)))))));
     if (list.length > shown.length) body.append(h('div', { style: { textAlign: 'center', padding: '14px' } }, h('button', { class: 'btn', onClick: () => { F.limit += 200; draw(); } }, `Afficher plus (${list.length - shown.length} restantes)`)));
   };
   const search = h('input', { type: 'search', placeholder: isSimple() ? 'Rechercher' : 'Rechercher un libellé, une catégorie, un locataire…', value: F.q, 'aria-label': 'Rechercher une opération' });
@@ -71,7 +71,7 @@ export function render() {
   draw();
   if (isSimple()) {
     // filtres simples : recherche + Tout / Dépenses / Revenus ; catégorie et nature derrière « Filtres »
-    const act = ['Perso', 'Entreprise', 'Immobilier'].includes(S.activity) ? S.activity : 'Tout';
+    const act = ['Perso', 'Immobilier'].includes(S.activity) ? S.activity : 'Tout';
     const actSel = ED.activities.length > 1 ? select([{ value: 'Tout', label: 'Toutes activités' }, ...ED.activities.map((a) => ({ value: a, label: a }))], act, { 'aria-label': 'Activité' }) : null;
     if (actSel) actSel.addEventListener('change', () => { F.more = true; setActivity(actSel.value); });
     const nAdv = (F.cat ? 1 : 0) + (F.nature ? 1 : 0) + (actSel && act !== 'Tout' ? 1 : 0);

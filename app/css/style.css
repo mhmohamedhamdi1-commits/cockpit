@@ -696,3 +696,6 @@ html.is-locked body { overflow: hidden; }
   .accrow { grid-template-columns: 96px auto 1fr; grid-template-areas: "name name name" "cur dispo del"; row-gap: 8px; }
   .acc-name { grid-area: name; } .accrow select { grid-area: cur; } .acc-dispo { grid-area: dispo; } .acc-del { grid-area: del; }
 }
+
+/* chevron des blocs repliables (<details>) : ouvert = flèche retournée */
+details[open] > summary > svg:last-child { transform: rotate(180deg); }

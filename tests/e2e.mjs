@@ -1,6 +1,6 @@
 // Tests de bout en bout sur l'application déployée + la vraie base, avec des comptes de TEST jetables
 // (jamais le compte réel ; données isolées par RLS ; tout est supprimé à la fin).
-//   node tests/e2e.mjs <url de l'app>
+//   node tests/e2e.mjs <url de Finance> <url de Finance Immo>      (dev : https://finance-mh-dev.pages.dev https://finance-immo-mh-dev.pages.dev)
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -11,7 +11,8 @@ import { launch } from './browser.mjs';
 import { loadEnv, apiKeys, sql, SB_URL, serviceHeaders } from '../tools/cloud/lib.mjs';
 import { parseWorkbook } from '../app/js/xlsxio.js';
 
-const APP = (process.argv[2] || 'http://localhost:8788').replace(/\/$/, '');
+const APP = (process.argv[2] || 'http://localhost:8788').replace(/\/$/, '');          // Finance (perso)
+const APPI = (process.argv[3] || 'http://localhost:8789').replace(/\/$/, '');         // Finance Immo
 const env = loadEnv();
 const keys = await apiKeys(env);
 const results = [];
@@ -57,8 +58,8 @@ const rest = async (p, body) => {
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 };
-// données réalistes : copie de ton fichier (lue en lecture seule)
-const src = parseWorkbook(XLSX, fs.readFileSync(process.env.COCKPIT_XLSX || '/tmp/audit/live.xlsx'));
+// données fictives : classeur fabriqué par tests/make-sample-xlsx.mjs (jamais de données réelles)
+const src = parseWorkbook(XLSX, fs.readFileSync(process.env.COCKPIT_XLSX || '/tmp/cockpit-sample/sample.xlsx'));
 await rest('rpc/ck_restore', { p_uid: T1.id, p_data: src.data, p_label: 'e2e' });
 
 browser = await launch();
@@ -70,8 +71,8 @@ async function device(name, opts) {
   page.on('dialog', (d) => d.accept(T1.email));
   return { ctx, page, name };
 }
-async function login(p, u = T1) {
-  await p.goto(APP + '/');
+async function login(p, u = T1, base = APP) {
+  await p.goto(base + '/');
   await p.waitForSelector('input[type=email]');
   await p.fill('input[type=email]', u.email);
   await p.fill('input[type=password]', u.password);
@@ -108,9 +109,9 @@ globalThis.__pages = [A.page, B.page];
 await step('Connexion mot de passe + code MFA (PC)', async () => { await login(A.page); });
 await step('Connexion mot de passe + code MFA (iPhone)', async () => { await login(B.page); await B.page.waitForSelector('.tabbar .fab'); });
 
-await step('Les 7 écrans s’affichent sans erreur avec les vraies données (PC + iPhone)', async () => {
+await step('Les écrans de Finance s’affichent sans erreur (PC + iPhone)', async () => {
   for (const d of [A, B]) {
-    for (const r of ['dashboard', 'ops', 'entreprise', 'immo', 'wealth', 'recurring', 'settings']) {
+    for (const r of ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'recurring', 'settings']) {
       await d.page.goto(`${APP}/#/${r}`);
       await d.page.waitForSelector('.page .card');
       assert.equal(await d.page.$('.page pre'), null, `${d.name} ${r} : erreur d'affichage`);
@@ -262,50 +263,26 @@ await step('Application installable (manifeste, service worker, icônes) et en-t
 });
 
 
-await step('Nouvel utilisateur par l’interface : inscription, code de sécurité, base vide et privée, déconnexion visible, suppression du compte', async () => {
+await step('Inscriptions fermées : aucun bouton de création de compte, inscription refusée par le serveur', async () => {
   const N = await device('nouveau', devices['iPhone 14']);
   const p = N.page;
-  const email = `e2e-signup-${crypto.randomBytes(3).toString('hex')}@cockpit.test`, password = crypto.randomBytes(12).toString('hex');
-  await p.goto(APP + '/');
-  await p.click('text=Pas encore de compte ? Créer un compte');
-  await p.fill('input[type=email]', email);
-  await p.fill('input[autocomplete=new-password] >> nth=0', password);
-  await p.fill('input[autocomplete=new-password] >> nth=1', password);
-  await p.click('button[type=submit]');
-  await p.waitForSelector('code.secret', { timeout: 20000 });
-  const secret = (await p.innerText('code.secret')).replace(/\s/g, '');
-  await p.fill('input.otp', totp(secret));
-  await p.waitForSelector('.page', { timeout: 30000 });
-  await p.goto(APP + '/#/ops');
-  await waitText(p, 'Aucune opération');
-  await p.click('.tabbar .fab');
-  await p.waitForSelector('.modal .catgrid .cat');
-  const nCats = await p.locator('.modal .cat').count();
-  assert.ok(nCats >= 5, 'catégories de départ présentes');
-  await p.keyboard.press('Escape');
-  const { data: u } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  const nu = u.users.find((x) => x.email === email);
-  const [{ n }] = await sql(env, `select count(*)::int n from public.tx where user_id = '${nu.id}'`);
-  assert.equal(n, 0, 'aucune donnée d’un autre compte');
-  // déconnexion depuis le menu « Plus »
-  await p.click('.tabbar button:has-text("Plus")');
-  await p.click('.morelogout');
-  await p.click('.overlay:last-child .modal footer .btn.primary');
-  await p.waitForSelector('input[type=email]', { timeout: 15000 });
-  // reconnexion puis suppression du compte
-  await p.fill('input[type=email]', email); await p.fill('input[type=password]', password); await p.click('button[type=submit]');
-  await p.waitForSelector('input.otp'); await new Promise((r) => setTimeout(r, 31000 - (Date.now() % 30000)));
-  await p.fill('input.otp', totp(secret));
-  await p.waitForSelector('.page', { timeout: 30000 });
-  await p.goto(APP + '/#/settings');
-  await p.click('text=Supprimer mon compte');
-  await p.fill('.modal input[placeholder=SUPPRIMER]', 'SUPPRIMER');
-  await p.click('.modal footer .btn.danger');
-  await p.waitForSelector('input[type=email]', { timeout: 20000 });
-  const [{ c }] = await sql(env, `select count(*)::int c from auth.users where email = '${email}'`);
-  assert.equal(c, 0, 'compte supprimé');
-  assert.deepEqual(p.errors, []);
+  await p.goto(APP + '/'); await p.waitForSelector('input[type=email]');
+  assert.equal(await p.$('text=Créer un compte'), null, 'pas de lien de création de compte');
+  const c = createClient(SB_URL, keys.publishable, { auth: { persistSession: false } });
+  const { error } = await c.auth.signUp({ email: `e2e-signup-${crypto.randomBytes(3).toString('hex')}@cockpit.test`, password: crypto.randomBytes(12).toString('hex') });
+  assert.ok(error, 'inscription refusée par le serveur');
   await N.ctx.close();
+});
+
+await step('Suppression du compte : toutes les données du compte disparaissent', async () => {
+  const D = await makeUser('suppr');
+  await D.client.rpc('apply_ops', { p_ops: [{ e: 'tx', op: 'upsert', item: { date: new Date().toISOString().slice(0, 10), activite: 'Perso', sens: 'Dépense', categorie: 'Courses', montant: 5, devise: 'EUR', libelle: `E2E suppr ${tag}` } }] });
+  const { error } = await D.client.rpc('delete_my_account', { p_confirm: 'SUPPRIMER' });
+  assert.ok(!error, error && error.message);
+  const [{ c }] = await sql(env, `select count(*)::int c from auth.users where id = '${D.id}'`);
+  assert.equal(c, 0, 'compte supprimé');
+  const [{ n }] = await sql(env, `select count(*)::int n from public.tx where user_id = '${D.id}'`);
+  assert.equal(n, 0, 'plus aucune opération');
 });
 
 await step('Taux de change réel affiché et appliqué aux nouvelles opérations en MAD', async () => {
@@ -338,21 +315,13 @@ await step('Fonctions serveur v3 : aperçu des notifications (électricité, imp
   }
 });
 
-await step('Recommandations v5 : avis d’analystes, idées, IPO réels ; écran affiché ; clé d’IA invalide refusée, jamais lisible', async () => {
-  const a = await T1.client.functions.invoke('bourse', { body: { action: 'analysts', symbols: ['MC.PA', 'AIR.PA'] } });
-  if (a.error) throw new Error('analysts : ' + (a.error.message || a.error));
-  assert.ok(a.data.items.length === 2 && a.data.items.every((x) => x.nbAnalystes > 3 && x.cible > 0 && x.prix > 0), 'consensus réel : ' + JSON.stringify(a.data.items.map((x) => [x.symbole, x.nbAnalystes])));
-  const i = await T1.client.functions.invoke('bourse', { body: { action: 'ideas' } });
-  assert.ok(i.data && i.data.items.length > 30, 'idées : ' + (i.data && i.data.items.length));
-  const p = await T1.client.functions.invoke('bourse', { body: { action: 'ipos' } });
-  assert.ok(p.data && Array.isArray(p.data.recentes) && p.data.recentes.length > 0, 'IPO récentes');
-  const bad = await T1.client.functions.invoke('conseil', { body: { action: 'save', fournisseur: 'gemini', cle: 'AIzaSyFAKEFAKEFAKEFAKEFAKEFAKEFAKE12' } });
-  assert.ok(bad.error, 'clé inexistante refusée');
+await step('Fonctions supprimées : « conseil » n’existe plus, « bourse » ne propose plus que cours, recherche et historique', async () => {
+  const c = await T1.client.functions.invoke('conseil', { body: { action: 'status' } });
+  assert.ok(c.error, 'la fonction conseil est supprimée');
+  const a = await T1.client.functions.invoke('bourse', { body: { action: 'analysts', symbols: ['AIR.PA'] } });
+  assert.ok(a.error || !(a.data && a.data.items && a.data.items.length), 'les avis d’analystes ne sont plus servis');
   const { error: e } = await T1.client.from('ia_config').select('cle');
-  assert.ok(e, 'la colonne cle est illisible');
-  await A.page.goto(APP + '/#/reco'); await A.page.waitForSelector('.reco-actions', { timeout: 20000 });
-  await A.page.click('.reco-tabs button:has-text("Bourse")'); await A.page.waitForSelector('.reco-stock, .reco-loading', { timeout: 20000 });
-  await A.page.click('.reco-tabs button:has-text("Immobilier")'); await A.page.waitForSelector('.reco-ztable tbody tr', { timeout: 10000 });
+  assert.ok(e, 'la table ia_config n’existe plus');
 });
 
 await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT ce projet en lecture seule, retrait d’accès immédiat', async () => {
@@ -363,21 +332,22 @@ await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT c
   const { data: lots } = await T1.client.from('lots').select('id,version,nom').is('projet_id', null);
   const { error: e1 } = await T1.client.rpc('apply_ops', { p_ops: lots.map((l) => ({ e: 'lot', op: 'upsert', item: { id: l.id, version: l.version, projet_id: p1 } })) });
   if (e1) throw e1;
-  // partage via l'interface (PC du propriétaire)
-  await closeModals(A.page);
-  await A.page.goto(APP + '/#/immo');
-  await A.page.click(`.pchip:has-text("Résidence test ${tag}")`);
-  await A.page.click('.pdetail button:has-text("Partager")');
-  await A.page.fill('.modal input[placeholder="ex. Julie (sœur)"]', 'Sœur test');
-  await A.page.fill('.modal input[placeholder="33"]', '33');
-  await A.page.click('.modal button:has-text("Créer un lien d’invitation")');
-  const link = (await A.page.innerText('.modal .invlink code', { timeout: 15000 })).trim();
+  // partage via l'interface de Finance Immo (PC du propriétaire)
+  const AI = await device('PC immo', { viewport: { width: 1440, height: 900 } });
+  await login(AI.page, T1, APPI);
+  await AI.page.goto(APPI + '/#/loyers'); await AI.page.waitForSelector('.page .card');
+  await AI.page.click(`.pchip:has-text("Résidence test ${tag}")`);
+  await AI.page.click('.pdetail button:has-text("Partager")');
+  await AI.page.fill('.modal input[placeholder="ex. Julie (sœur)"]', 'Sœur test');
+  await AI.page.fill('.modal input[placeholder="33"]', '33');
+  await AI.page.click('.modal button:has-text("Créer un lien d’invitation")');
+  const link = (await AI.page.innerText('.modal .invlink code', { timeout: 15000 })).trim();
   assert.ok(/#\/invitation\?i=[0-9a-f]{64}$/.test(link), 'lien : ' + link);
-  await closeModals(A.page);
+  await closeModals(AI.page);
   // l'invité (T2, autre compte) ouvre le lien sur son iPhone
   const G = await device('invité', devices['iPhone 14']);
-  await login(G.page, T2);
-  await G.page.goto(link.replace(/^https?:\/\/[^/]+/, APP));
+  await login(G.page, T2, APPI);
+  await G.page.goto(link.replace(/^https?:\/\/[^/]+/, APPI));
   await waitText(G.page, 'Tu as maintenant accès', 20000);
   await waitText(G.page, `Résidence test ${tag}`);
   const body = await G.page.innerText('body');
@@ -394,7 +364,7 @@ await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT c
   const { data: glots } = await T2.client.from('lots').select('nom');
   assert.ok(!glots.some((l) => l.nom === `Lot secret ${tag}`));
   // lecture seule : ouvrir une opération -> pas de bouton Enregistrer ; écriture refusée côté serveur
-  await G.page.goto(APP + '/#/ops');
+  await G.page.goto(APPI + '/#/ops');
   await G.page.click('tr.click >> nth=0');
   await G.page.waitForSelector('.readonly-banner');
   assert.equal(await G.page.$('.modal footer .btn.primary'), null);
@@ -405,19 +375,19 @@ await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT c
   const { data: mem } = await T2.client.from('projet_membres').select('part, role, status').single();
   assert.deepEqual([Number(mem.part), mem.role, mem.status], [0.33, 'lecteur', 'actif']);
   // retrait de l'accès par le propriétaire -> l'invité ne voit plus rien
-  await A.page.goto(APP + '/#/immo');
-  await A.page.click('.pdetail button:has-text("Partager")');
-  await A.page.click('.modal button[title="Retirer l’accès"]');
-  await A.page.click('.overlay:last-child .modal footer .btn.danger');
-  await waitText(A.page, 'Accès retiré');
-  await closeModals(A.page);
+  await AI.page.goto(APPI + '/#/loyers');
+  await AI.page.click('.pdetail button:has-text("Partager")');
+  await AI.page.click('.modal button[title="Retirer l’accès"]');
+  await AI.page.click('.overlay:last-child .modal footer .btn.danger');
+  await waitText(AI.page, 'Accès retiré');
+  await closeModals(AI.page);
   const { data: after } = await T2.client.from('tx').select('id').limit(5);
   assert.equal(after.length, 0, 'plus aucun accès côté base');
   await G.page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await G.page.goto(APP + '/#/immo');
+  await G.page.goto(APPI + '/#/loyers');
   await waitNoText(G.page, `Résidence test ${tag}`, 30000);
   assert.deepEqual(G.page.errors, []);
-  await G.ctx.close();
+  await G.ctx.close(); await AI.ctx.close();
 });
 
 } catch (e) { results.push(['❌', 'Erreur fatale', 0, e.message]); console.error(e); } finally {

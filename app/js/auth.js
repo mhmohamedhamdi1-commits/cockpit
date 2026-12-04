@@ -142,7 +142,7 @@ function challengeStep(user, factors) {
       h('div', { class: 'field' }, h('label', null, 'Code de sécurité à 6 chiffres'), code), err,
       h('button', { class: 'btn primary lg', type: 'submit' }, 'Valider'));
     code.addEventListener('input', () => { if (code.value.trim().length === 6) form.requestSubmit(); });
-    screen('Code de sécurité', 'Ouvre ton application d’authentification et saisis le code affiché pour Cockpit.', [form,
+    screen('Code de sécurité', 'Ouvre ton application d’authentification et saisis le code affiché pour Finance.', [form,
       h('div', { class: 'auth-links' }, h('button', { class: 'btn ghost sm', type: 'button', onClick: async () => { await sb.auth.signOut(); location.reload(); } }, 'Changer de compte'))]);
     setTimeout(() => code.focus(), 50);
   });
@@ -152,7 +152,7 @@ function enrollStep(user, existing) {
   return new Promise(async (resolve) => {
     // nettoie les inscriptions inachevées
     for (const f of existing) if (f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id }).catch(() => {});
-    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Cockpit ' + new Date().toISOString().slice(0, 10), issuer: 'Cockpit' });
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Finance ' + new Date().toISOString().slice(0, 10), issuer: 'Finance' });
     if (error) { screen('Erreur', fr(error), h('button', { class: 'btn', onClick: () => location.reload() }, 'Réessayer')); return; }
     const code = codeInput();
     const err = errEl();
@@ -187,7 +187,7 @@ export async function listFactors() {
   return (data.totp || []).filter((f) => f.status === 'verified');
 }
 export async function addFactor() {
-  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Secours ' + new Date().toISOString().slice(0, 16).replace('T', ' '), issuer: 'Cockpit' });
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Secours ' + new Date().toISOString().slice(0, 16).replace('T', ' '), issuer: 'Finance' });
   if (error) throw error;
   return data;
 }

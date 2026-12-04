@@ -1,11 +1,13 @@
 // Écran Immobilier : « Ma part » / « Total » dépend du projet (aucune part globale à 67 %).
 // Données synthétiques (2 projets : 67 % et 50 %), fausse API Supabase, aucune base réelle.
-//   node tools/cloud/pages-build.mjs (avec les variables) && node tools/cloud/serve.mjs 8788 &  puis  node tests/immo-part.mjs [url]
-import fs from 'node:fs';
+//   node tests/immo-part.mjs      (construit et sert l'édition Finance Immo avec une configuration factice)
 import { launch } from './browser.mjs';
+import { buildDist, serveDist, FAKE_URL } from './mock-api.mjs';
 
-const APP = process.argv[2] || 'http://localhost:8788';
-const SB = JSON.parse(fs.readFileSync('dist/config.js', 'utf8').match(/CONFIG = (\{[\s\S]*\});/)[1]).url;
+buildDist('/tmp/dist-immo-part', 'immo');
+const srv = await serveDist(8835, '/tmp/dist-immo-part');
+const APP = srv.url.replace(/\/$/, '');
+const SB = FAKE_URL;
 const UID = '2b2c1079-0000-4000-8000-000000000001';
 const now = new Date().toISOString(), month = now.slice(0, 7), date = `${month}-01`;
 let seq = 1;
@@ -47,7 +49,7 @@ await ctx.addInitScript(([s, m]) => {
 }, [session, month]);
 const p = await ctx.newPage();
 const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto(`${APP}/#/immo`);
+await p.goto(`${APP}/#/loyers`);
 await p.waitForSelector('.page .kpi', { timeout: 20000 });
 
 const num = (s) => Number(String(s).replace(/[^\d,-]/g, '').replace(',', '.'));
@@ -103,21 +105,21 @@ await ctx2.route(`${SB}/**`, async (route) => {
 });
 await ctx2.addInitScript(([s, m]) => {
   localStorage.setItem('cockpit-auth', JSON.stringify(s));
-  localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ uiMode: 'complet', uiV: 2, lang: 'fr', displayCur: 'MAD', period: { from: m, to: m }, immoView: 'full', immoProjet: '', activity: 'Tout' }));
+  localStorage.setItem('cockpit.prefs.v1', JSON.stringify({ uiMode: 'complet', uiV: 2, lang: 'fr', displayCur: 'MAD', period: { from: m, to: m }, immoView: 'full', immoProjet: '', activity: 'Immobilier' }));
 }, [session, month]);
 const p2 = await ctx2.newPage();
 const errs2 = []; p2.on('pageerror', (e) => errs2.push(e.message));
-await p2.goto(`${APP}/#/immo`); await p2.waitForSelector('.page .kpi', { timeout: 20000 }); await p2.waitForTimeout(300);
-const k2 = await p2.evaluate(() => { const c = [...document.querySelectorAll('.kpi')].find((x) => x.querySelector('.t').textContent.includes('Loyers encaissés')); return { loyers: c ? c.querySelector('.v').textContent : '', chips: [...document.querySelectorAll('.pchip')].map((x) => x.textContent.trim()), occ: [...document.querySelectorAll('.kpi')].find((x) => x.querySelector('.t').textContent.includes('occupation'))?.querySelector('.v').textContent }; });
+await p2.goto(`${APP}/#/loyers`); await p2.waitForSelector('.page .kpi', { timeout: 20000 }); await p2.waitForTimeout(300);
+const k2 = await p2.evaluate(() => { const c = [...document.querySelectorAll('.kpi')].find((x) => x.querySelector('.t').textContent.includes('Loyers encaissés')); return { loyers: c ? c.querySelector('.v').textContent : '', chips: [...document.querySelectorAll('.pchip')].map((x) => x.textContent.trim()), occ: [...document.querySelectorAll('.kpi')].find((x) => x.querySelector('.t').textContent.includes('occupation'))?.querySelector('.d').textContent }; });
 check(num(k2.loyers) === 1000, 'projet Riad supprimé : loyers (Total) = 1 000, ceux de Riad ne comptent plus', k2.loyers);
 check(!k2.chips.some((c) => c.includes('Riad')), 'projet Riad supprimé : plus proposé', k2.chips.join(' | '));
-check((k2.occ || '').replace(/\s/g, '').endsWith('/1'), 'projet Riad supprimé : son lot ne compte plus (1 lot)', k2.occ);
+check(/\/\s*1(?!\d)/.test(k2.occ || ''), 'projet Riad supprimé : son lot ne compte plus (1 lot)', k2.occ);
 await p2.goto(`${APP}/#/ops`); await p2.waitForTimeout(500);
 const opsText = await p2.innerText('.page');
 check(!/2\s?000/.test(opsText) && !opsText.includes('200,00'), 'projet Riad supprimé : ses opérations n’apparaissent plus dans Opérations', opsText.slice(0, 200).replace(/\n/g, ' '));
 const real2 = errs2.filter((e) => !/WebSocket|realtime|Failed to fetch/i.test(e));
 check(real2.length === 0, 'aucune erreur JS (projet supprimé)', real2.join(' | '));
 await p2.screenshot({ path: '/tmp/immo-projet-supprime.png' });
-await b.close();
+await b.close(); srv.close();
 console.log(fail ? `\n${fail} échec(s)` : '\nTout est OK');
 process.exit(fail ? 1 : 0);

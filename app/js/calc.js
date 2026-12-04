@@ -1,5 +1,5 @@
 import { S, partOf } from './state.js';
-import { allowsActivity, isPro } from './edition.js';
+import { allowsActivity } from './edition.js';
 import { addMonths, monthsBetween, sum } from './util.js';
 import * as core from './core.js';
 
@@ -8,15 +8,13 @@ export const inRange = (date, p) => { const m = date.slice(0, 7); return m >= p.
 export const weight = (t) => (t.activite !== 'Immobilier' ? 1 : S.route === 'immo' && S.immoView === 'full' ? 1 : partOf(t.projetId));
 export const eurOf = (t) => t.montantEur * weight(t);
 
-// Règle « Tout » : Perso + Immobilier se cumulent ; l'Entreprise n'est JAMAIS ajoutée (une facture devient un salaire dans le Perso :
-// la sommer ferait un doublon). `entreprise: true` pour inclure quand même ses opérations (ex. liste des opérations).
+// Règle « Tout » : Perso + Immobilier (ma part) se cumulent.
 // real = true : seulement les vrais chiffres (opérations datées jusqu'à aujourd'hui) ; les opérations futures n'entrent que dans la provision
-export function txs({ period = S.period, activity = S.activity, entreprise, real = false } = {}) {
+export function txs({ period = S.period, activity = S.activity, real = false } = {}) {
   if (activity === 'Bourse') activity = 'Tout';      // la bourse n'est pas une activité d'opérations (portefeuille à part)
-  if (entreprise == null) entreprise = activity !== 'Tout';
-  return S.data.tx.filter((t) => inRange(t.date, period) && (!real || t.date <= S.today) && allowsActivity(t.activite) && (activity === 'Tout' ? (entreprise || isPro || t.activite !== 'Entreprise') : t.activite === activity));
+  return S.data.tx.filter((t) => inRange(t.date, period) && (!real || t.date <= S.today) && allowsActivity(t.activite) && (activity === 'Tout' || t.activite === activity));
 }
-export const summable = (t, activity = S.activity) => activity !== 'Tout' || t.activite !== 'Entreprise';
+export const summable = () => true;   // (reste exporté pour les listes) : plus d'activité exclue du cumul
 export function groupOf(t) { const c = S.catMap[`${t.activite}|${t.sens}|${t.categorie}`]; return c ? c.groupe : 'Autres'; }
 export function iconOf(t) { const c = S.catMap[`${t.activite}|${t.sens}|${t.categorie}`]; return c ? c.icone : '•'; }
 

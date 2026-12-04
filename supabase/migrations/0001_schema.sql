@@ -189,7 +189,7 @@ create table if not exists public.rappels (
 
 -- ---------- Index, unicité anti-doublons ----------
 create unique index if not exists tx_ref_uq on public.tx (user_id, ref) where ref <> '' and deleted_at is null;
-create unique index if not exists categories_key_uq on public.categories (user_id, activite, sens, categorie);
+create unique index if not exists categories_key_uq on public.categories (user_id, activite, sens, categorie) where deleted_at is null;   -- (partiel depuis 0013 : une catégorie supprimée ne bloque plus son libellé)
 create unique index if not exists params_key_uq on public.params (user_id, cle);
 -- (index de numérotation des factures : défini dans 0007, une séquence par entreprise)
 create unique index if not exists lots_nom_uq on public.lots (user_id, nom) where deleted_at is null;

@@ -12,7 +12,7 @@ import { txAvatar, amountEl, delta, goalBar } from './common.js';
 import { netWorthParts, ensureQuotes, comptesAt, valueAt, portfolioNow } from '../market.js';
 import { sumTx, monthlySeries, lastMonths, averages, monthOf } from '../home-calc.js';
 import { openDetail, compareBase } from './detail.js';
-import { computeAlerts, badge as dashBadge } from './dashboard.js';
+import { computeAlerts, badge as dashBadge } from './cards.js';
 
 export const advLabel = () => '';
 export const badge = () => dashBadge();

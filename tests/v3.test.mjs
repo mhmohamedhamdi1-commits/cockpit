@@ -1,4 +1,4 @@
-// Tests de la migration 0007 (v3) : devises, Entreprise, lots, import de relevés, objectifs, impôt, déclarations.
+// Tests des migrations v3 + 0012 (deux applications) : devises, lots, import de relevés, activités supprimées (Entreprise / Freelance).
 // Lancement : node --test tests/
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ async function rejects(p, code) {
   assert.fail(`aurait dû échouer (${code})`);
 }
 const uuid = () => crypto.randomUUID();
-const files = ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql'];
+const files = ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql'];
 
 before(async () => {
   db = new PGlite();
@@ -66,26 +66,6 @@ test('devise sans taux connu : refus clair', async () => {
   await db.exec('reset role'); await db.exec(`insert into fx_rates (date, pair, rate, source) values ('2026-11-26', 'CHF/EUR', 1.07, 't')`); await as(A);
 });
 
-test('« Freelance » accepté et converti en « Entreprise » (anciens appareils, sauvegardes, Excel)', async () => {
-  await as(A);
-  await ops([{ e: 'tx', item: { date: '2026-11-26', activite: 'Freelance', sens: 'Revenu', categorie: 'Prestations', montant: 500, libelle: 'ancien client' } },
-    { e: 'recurring', item: { libelle: 'Logiciel', activite: 'Freelance', sens: 'Dépense', categorie: 'Logiciels & abonnements', montant: 10, jour: 5 } }]);
-  assert.equal((await q(`select activite from tx where libelle = 'ancien client'`))[0].activite, 'Entreprise');
-  assert.equal((await q(`select activite from recurring where libelle = 'Logiciel'`))[0].activite, 'Entreprise');
-  const cats = await q(`select count(*)::int n from categories where activite = 'Freelance'`);
-  assert.equal(cats[0].n, 0);
-  assert.ok((await q(`select count(*)::int n from categories where activite = 'Entreprise'`))[0].n >= 15);
-  // restauration d'un ancien export contenant « Freelance »
-  await db.exec('reset role');
-  const exp = (await q(`select public.ck_export('${A}') e`))[0].e;
-  await as(A);
-  exp.tx = exp.tx.map((t) => (t.libelle === 'ancien client' ? { ...t, activite: 'Freelance' } : t));
-  exp.categories = exp.categories.map((c) => (c.activite === 'Entreprise' ? { ...c, activite: 'Freelance' } : c));
-  await q('select public.restore_all($1::jsonb, $2)', [JSON.stringify(exp), 'test']);
-  assert.equal((await q(`select activite from tx where libelle = 'ancien client'`))[0].activite, 'Entreprise');
-  assert.equal((await q(`select count(*)::int n from categories where activite = 'Freelance' and deleted_at is null`))[0].n, 0);
-});
-
 test('lots : code incrémental par projet, code saisi respecté', async () => {
   await as(A);
   const p1 = uuid(), p2 = uuid();
@@ -97,27 +77,6 @@ test('lots : code incrémental par projet, code saisi respecté', async () => {
   await ops([{ e: 'lot', item: { nom: 'Autre immeuble', projet_id: p2 } }]);
   const codes = Object.fromEntries((await q('select nom, code from lots')).map((r) => [r.nom, r.code]));
   assert.deepEqual([codes['RDC'], codes['Étage 1'], codes['Étage 2'], codes['Spécial'], codes['Suite'], codes['Autre immeuble']], ['00', '01', '02', '41', '42', '00']);
-});
-
-test('entreprise = projet : méta, clients, factures et opérations rattachés, numérotation par entreprise', async () => {
-  await as(A);
-  const e1 = uuid(), e2 = uuid();
-  await ops([{ e: 'projet', item: { id: e1, nom: 'Ma micro', type: 'Entreprise', part: 1, devise: 'EUR', meta: { forme: 'micro_bnc', date_debut: '2027-01-01' } } },
-    { e: 'projet', item: { id: e2, nom: 'Ma SASU', type: 'Entreprise', part: 0.5, devise: 'usd', meta: { forme: 'sasu' } } }]);
-  const [p] = await q('select meta, part, devise from projets where id = $1', [e2]);
-  assert.deepEqual(p.meta, { forme: 'sasu' }); assert.equal(Number(p.part), 0.5); assert.equal(p.devise, 'USD');
-  await rejects(ops([{ e: 'projet', item: { nom: 'X', type: 'Autre' } }]), 'CK422');
-  await ops([{ e: 'client', item: { nom: 'Client A', tjm: 500, projet_id: e1 } }, { e: 'client', item: { nom: 'Client B', tjm: 600, projet_id: e2 } }]);
-  await ops([{ e: 'invoice', item: { client: 'Client A', periode: '2027-01', jours: 10, tjm: 500, tva: 0, projet_id: e1 } },
-    { e: 'invoice', item: { client: 'Client B', periode: '2027-01', jours: 5, tjm: 600, tva: 0.2, projet_id: e2 } },
-    { e: 'invoice', item: { client: 'Client A', periode: '2027-02', jours: 20, tjm: 500, tva: 0, projet_id: e1 } }]);
-  const nums = (await q(`select numero, projet_id, ht from invoices order by numero, (projet_id = '${e1}') desc`)).map((r) => `${r.numero}:${r.projet_id === e1 ? 1 : 2}`);
-  assert.deepEqual(nums, ['F-2027-001:1', 'F-2027-001:2', 'F-2027-002:1'], 'une séquence par entreprise');
-  await ops([{ e: 'tx', item: { date: '2027-02-10', activite: 'Entreprise', sens: 'Revenu', categorie: 'Prestations', montant: 5000, projet_id: e1 } },
-    { e: 'tx', item: { date: '2027-02-10', activite: 'Perso', sens: 'Revenu', categorie: 'Salaire & primes', montant: 1, projet_id: e1 } }]);
-  assert.equal((await q(`select projet_id from tx where montant = 5000`))[0].projet_id, e1, 'une opération Entreprise garde son projet');
-  assert.equal((await q(`select projet_id from tx where activite = 'Perso' and montant = 1`))[0].projet_id, null, 'une opération Perso n\'a pas de projet');
-  await rejects(ops([{ e: 'client', item: { nom: 'Pirate', projet_id: uuid() } }]), 'CK422');
 });
 
 test('import de relevé : lignes en attente, validation atomique, doublons refusés', async () => {
@@ -142,43 +101,45 @@ test('import de relevé : lignes en attente, validation atomique, doublons refus
   assert.equal((await q('select count(*)::int n from import_lignes'))[0].n, 0, 'privé');
 });
 
-test('objectifs, impôt, déclarations : contrôles et unicité', async () => {
+test('activités supprimées : Entreprise et Freelance refusées ; un ancien export qui en contient est restauré sans ces lignes', async () => {
   await as(A);
-  await ops([{ e: 'objectif', item: { nom: 'Apport appartement', type: 'Patrimoine', cible: 50000, mensuel: 500, rendement: 0.03, echeance: '2030-01-01' } }]);
-  await rejects(ops([{ e: 'objectif', item: { nom: 'Rien', cible: 0 } }]), 'CK422');
-  await ops([{ e: 'fiscal', item: { annee: 2026, data: { situation: 'celibataire', enfants: 0 } } }]);
-  await rejects(ops([{ e: 'fiscal', item: { annee: 2026, data: {} } }]), '23505');
-  await rejects(ops([{ e: 'fiscal', item: { annee: 1999, data: {} } }]), 'CK422');
-  const [f] = await q('select data from fiscal where annee = 2026');
-  assert.equal(f.data.situation, 'celibataire');
-  const e1 = (await q(`select id from projets where nom = 'Ma micro'`))[0].id;
-  await ops([{ e: 'declaration', item: { projet_id: e1, code: 'urssaf', periode: '2027-01', statut: 'paye', date: '2027-02-28', montant: 1200 } }]);
-  await rejects(ops([{ e: 'declaration', item: { projet_id: e1, code: 'urssaf', periode: '2027-01', statut: 'fait' } }]), '23505');
-  await as(B);
-  assert.equal((await q('select count(*)::int n from objectifs'))[0].n + (await q('select count(*)::int n from fiscal'))[0].n + (await q('select count(*)::int n from declarations'))[0].n, 0, 'privé');
-  assert.ok((await q('select count(*)::int n from bareme_fiscal'))[0].n >= 0, 'barèmes lisibles par tous les comptes connectés');
+  await rejects(ops([{ e: 'tx', item: { date: '2026-11-26', activite: 'Entreprise', sens: 'Revenu', categorie: 'Prestations', montant: 500 } }]), 'CK422');
+  await rejects(ops([{ e: 'tx', item: { date: '2026-11-26', activite: 'Freelance', sens: 'Revenu', categorie: 'Prestations', montant: 500 } }]), 'CK422');
+  await rejects(ops([{ e: 'projet', item: { nom: 'Ma société', type: 'Entreprise', part: 1, devise: 'EUR' } }]), 'CK422');
+  await ops([{ e: 'tx', item: { date: '2026-11-27', activite: 'Perso', sens: 'Dépense', categorie: 'Courses', montant: 12, libelle: 'garde-moi' } }]);
   await db.exec('reset role');
-  const [{ e }] = await q(`select public.ck_export('${A}') as e`);
-  for (const k of ['import_lignes', 'objectifs', 'fiscal', 'declarations']) assert.ok(Array.isArray(e[k]), `export ${k}`);
+  const exp = (await q(`select public.ck_export('${A}') e`))[0].e;
+  assert.ok(!('clients' in exp) && !('invoices' in exp) && !('objectifs' in exp) && !('fiscal' in exp) && !('declarations' in exp), 'l\'export ne contient plus les tables supprimées');
+  // ancien export : opération Entreprise + facture + catégorie Entreprise + projet Entreprise
+  exp.tx.push({ date: '2026-05-01', activite: 'Entreprise', sens: 'Revenu', categorie: 'Prestations', montant: 900, montant_eur: 900, devise: 'EUR', taux: 1, nature: 'Courant', periode: '2026-05', libelle: 'ancienne facture' });
+  exp.categories.push({ activite: 'Entreprise', sens: 'Revenu', categorie: 'Prestations', groupe: 'Revenus', nature: 'Courant', icone: '🧾' });
+  exp.projets = [...(exp.projets || []), { nom: 'Ancienne société', type: 'Entreprise', part: 1, devise: 'EUR', meta: {} }];
+  exp.invoices = [{ numero: 'F-2026-001', client: 'X', periode: '2026-05', ht: 100, ttc: 120 }];
+  await as(A);
+  await q('select public.restore_all($1::jsonb, $2)', [JSON.stringify(exp), 'test']);
+  assert.equal((await q(`select count(*)::int n from tx where libelle = 'garde-moi' and deleted_at is null`))[0].n, 1);
+  assert.equal((await q(`select count(*)::int n from tx where activite in ('Entreprise', 'Freelance')`))[0].n, 0);
+  assert.equal((await q(`select count(*)::int n from categories where activite in ('Entreprise', 'Freelance') and deleted_at is null`))[0].n, 0);
+  assert.equal((await q(`select count(*)::int n from projets where type = 'Entreprise'`))[0].n, 0);
 });
 
-test('migration v3 rejouable : renomme, crée l\'entreprise de reprise une seule fois', async () => {
+test('tables des modules supprimés : absentes ; un nouveau compte n\'a aucune catégorie Entreprise ni paramètre entreprise', async () => {
   await db.exec('reset role');
-  const C = uuid();
+  for (const t of ['clients', 'invoices', 'objectifs', 'fiscal', 'bareme_fiscal', 'declarations', 'actus', 'marches', 'reco_cache', 'ia_config']) {
+    assert.equal((await q(`select to_regclass('public.${t}') r`))[0].r, null, `table ${t} supprimée`);
+  }
+  const C = '55555555-5555-4555-8555-555555555555';
   await db.exec(`insert into auth.users values ('${C}')`);
-  // état « avant v3 » : une opération Freelance, un client, une facture sans entreprise
-  await db.exec(`alter table public.tx drop constraint tx_activite_check`);
-  await db.exec(`insert into public.tx (user_id, date, activite, sens, categorie, montant, montant_eur) values ('${C}', '2026-05-01', 'Freelance', 'Revenu', 'Prestations', 100, 100)`);
-  await db.exec(`insert into public.clients (user_id, nom, tjm) values ('${C}', 'Client A', 500)`);
-  await db.exec(`insert into public.invoices (user_id, numero, client, periode, jours, tjm, ht, ttc) values ('${C}', 'F-2027-001', 'Client A', '2027-01', 10, 500, 5000, 5000)`);
-  await db.exec(`update public.params set valeur = '2027-01-01' where user_id = '${C}' and cle = 'micro_debut'`);
-  await db.exec(`delete from public.params where user_id = '${C}' and cle = 'migr_v3_entreprise'`);
-  await db.exec(mig('0007_v3.sql'));
-  await db.exec(mig('0007_v3.sql'));
-  const projets = await q(`select id, nom, meta from projets where user_id = '${C}' and type = 'Entreprise'`);
-  assert.equal(projets.length, 1);
-  assert.equal(projets[0].meta.forme, 'micro_bnc'); assert.equal(projets[0].meta.date_debut, '2027-01-01');
-  assert.equal((await q(`select activite, projet_id from tx where user_id = '${C}'`))[0].activite, 'Entreprise');
-  assert.equal((await q(`select projet_id from clients where user_id = '${C}'`))[0].projet_id, projets[0].id);
-  assert.equal((await q(`select projet_id from invoices where user_id = '${C}'`))[0].projet_id, projets[0].id);
+  assert.equal((await q(`select count(*)::int n from categories where user_id = '${C}' and activite = 'Entreprise'`))[0].n, 0);
+  assert.ok((await q(`select count(*)::int n from categories where user_id = '${C}' and activite in ('Perso', 'Immobilier')`))[0].n > 40);
+  assert.equal((await q(`select count(*)::int n from params where user_id = '${C}' and cle in ('micro_debut', 'seuil_tva', 'taux_cotis', 'notif_factures', 'notif_actus')`))[0].n, 0);
+});
+
+test('0012 rejouable : rejouer les migrations puis 0012 laisse la base propre et intacte', async () => {
+  await db.exec('reset role');
+  const before = (await q(`select (select count(*) from tx where deleted_at is null)::int tx, (select count(*) from categories where deleted_at is null)::int cat`))[0];
+  for (const f of files) await db.exec(mig(f));
+  const after = (await q(`select (select count(*) from tx where deleted_at is null)::int tx, (select count(*) from categories where deleted_at is null)::int cat, (select count(*) from tx where activite = 'Entreprise')::int ent, to_regclass('public.invoices') inv`))[0];
+  assert.equal(after.tx, before.tx); assert.equal(after.cat, before.cat);
+  assert.equal(after.ent, 0); assert.equal(after.inv, null);
 });

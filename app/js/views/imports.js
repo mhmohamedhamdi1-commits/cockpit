@@ -3,7 +3,7 @@
 // Le fichier est lu localement dans le navigateur ; seules les lignes en attente puis validées sont enregistrées.
 import { h, icon, num2, fmtDate, norm, clear, curSym, CUR_CODES } from '../util.js';
 import { isPerso } from '../edition.js';
-import { S, ops, upsert, del, emit, entreprises, immoProjets, isMine, catsFor } from '../state.js';
+import { S, ops, upsert, del, emit, immoProjets, isMine, catsFor } from '../state.js';
 import { modal, segmented, field, select, confirmBox, toast, empty, pill } from '../ui.js';
 import { openTxForm } from '../txform.js';
 import { loadXLSX } from '../data.js';
@@ -14,7 +14,7 @@ export function meta() { return { title: isPerso ? 'Importer un relevé' : 'Opé
 const lignes = () => S.data.import_lignes || [];
 export function badge() { try { return lignes().filter((l) => l.statut === 'attente').length; } catch { return 0; } }
 
-const ACTS = ['Perso', 'Entreprise', 'Immobilier'];
+const ACTS = ['Perso', 'Immobilier'];
 const PREF = 'cockpit.imports.v1';
 const loadPref = () => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch { return {}; } };
 const savePref = (o) => { try { localStorage.setItem(PREF, JSON.stringify({ ...loadPref(), ...o })); } catch { /* ignore */ } };
@@ -32,7 +32,7 @@ const eff = (l) => (U.edits.has(l.id) ? { ...l, ...U.edits.get(l.id) } : l);
 const sensOf = (l) => (l.montant > 0 ? 'Revenu' : 'Dépense');
 const catsOf = (act, sens) => catsFor(act, sens);
 
-const projetOptions = (act) => (act === 'Entreprise' ? entreprises() : act === 'Immobilier' ? immoProjets().filter(isMine) : []);
+const projetOptions = (act) => (act === 'Immobilier' ? immoProjets().filter(isMine) : []);
 const defaultProjet = (act) => { const l = projetOptions(act); return l.length ? l[0].id : ''; };
 
 // ---------- modifications d'une ligne en attente (enregistrées en arrière-plan, par lots) ----------
@@ -72,8 +72,6 @@ async function onFile(file) {
       im.rawFile = { u8, name: file.name };
       im.parsed = res;
       if (res.holder && !im.ownName.trim()) im.ownName = res.holder.toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase());   // titulaire lu sur le PDF : repère les virements entre ses propres comptes
-      // un relevé Revolut Business concerne en général l'entreprise
-      if (res.format.includes('business') && !im.touchedAct && entreprises().length) { im.activite = 'Entreprise'; im.projetId = defaultProjet('Entreprise'); }
       if (res.accounts && res.accounts.length === 1 && (!im.compte || im.compte === 'Mon compte' || im.compte === 'Revolut')) im.compte = `Revolut ${res.accounts[0]}`;
     }
   } catch (e) { im.error = `Lecture impossible : ${e.message || e}. Essaie d’exporter le relevé en CSV ou Excel depuis le site de ta banque.`; }
@@ -238,10 +236,9 @@ function importCard() {
     clear(projWrap);
     const list = projetOptions(im.activite);
     if (!list.length) return;
-    const ps = select([...(list.length > 1 || im.activite === 'Immobilier' ? [{ value: '', label: '— Aucun —' }] : []), ...list.map((p) => ({ value: p.id, label: p.nom }))], im.projetId || (list.length === 1 || im.activite === 'Entreprise' ? list[0].id : ''));
-    if (!im.projetId && im.activite === 'Entreprise') im.projetId = ps.value;
+    const ps = select([...(list.length > 1 || im.activite === 'Immobilier' ? [{ value: '', label: '— Aucun —' }] : []), ...list.map((p) => ({ value: p.id, label: p.nom }))], im.projetId || (list.length === 1 ? list[0].id : ''));
     ps.addEventListener('change', () => { im.projetId = ps.value; });
-    projWrap.append(field(im.activite === 'Entreprise' ? 'Entreprise' : 'Projet immobilier', ps));
+    projWrap.append(field('Projet immobilier', ps));
   };
   act.addEventListener('change', () => { im.activite = act.value; im.touchedAct = true; im.projetId = defaultProjet(im.activite); drawProj(); if (im.parsed) emit(); });
   drawProj();

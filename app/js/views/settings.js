@@ -1,5 +1,5 @@
 import { h, icon, eur, clear, pct, CURRENCIES } from '../util.js';
-import { notifVisible, isPerso, isFull, ED } from '../edition.js';
+import { notifVisible, isPerso } from '../edition.js';
 import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit, isSimple } from '../state.js';
 import { modal, field, select, confirmBox, segmented, toast, empty } from '../ui.js';
 import { appearanceBlock } from '../theme.js';
@@ -12,7 +12,6 @@ import { openLot } from './immo.js';
 import { LANGS, setLang } from '../i18n.js';
 import { isMine } from '../state.js';
 import { securityCard } from './security-settings.js';
-import { newsSettingsCard } from './news-settings.js';
 
 export function advLabel() { return 'les réglages avancés (données, actualités, paramètres, catégories)'; }
 export function meta() { return { title: 'Paramètres', sub: 'Compte, notifications, données, taux et catégories', period: false, immoToggle: false }; }
@@ -32,7 +31,7 @@ function paramInput(label, key, { pctMode = false, step = 'any', hint, type = 'n
 
 function openCategory(c = {}) {
   const editing = !!c.categorie;
-  const act = select(['Perso', 'Entreprise', 'Immobilier'], c.activite || 'Perso', editing ? { disabled: true } : {});
+  const act = select(['Perso', 'Immobilier'], c.activite || 'Perso', editing ? { disabled: true } : {});
   const sens = select(['Dépense', 'Revenu'], c.sens || 'Dépense', editing ? { disabled: true } : {});
   const nom = h('input', { type: 'text', value: c.categorie || '', disabled: editing });
   const grp = h('input', { type: 'text', value: c.groupe || '', list: 'grp-list', placeholder: 'ex. Logement, Charges…' });
@@ -66,13 +65,10 @@ export function render() {
       h('button', { class: 'btn', onClick: async () => { if (await confirmBox('Recalculer chaque opération et relevé en MAD avec le taux réel du jour où elle a eu lieu (disponible depuis mars 2024 ; avant, le taux actuel est utilisé) ? Chaque montant modifié reste annulable dans l’historique.', { ok: 'Recalculer' })) await ops([action('recompute_rates', { mode: 'historique' })], 'Historique MAD recalculé aux taux réels'); } }, icon('repeat', 16), 'Taux réel à la date de chaque opération'),
       h('button', { class: 'btn ghost', onClick: async () => { if (await confirmBox(`Recalculer toutes les opérations et soldes en MAD avec le taux actuel (1 MAD = ${S.P.taux.toFixed(4).replace('.', ',')} €) ?`, { ok: 'Recalculer' })) await ops([action('recompute_rates')], 'Historique MAD recalculé'); } }, 'Appliquer le taux actuel partout'),
       h('span', { class: 'note', style: { alignSelf: 'center' } }, 'Les nouvelles opérations en MAD prennent automatiquement le taux réel de leur date.')));
-  const fisc = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Entreprise — seuils et taux'), h('span', { class: 'sub' }, 'à vérifier chaque année')),
-    h('div', { class: 'grid3' }, paramInput('Début de la micro-entreprise', 'micro_debut', { type: 'date', hint: 'Les CA avant cette date ne comptent pas ; le 1er exercice est proratisé' }), paramInput('Plafond micro-BNC (€ HT)', 'seuil_micro', { step: 100 }), paramInput('Franchise TVA (€ HT)', 'seuil_tva', { step: 100 }), paramInput('Seuil majoré TVA (€ HT)', 'seuil_tva_maj', { step: 100 }),
-      paramInput('Cotisations sociales (%)', 'taux_cotis', { pctMode: true, step: 0.1 }), paramInput('Formation professionnelle (%)', 'taux_cfp', { pctMode: true, step: 0.05 }), paramInput('Provision conseillée (%)', 'taux_provision', { pctMode: true, step: 1, hint: 'Cotisations + impôt : estimation à valider avec un expert-comptable' })));
 
   // catégories
   const groups = [];
-  for (const act of ['Perso', 'Entreprise', 'Immobilier']) for (const sens of ['Dépense', 'Revenu']) {
+  for (const act of ['Perso', 'Immobilier']) for (const sens of ['Dépense', 'Revenu']) {
     const cs = S.data.categories.filter((c) => c.activite === act && c.sens === sens);
     if (cs.length) groups.push([act, sens, cs]);
   }
@@ -90,9 +86,9 @@ export function render() {
   const appearance = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Apparence'), h('span', { class: 'sub' }, 'mode et thème de couleur, propres à cet appareil')), appearanceBlock());
   if (isSimple()) {
     const adv = (el) => { if (el) el.classList.add('adv'); return el; };
-    return [isPerso || isFull ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), isPerso ? null : adv(newsSettingsCard()), adv(general), adv(fisc), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
+    return [isPerso ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), adv(general), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
   }
-  return [isPerso || isFull ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), isPerso ? null : newsSettingsCard(), general, fisc, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
+  return [isPerso ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), general, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
 }
 
 // ---------- Compte et sécurité ----------
@@ -139,10 +135,10 @@ function openPassword() {
 
 // ---------- Notifications ----------
 const NOTIFS = [
-  ['factures', 'Factures en retard / à envoyer'], ['jours', 'Jours travaillés en fin de mois (17 h)'], ['loyers', 'Loyers en retard / à encaisser'],
+  ['loyers', 'Loyers en retard / à encaisser'],
   ['budget', 'Budget du mois : prévenu à 80 % puis à 100 %'], ['projection', 'Cashflow prévu : prévenu si tes dépenses à venir passent sous ta cible'], ['saisie', 'Rappel de saisie (20 h)'], ['recurrents', 'Opérations récurrentes à générer'], ['releve', 'Relevé de soldes de fin de mois'],
-  ['echeances', 'Échéances (URSSAF, impôts, CFE…)'], ['provision', 'Montant à mettre de côté après une facture payée'],
-  ['elec', 'Facture d’électricité de l’immeuble (du 1er au 3 du mois)'], ['imports', 'Opérations importées à valider (lundi)'], ['declarations', 'Échéances de déclaration des entreprises'], ['actus', 'Briefing du matin (politique, sport, finance…)'],
+  ['echeances', 'Échéances (impôts, taxe foncière, assurances…)'],
+  ['elec', 'Facture d’électricité de l’immeuble (du 1er au 3 du mois)'], ['imports', 'Opérations importées à valider (lundi)'],
 ];
 function notifCard() {
   const P = Object.fromEntries(S.data.params.map((p) => [p.cle, p.valeur]));

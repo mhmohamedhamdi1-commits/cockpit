@@ -1,7 +1,6 @@
 // Calculs purs (sans DOM, sans état global) : partagés par l'application et par la fonction
 // serveur de notifications. ctx = { data, today, P, catMap, lots, immoView }.
 import { addMonths, monthEnd, monthStart, monthLong, monthLabel, daysBetween, fmtDate, mad, eur } from './util.js';
-import { entrepriseAlerts, entrepriseHealth } from './entreprise.js';   // module Entreprise (pur) : alertes de plafonds / échéances, santé
 
 export function buildIndex(data) {
   const P = {}; for (const p of data.params) P[p.cle] = p.valeur;
@@ -267,11 +266,6 @@ export function computeAlerts(ctx) {
   }
   if (lateN) out.push({ id: 'loyers_retard', kind: 'bad', ic: 'alert', title: `${lateN} loyer${lateN > 1 ? 's' : ''} en retard`, sub: `${mad(lateAmt)} à récupérer sur les 3 derniers mois`, detail: lateList.slice(0, 4).join(', '), go: '#/immo', label: 'Voir' });
   if (dueN) out.push({ id: 'loyers_mois', kind: 'warn', ic: 'building', title: `${dueN} loyer${dueN > 1 ? 's' : ''} à encaisser en ${monthLong(cur).split(' ')[0]}`, sub: `${mad(dueAmt)} attendus ce mois-ci`, go: '#/immo', label: 'Encaisser' });
-  const toSend = d.invoices.filter((i) => i.statut === 'Planifiée' && i.periode <= cur);
-  if (toSend.length) out.push({ id: 'factures_envoyer', kind: 'warn', ic: 'send', title: `${toSend.length} facture${toSend.length > 1 ? 's' : ''} à envoyer`, sub: toSend.slice(0, 3).map((i) => `${i.client.split(' ')[0]} ${monthLabel(i.periode)}`).join(' · '), go: '#/entreprise', label: 'Voir' });
-  const unpaid = d.invoices.filter((i) => i.statut === 'Envoyée' && i.emission && daysBetween(i.emission, ctx.today) > 30);
-  if (unpaid.length) out.push({ id: 'factures_retard', kind: 'bad', ic: 'alert', title: `${unpaid.length} facture${unpaid.length > 1 ? 's' : ''} impayée${unpaid.length > 1 ? 's' : ''} depuis +30 j`, sub: unpaid.slice(0, 3).map((i) => `${i.numero} · ${i.client.split(' ')[0]}`).join(' · '), go: '#/entreprise', label: 'Relancer' });
-  out.push(...entrepriseAlerts(ctx));   // plafonds, TVA, démarrage, jours travaillés, échéances de déclaration (par entreprise)
   for (const m of [cur, ...(+ctx.today.slice(8, 10) >= 25 ? [addMonths(cur, 1)] : [])]) {
     const miss = missingRecurring(ctx, m);
     if (miss.length) out.push({ id: 'recurrents:' + m, kind: 'info', ic: 'repeat', title: `${miss.length} opération${miss.length > 1 ? 's' : ''} récurrente${miss.length > 1 ? 's' : ''} à générer`, sub: `pour ${monthLong(m)}`, action: { key: 'generate_recurring', month: m }, label: 'Générer' });
@@ -308,15 +302,8 @@ export function cashPosition(ctx, { partOf = () => 1, isMine = () => true } = {}
   const sign = (t) => (t.sens === 'Revenu' ? 1 : -1);
   const perso = { eur: 0, rev: 0, dep: 0, inv: 0, fin: 0, since: '' };
   const projets = new Map();
-  const ents = new Map();   // entreprises : suivies à part, JAMAIS additionnées au perso ni à l'immobilier (une facture devient un salaire dans le perso)
   for (const t of ctx.data.tx) {
-    if (t.activite === 'Entreprise') {
-      const k = t.projetId || '';
-      const e = ents.get(k) || { id: k, eur: 0 };
-      e.eur += t.montantEur * (t.sens === 'Revenu' ? 1 : -1);
-      ents.set(k, e);
-      continue;
-    }
+    if (t.activite === 'Entreprise') continue;   // activité supprimée de l'application : d'éventuelles lignes anciennes sont ignorées
     if (t.activite === 'Immobilier') {
       const k = t.projetId || '';
       const p = projets.get(k) || { id: k, mad: 0, eur: 0, rev: 0, dep: 0, inv: 0, fin: 0 };
@@ -343,25 +330,20 @@ export function cashPosition(ctx, { partOf = () => 1, isMine = () => true } = {}
   const lastDate = ctx.data.snapshots.reduce((m, s) => (s.date > m ? s.date : m), '');
   const releve = lastDate ? ctx.data.snapshots.filter((s) => s.date === lastDate) : [];
   const dispoAcc = new Set(ctx.data.accounts.filter((a) => a.dispo === 'Oui').map((a) => a.nom));
-  const entreprises = [...ents.values()].map((e) => {
-    const pr = (ctx.data.projets || []).find((x) => x.id === e.id);
-    const part = pr ? Number(pr.part) : 1;
-    return { ...e, nom: pr ? pr.nom : 'Entreprise (sans projet)', part, mineEur: e.eur * part };
-  }).sort((a, b) => a.nom.localeCompare(b.nom));
   return {
-    perso, projets: list, entreprises,
-    totalMineEur: perso.eur + list.reduce((s, p) => s + p.mineEur, 0),   // perso + immobilier ; les entreprises restent à part
+    perso, projets: list,
+    totalMineEur: perso.eur + list.reduce((s, p) => s + p.mineEur, 0),   // perso + immobilier
     releve: lastDate ? { date: lastDate, total: releve.reduce((s, x) => s + x.soldeEur, 0), dispo: releve.filter((x) => dispoAcc.has(x.compte)).reduce((s, x) => s + x.soldeEur, 0) } : null,
   };
 }
 
 // =====================================================================================
-// Santé financière : un score sur 100 par domaine (Perso, Immobilier, Entreprise, Bourse) puis global.
+// Santé financière : un score sur 100 par domaine (Perso, Immobilier, Bourse) puis global.
 //   chaque indicateur vaut 100 (vert), 60 (orange) ou 20 (rouge) ; le score d'un domaine = moyenne de ses indicateurs ;
 //   le score global (« Tout ») = moyenne des domaines ayant des données. Chaque indicateur non vert propose un conseil.
 // =====================================================================================
 const GRADE = { good: 100, warn: 60, bad: 20 };
-export const HEALTH_DOMAINS = ['Perso', 'Immobilier', 'Entreprise', 'Bourse'];
+export const HEALTH_DOMAINS = ['Perso', 'Immobilier', 'Bourse'];
 export const healthLabel = (score) => (score == null ? '—' : score >= 85 ? 'Excellente' : score >= 75 ? 'Bonne' : score >= 50 ? 'À surveiller' : 'Fragile');
 export const healthLevel = (score) => (score == null ? 'info' : score >= 75 ? 'good' : score >= 50 ? 'warn' : 'bad');
 export const HEALTH_BANDS = [['Excellente', '85 à 100', 'good'], ['Bonne', '75 à 84', 'good'], ['À surveiller', '50 à 74', 'warn'], ['Fragile', '0 à 49', 'bad']];
@@ -515,7 +497,6 @@ export function financialHealth(ctx, o = {}) {
   let monthlyRev = 0, monthlyDep = 0;
   if (want('Perso')) { const r = persoIndicators(ctx); built.push(['Perso', r.ind]); monthlyRev = r.monthlyRev; monthlyDep = r.monthlyDep; }
   if (want('Immobilier')) built.push(['Immobilier', immoIndicators(ctx, o)]);
-  if (want('Entreprise')) built.push(['Entreprise', (o.entreprise ? o.entreprise(ctx) : entrepriseHealth(ctx)).map((i) => ({ domain: 'Entreprise', ...i }))]);
   if (want('Bourse')) built.push(['Bourse', bourseIndicators(ctx, o)]);
   const domains = built.filter(([, l]) => l.length).map(([name, list]) => ({ name, indicators: list, score: avgGrade(list), level: healthLevel(avgGrade(list)), label: healthLabel(avgGrade(list)) }));
   const indicators = domains.flatMap((d) => d.indicators);

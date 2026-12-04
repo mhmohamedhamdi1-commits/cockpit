@@ -1,18 +1,20 @@
-// Parcours de recette automatisés (fausse API, aucune base réelle) : les retours de Alex, un par un.
+// Parcours de recette automatisés (fausse API, aucune base réelle) : les retours de Alex, un par un, sur Finance (perso) et Finance Immo.
 //   node tests/ui-flows.mjs      → affiche ✅ / ❌ par contrôle ; code de sortie 1 s'il y a un échec
 import { devices } from 'playwright';
 import { launch } from './browser.mjs';
 import { buildMockDb } from './mockdata.mjs';
 import { installMockApi, makeSession, buildDist, serveDist, sessionInit, initSession } from './mock-api.mjs';
 
-const DIST = process.env.DIST_DIR || '/tmp/dist-flows';
-buildDist(DIST);
-const srv = await serveDist(Number(process.env.PORT) || 8797, DIST);
+// Deux applications publiées : Finance (perso) et Finance Immo (immo), chacune construite et servie séparément
+buildDist('/tmp/dist-flows-perso', 'perso'); buildDist('/tmp/dist-flows-immo', 'immo');
+const SRV = { perso: await serveDist(8797, '/tmp/dist-flows-perso'), immo: await serveDist(8798, '/tmp/dist-flows-immo') };
+let srv = SRV.perso;
 const b = await launch();
 let fails = 0, n = 0;
 const ok = (cond, label, extra = '') => { n++; if (!cond) fails++; console.log(`${cond ? '✅' : '❌'} ${label}${!cond && extra ? ' — ' + extra : ''}`); };
 
 async function session(opts = {}, prefs = {}) {
+  srv = SRV[opts.edition || 'perso'];
   const ctx = await b.newContext(opts.device || { viewport: { width: 1440, height: 1000 } });
   const db = opts.db || buildMockDb();
   const api = await installMockApi(ctx, db);
@@ -27,9 +29,10 @@ const go = async (p, r, wait = 600) => { await p.goto(`${srv.url}/#/${r}`); awai
 const text = (p, sel) => p.$$eval(sel, (els) => els.map((e) => e.textContent)).catch(() => []);
 
 try {
-  // ---------- 2. carte agrandie : ni flou, ni voile orphelin après un rafraîchissement ----------
+  // ---------- Finance Immo : carte agrandie (ni flou, ni voile orphelin après un rafraîchissement) ----------
   {
-    const { ctx, p } = await session();
+    const { ctx, p } = await session({ edition: 'immo' }, { uiMode: 'complet' });
+    await go(p, 'loyers', 900);
     await p.click('.card .maxbtn >> nth=0'); await p.waitForTimeout(300);
     ok(await p.$('.card.maxed'), '2. carte agrandie');
     ok(await p.evaluate(() => getComputedStyle(document.body, '::after').content === 'none' || getComputedStyle(document.body, '::after').content === 'normal'), '2. aucun voile flou sur la page');
@@ -44,59 +47,48 @@ try {
     ok(await p.evaluate(() => !document.body.classList.contains('has-max') && !document.querySelector('.card.maxed')), '2. changer d\'écran referme la carte');
     ok(!p.errs.length, '2. aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
-  // ---------- 1 + 4. santé selon le filtre, score expliqué ----------
+  // ---------- Finance : cashflow, différence avec la banque, sans alerte ; ajustement = vraie opération ----------
   {
     const { ctx, p } = await session();
-    const sub = () => p.$eval('.card:has(h2:text("Santé financière")) > header .sub', (e) => e.textContent);
-    for (const [seg, word] of [['Perso', 'perso'], ['Immobilier', 'immobilier'], ['Entreprise', 'entreprise'], ['Bourse', 'bourse'], ['Tout', 'toutes']]) {
-      await p.click(`.top .seg button:has-text("${seg}")`); await p.waitForTimeout(400);
-      ok((await sub()).includes(word), `1. santé filtrée : ${seg}`, await sub());
-    }
-    await p.click('.top .seg button:has-text("Tout")'); await p.waitForTimeout(300);
-    const groups = await text(p, '.card:has(h2:text("Santé financière")) .hgrp');
-    ok(groups.length >= 2, '1. « Tout » regroupe les recommandations par domaine', groups.join('|'));
-    await p.click('button:has-text("Comprendre mon score")'); await p.waitForSelector('.modal');
-    const mt = await p.$eval('.modal', (e) => e.textContent);
-    ok(/Comment est calculé ton score de \d+ \/ 100/.test(mt) && mt.includes('vert') && mt.includes('Pour gagner des points'), '4. le score est expliqué (formule, indicateurs, gains)');
-    await p.keyboard.press('Escape');
-    await p.click('.top .seg button:has-text("Bourse")'); await p.waitForTimeout(500);
-    ok((await p.$$('.kpis .kpi')).length === 4 && (await p.$('.alloc')), '1. filtre Bourse : tableau de bord du portefeuille (KPI + répartition par secteur)');
-    ok((await text(p, '.legendv')).join('').includes('Technologie'), '13. répartition par secteur (Technologie)');
-    ok(!p.errs.length, '1. aucune erreur JS', p.errs.join('|')); await ctx.close();
-  }
-  // ---------- cashflow : différence avec la banque, sans alerte ; ajustement = vraie opération ----------
-  {
-    const { ctx, p } = await session();
-    const card = '.card:has(h2:text-is("Cashflow"))';
-    const t0 = await p.$eval(card, (e) => e.innerText);
-    ok(!(await p.$(card + ' .owe')) && !/Cohérent|Écart/.test(t0) && /différence avec ta banque/i.test(t0), 'cashflow : différence affichée, sans alerte ni verdict');
-    await p.click(card + ' button:has-text("d’ajustement")'); await p.waitForSelector('.modal');
-    await p.click('.modal button:has-text("Ajouter")'); await p.waitForTimeout(900);
-    const t1 = await p.$eval(card, (e) => e.innerText);
-    ok(t1.includes('aucune différence') && !(await p.$(card + ' button:has-text("d’ajustement")')), 'cashflow : après l’ajustement, plus de différence', t1.slice(0, 300));
+    await p.click('[data-kpi="cash"]'); await p.waitForSelector('.dt-body');
+    const t0 = await p.$eval('.dt-body', (e) => e.innerText);
+    ok(!/Cohérent|Écart/.test(t0) && /différence avec ta banque/i.test(t0), 'cashflow : différence affichée, sans alerte ni verdict');
+    await p.click('.dt-body button:has-text("d’ajustement")'); await p.waitForSelector('.modal:not(.sheet)');
+    await p.click('.modal:not(.sheet) button:has-text("Ajouter")'); await p.waitForTimeout(1200);
+    const t1 = await p.$eval('.dt-body', (e) => e.innerText).catch(() => '');
+    ok(!/d’ajustement de/.test(t1), 'cashflow : après l’ajustement, plus de bouton d’ajustement', t1.slice(0, 200));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     await p.goto(p.url().replace(/#.*$/, '') + '#/ops'); await p.waitForTimeout(700);
     ok((await p.$eval('.page', (e) => e.innerText)).includes('Ajustement'), 'l’ajustement est une vraie opération (visible dans Opérations)');
     ok(!p.errs.length, 'cashflow : aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
-  // ---------- 16. l'entreprise n'est pas additionnée ----------
+  // ---------- Finance : santé financière dans la fiche des moyennes, score expliqué ----------
+  {
+    const { ctx, p } = await session();
+    await p.click('[data-kpi="moy"]'); await p.waitForSelector('.dt-body'); await p.waitForTimeout(400);
+    const hb = await p.$eval('.dt-body', (e) => e.innerText);
+    ok(/Ma santé financière/.test(hb), '1. santé financière dans la fiche des moyennes');
+    await p.click('.dt-body button:has-text("Comprendre mon score")'); await p.waitForSelector('.modal:not(.sheet)');
+    const mt = await p.$eval('.modal:not(.sheet)', (e) => e.textContent);
+    ok(/Comment est calculé ton score de \d+ \/ 100/.test(mt) && mt.includes('vert') && mt.includes('Pour gagner des points'), '4. le score est expliqué (formule, indicateurs, gains)');
+    ok(!p.errs.length, '1. aucune erreur JS', p.errs.join('|')); await ctx.close();
+  }
+  // ---------- Finance : d'anciennes lignes « Entreprise » ne comptent jamais ----------
   {
     const db = buildMockDb();
     const base = db.tx.find((t) => t.activite === 'Perso');
-    db.tx.push({ ...base, id: crypto.randomUUID(), activite: 'Entreprise', projet_id: db.projets[1].id, sens: 'Revenu', categorie: 'Prestations', montant: 50000, montant_eur: 50000, nature: 'Courant', date: new Date().toISOString().slice(0, 7) + '-02', periode: new Date().toISOString().slice(0, 7), devise: 'EUR', taux: 1, libelle: 'Facture Client A', tiers: '' });
+    db.tx.push({ ...base, id: crypto.randomUUID(), activite: 'Entreprise', projet_id: null, sens: 'Revenu', categorie: 'Prestations', montant: 500000, montant_eur: 500000, nature: 'Courant', date: new Date().toISOString().slice(0, 10), periode: new Date().toISOString().slice(0, 7) });
     const { ctx, p } = await session({ db });
-    const kpiRev = async () => (await p.$$eval('.kpis .kpi .v', (e) => e.map((x) => x.textContent)))[0];
-    const withE = await kpiRev();
-    ok(!/1\d\d\s?\d{3}/.test(withE.replace(/\s/g, ' ')) && parseInt(withE.replace(/\D/g, ''), 10) < 100000, '16. « Tout » : les 50 000 € de l\'entreprise ne s\'ajoutent pas aux revenus', withE);
-    ok((await p.$eval('.card:has(h2:text("Trésorerie actuelle")) .cashlist', (e) => e.textContent)).includes('non cumulées'), '16. trésorerie : entreprises « non cumulées dans le total »');
-    ok((await p.$$eval('tr.apart', (e) => e.length)) >= 1, '16. résultat par activité : l\'entreprise est une ligne à part');
-    await p.click('.top .seg button:has-text("Entreprise")'); await p.waitForTimeout(400);
-    ok(parseInt((await kpiRev()).replace(/\D/g, ''), 10) >= 50000, '16. filtre Entreprise : l\'entreprise s\'affiche seule', await kpiRev());
+    const rev = (await p.$eval('[data-kpi="rev"] .kt-v', (e) => e.textContent)).replace(/\D/g, '');
+    ok(parseInt(rev || '0', 10) < 100000, '16. une ligne Entreprise résiduelle n\'est pas additionnée aux revenus', rev);
+    await go(p, 'ops', 500);
+    ok(!(await p.$eval('.page', (e) => e.innerText)).includes('Prestations'), '16. elle n\'apparaît pas dans Opérations');
     ok(!p.errs.length, '16. aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
-  // ---------- immobilier ----------
+  // ---------- Finance Immo ----------
   {
-    const { ctx, p, db } = await session();
-    await go(p, 'immo', 900);
+    const { ctx, p, db } = await session({ edition: 'immo' }, { uiMode: 'complet' });
+    await go(p, 'loyers', 900);
     const titles = await text(p, '.page > .card > header h2, .page > .row2 .card > header h2');
     const iGrid = titles.findIndex((t) => /Suivi des loyers/.test(t)), iLots = titles.findIndex((t) => /^Lots$/.test(t.trim()));
     ok(iLots > iGrid && iLots === titles.length - 1, '8. les lots sont en fin de page, plus au début', titles.join('|'));
@@ -140,15 +132,16 @@ try {
     ok(db.projets.find((x) => x.nom === 'Projet test').deleted_at, '7. projet supprimé après la double confirmation');
     ok(!p.errs.length, 'immobilier : aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
-  // ---------- 15. patrimoine, 18. devises, confidentialité ----------
+  // ---------- Finance : patrimoine, devises, confidentialité ----------
   {
     const { ctx, p } = await session();
     await go(p, 'wealth', 800);
-    ok((await p.$eval('.page', (e) => e.textContent)).includes('Portefeuille de bourse'), '15. la bourse est ajoutée automatiquement au patrimoine');
+    ok((await p.$eval('.page', (e) => e.textContent)).includes('Portefeuille de bourse') || (await p.$eval('.page', (e) => e.textContent)).includes('Ma bourse'), '15. la bourse est ajoutée automatiquement au patrimoine');
     ok((await p.$eval('.page', (e) => e.textContent)).includes('Répartition du patrimoine'), '20. répartition du patrimoine par classe d\'actifs');
     for (const [cur, sym] of [['USD', '$'], ['GBP', '£'], ['CHF', 'CHF']]) {
       await p.click('.acctbtn'); await p.waitForSelector('.acctmenu'); await p.selectOption('.acctmenu .prefsel[title="Devise d’affichage"]', cur); await p.mouse.click(5, 5); await p.waitForTimeout(500);
-      const t = await p.$eval('.kpis .kpi .v', (e) => e.textContent);
+      await go(p, 'dashboard', 500);
+      const t = await p.$eval('[data-kpi="pat"] .kt-v', (e) => e.textContent);
       ok(t.includes(sym), `18. devise d'affichage ${cur}`, t);
     }
     await p.click('.acctbtn'); await p.waitForSelector('.acctmenu'); await p.selectOption('.acctmenu .prefsel[title="Devise d’affichage"]', 'EUR'); await p.mouse.click(5, 5);
@@ -162,26 +155,13 @@ try {
     await p.keyboard.press('Escape');
     ok(!p.errs.length, 'patrimoine : aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
-  // ---------- 13. secteur d'un titre ; 20. objectifs ----------
-  {
-    const { ctx, p, db } = await session();
-    await go(p, 'bourse', 1500);
-    await p.click('.card:has(h2:text("Répartition")) button:has-text("Par secteur")'); await p.waitForTimeout(300);
-    ok((await text(p, '.card:has(h2:text("Répartition")) .legendv')).join('').includes('Technologie'), '13. bourse : répartition par secteur');
-    await go(p, 'goals', 800);
-    await p.click('button:has-text("Nouvel objectif")'); await p.waitForSelector('.modal');
-    await p.fill('.modal input[placeholder^="ex. Apport"]', 'Apport appartement'); await p.fill('.modal input[inputmode="decimal"] >> nth=0', '60000');
-    await p.click('.modal button:has-text("Enregistrer")'); await p.waitForTimeout(800);
-    ok(db.objectifs.length === 1 && (await p.$eval('.page', (e) => e.textContent)).includes('Apport appartement'), '20. objectif créé et affiché');
-    ok(!p.errs.length, 'objectifs : aucune erreur JS', p.errs.join('|')); await ctx.close();
-  }
-  // ---------- iPhone ----------
-  {
-    const { ctx, p } = await session({ device: devices['iPhone 14'] });
-    for (const r of ['dashboard', 'immo', 'wealth', 'goals']) { await go(p, r, 700); ok(!(await p.$('.page pre')), `iPhone : ${r} s'affiche`); }
-    ok(!p.errs.length, 'iPhone : aucune erreur JS', p.errs.join('|')); await ctx.close();
+  // ---------- iPhone : chaque édition ----------
+  for (const [edition, routes] of [['perso', ['dashboard', 'report', 'wealth', 'bourse']], ['immo', ['immo', 'loyers', 'report']]]) {
+    const { ctx, p } = await session({ device: devices['iPhone 14'], edition });
+    for (const r of routes) { await go(p, r, 700); ok(!(await p.$('.page pre')), `iPhone ${edition} : ${r} s'affiche`); }
+    ok(!p.errs.length, `iPhone ${edition} : aucune erreur JS`, p.errs.join('|')); await ctx.close();
   }
 } catch (e) { fails++; console.log('❌ ÉCHEC DU SCÉNARIO :', e.message.split('\n').slice(0, 3).join(' | ')); }
-await b.close(); srv.close();
+await b.close(); SRV.perso.close(); SRV.immo.close();
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

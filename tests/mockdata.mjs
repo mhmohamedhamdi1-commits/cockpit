@@ -8,7 +8,6 @@ import path from 'node:path';
 
 export const UID = '2b2c1079-0000-4000-8000-000000000001';
 export const PROJET_IMMO = 'dce766d6-a5f2-48ee-b919-6d283c0babbf';
-export const PROJET_ENT = '7a1e0000-0000-4000-8000-0000000000e1';
 const now = new Date().toISOString();
 let seq = 1;
 let rnd = 42;
@@ -26,24 +25,20 @@ const CATS = [
   ['Perso', 'Dépense', 'Télécoms & abonnements', 'Courant', ['📱|Mobile', '💻|Abonnements Numériques']], ['Perso', 'Dépense', 'Impôts & frais admin', 'Courant', ['🏛️|Impôts', '🏛️|Impôt sur le revenu', '🏦|Frais Bancaires']],
   ['Perso', 'Dépense', 'Investissements', 'Investissement', ['📈|La bourse']], ['Perso', 'Dépense', 'Autres', 'Courant', ['❓|Autres', '🔁|Virement émis']],
   ['Perso', 'Revenu', 'Revenus', 'Courant', ['💶|Salaire & primes', '📈|Revenu boursier', '🏢|Dividendes', '🔁|Virement reçu', '➕|Autres']],
-  ['Entreprise', 'Revenu', 'Revenus', 'Courant', ['🧾|Prestations']], ['Entreprise', 'Revenu', 'Financement', 'Financement', ['🧾|TVA collectée', '💰|Apport en compte courant']],
-  ['Entreprise', 'Dépense', 'Charges', 'Courant', ['🏛️|Cotisations URSSAF', '🏛️|CFE & taxes', '💻|Logiciels & abonnements', '📒|Comptable & banque', '🚆|Déplacements pro', '➖|Autres frais pro']],
-  ['Entreprise', 'Dépense', 'Financement', 'Financement', ['🧾|TVA reversée', '💸|Dividendes versés']],
   ['Immobilier', 'Revenu', 'Revenus', 'Courant', ['🏠|Loyer', '💡|Charges refacturées']], ['Immobilier', 'Revenu', 'Financement', 'Financement', ['💰|Apport en capital', '🤝|Prêt reçu', '🔑|Caution reçue']],
   ['Immobilier', 'Revenu', 'Investissement', 'Investissement', ['🔁|Remboursement travaux']],
   ['Immobilier', 'Dépense', 'Exploitation', 'Courant', ['💡|Eau & électricité', '🧹|Ménage', '🔧|Entretien & bricolage', '🧑‍💼|Agence & commissions', '🧾|Taxes', '🏦|Frais bancaires', '🚗|Déplacements', '📄|Administratif']],
   ['Immobilier', 'Dépense', 'Investissement', 'Investissement', ['🧱|Travaux', '🏢|Acquisition']],
   ['Immobilier', 'Dépense', 'Financement', 'Financement', ['🤝|Remboursement prêt', '🔑|Restitution caution', '💸|Distribution aux associés']],
 ];
-const PARAMS = { nom: 'Alex', taux_mad_eur: '0.0913', taux_auto: 'Oui', part_immo: '0.67', micro_debut: '2027-01-01', seuil_micro: '83600', seuil_tva: '37500', seuil_tva_maj: '41250', taux_cotis: '0.256', taux_cfp: '0.002', taux_provision: '0.4' };
+const PARAMS = { nom: 'Alex', taux_mad_eur: '0.0913', taux_auto: 'Oui', part_immo: '0.67' };
 
 export function buildMockDb({ withBackup = true } = {}) {
   seq = 1; rnd = 42;
   const db = {};
   const back = null;   // données entièrement fictives : on ne charge JAMAIS de sauvegarde réelle (withBackup est conservé pour compatibilité des appels)
   // ---- immobilier
-  db.projets = [row({ id: PROJET_IMMO, nom: 'Résidence Test', type: 'Immobilier', part: 0.67, devise: 'MAD', note: 'Immeuble — 8 appartements', meta: {} }),
-    row({ id: PROJET_ENT, nom: 'Micro-entreprise', type: 'Entreprise', part: 1, devise: 'EUR', note: '', meta: { forme: 'micro_bnc', date_debut: '2027-01-01' } })];
+  db.projets = [row({ id: PROJET_IMMO, nom: 'Résidence Test', type: 'Immobilier', part: 0.67, devise: 'MAD', note: 'Immeuble — 8 appartements', meta: {} })];
   if (back) {
     db.lots = back.lots.filter((l) => !l.deleted_at).map((l) => row({ ...l, id: l.id, projet_id: PROJET_IMMO }));
     db.tenants = back.tenants.filter((t) => !t.deleted_at).map((t) => row({ ...t, projet_id: PROJET_IMMO }));
@@ -51,7 +46,7 @@ export function buildMockDb({ withBackup = true } = {}) {
   } else {
     const names = ['00. RDC Appart', '11. 1er étage (Côté Rue)', '12. 1er étage (côté intérieur)', '21. 2eme étage (Côté Rue)', '22. 2eme étage (côté intérieur)', '31. 3eme étage (Côté Rue)', '32. 3eme étage (côté intérieur)', '41. 4eme étage'];
     db.lots = names.map((nom) => row({ code: nom.slice(0, 2), nom, loyer: 1900, projet_id: PROJET_IMMO }));
-    db.tenants = names.map((lot, i) => row({ lot, nom: `Locataire ${i + 1}`, loyer: 1900, charges: 150, entree: '2024-06-01', sortie: null, caution: 1900, contact: i % 2 ? '+212600000000' : '', metier: '', note: '', projet_id: PROJET_IMMO }));
+    db.tenants = names.map((lot, i) => row({ lot, nom: `Locataire ${i + 1}`, loyer: 1900, charges: 150, entree: '2024-06-01', sortie: null, caution: 1900, contact: '+2126000000' + String(10 + i), metier: '', note: '', projet_id: PROJET_IMMO }));
     db.tx = [];
     for (let m = '2024-06'; m <= ym(today); m = addM(m, 1)) {
       for (const [i, t] of db.tenants.entries()) {
@@ -79,10 +74,6 @@ export function buildMockDb({ withBackup = true } = {}) {
     if (m.endsWith('-12') || m.endsWith('-07')) add({ date: `${m}-20`, sens: 'Dépense', categorie: 'Voyages', libelle: 'Billets', montant: 420 });
     if (+m.slice(5) % 3 === 0) add({ date: `${m}-10`, sens: 'Dépense', categorie: 'La bourse', libelle: 'Virement courtier', montant: 500, nature: 'Investissement' });
   }
-  // ---- entreprise (commence en 2027) : clients et factures planifiées
-  db.clients = [row({ nom: 'Client A', devise: 'EUR', tjm: 650, tva: 0.2, micro: 'Oui', note: '', projet_id: PROJET_ENT }), row({ nom: 'Client B', devise: 'EUR', tjm: 580, tva: 0.2, micro: 'Oui', note: '', projet_id: PROJET_ENT })];
-  db.invoices = [];
-  for (let k = 0; k < 6; k++) db.invoices.push(row({ numero: `F-2027-${pad(k + 1).padStart(3, '0')}`, client: 'Client A', periode: addM('2027-01', k), jours: 20, tjm: 650, devise: 'EUR', ht: 13000, tva: 0.2, ttc: 15600, emission: null, statut: 'Planifiée', paiement: null, note: '', projet_id: PROJET_ENT, ref_ext: '', echeance: null }));
   db.recurring = []; db.categories = []; db.params = [];
   for (const [a, s, g, n, items] of CATS) for (const it of items) { const [icone, categorie] = it.split('|'); db.categories.push(row({ activite: a, sens: s, groupe: g, nature: n, icone, categorie })); }
   for (const [cle, valeur] of Object.entries(PARAMS)) db.params.push(row({ cle, valeur, libelle: '' }));
@@ -96,8 +87,7 @@ export function buildMockDb({ withBackup = true } = {}) {
     row({ date: '2026-03-01', symbole: 'GOOGL', nom: 'Alphabet Inc.', type: 'Action', compte: 'CTO', sens: 'Achat', quantite: 12, prix: 210, frais: 1, devise: 'USD', note: '', secteur: 'Technologie' }),
     row({ date: '2026-06-01', symbole: 'ANTHROPIC', nom: 'Anthropic, PBC', type: 'Action', compte: 'CTO', sens: 'Achat', quantite: 1, prix: 900, frais: 0, devise: 'EUR', note: '', secteur: 'Technologie' }),
   ];
-  db.import_lignes = []; db.objectifs = []; db.fiscal = []; db.declarations = [];
-  db.actus = demoActus(); db.marches = demoMarches();
+  db.import_lignes = [];
   return db;
 }
 
@@ -106,49 +96,3 @@ export const MOCK_QUOTES = [
   { symbole: 'AIR.PA', nom: 'Airbus SE', prix: 194.36, veille: 192.1, devise: 'EUR', place: 'Paris', secteur: 'Industrie' },
   { symbole: 'GOOGL', nom: 'Alphabet Inc.', prix: 310.2, veille: 305.0, devise: 'USD', place: 'NASDAQ', secteur: 'Technologie' },
 ];
-
-// Actualités et marchés fictifs (briefing du matin) : publiés dans les dernières heures
-export function demoActus() {
-  const at = (h) => new Date(Date.now() - h * 36e5).toISOString();
-  const A = (source, categorie, titre, h, resume = '') => ({ id: Math.floor(Math.random() * 1e9), source, categorie, titre, lien: `https://exemple.fr/${categorie}/${titre.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)}`, resume, publie: at(h), fetched_at: at(0.5) });
-  return [
-    A('Le Monde', 'politique', 'Budget 2027 : le Sénat adopte la loi de finances après une nuit de débats', 1.5),
-    A('franceinfo', 'politique', 'Municipales : les candidats dévoilent leurs premières têtes de liste', 2.5),
-    A('Le Figaro', 'politique', 'Union européenne : accord sur le prochain cadre budgétaire pluriannuel', 5),
-    A('RMC Sport', 'sport', 'Ligue 1 : le PSG s’impose à Lorient et conforte sa place de leader', 1),
-    A('Le Figaro', 'sport', 'Équipe de France : la liste des Bleus pour la prochaine trêve internationale', 4),
-    A('RMC Sport', 'sport', 'Formule 1 : une dernière course décisive à Abu Dhabi', 6),
-    A('Le Figaro', 'finance', 'Alphabet dépasse les attentes grâce au cloud et à l’intelligence artificielle', 3),
-    A('BFM Business', 'finance', 'ACME : le secteur du luxe attend un rebond en Chine au quatrième trimestre', 2),
-    A('Le Monde', 'finance', 'La Bourse de Paris termine la semaine en hausse, portée par les valeurs bancaires', 8),
-    A('Le Figaro', 'immobilier', 'Crédit immobilier : les taux repartent à la baisse en novembre', 7),
-    A('Le Revenu', 'fiscalite', 'Impôt sur le revenu 2027 : ce que change le barème indexé de 2,1 %', 9),
-    A('franceinfo', 'fiscalite', 'Micro-entrepreneurs : ce qui change pour les cotisations URSSAF en janvier', 11),
-    A('LesEco.ma', 'maroc', 'Immobilier : les prix à Casablanca repartent à la hausse', 3.5),
-    A('Hespress FR', 'maroc', 'Dirham : Bank Al-Maghrib maintient son taux directeur', 6),
-    A('TelQuel', 'maroc', 'Marrakech : le chantier du nouveau stade avance', 20),
-    A('Numerama', 'tech', 'Intelligence artificielle : Anthropic dévoile une nouvelle version de Claude', 2),
-    A('Le Monde', 'tech', 'Cybersécurité : une faille majeure corrigée dans les navigateurs', 10),
-  ];
-}
-export function demoMarches() {
-  const maj = new Date().toISOString();
-  return [{ code: '^FCHI', label: 'CAC 40', prix: 8156.09, veille: 8044.84, devise: 'EUR', maj }, { code: '^GSPC', label: 'S&P 500', prix: 7100.2, veille: 7150.5, devise: 'USD', maj },
-    { code: '^IXIC', label: 'Nasdaq', prix: 24129.5, veille: 23879.2, devise: 'USD', maj }, { code: 'EURMAD=X', label: 'EUR/MAD', prix: 10.961, veille: 10.9, devise: 'MAD', maj }, { code: 'EURUSD=X', label: 'EUR/USD', prix: 1.0939, veille: 1.0972, devise: 'USD', maj }];
-}
-
-// Recommandations : consensus d'analystes, idées et IPO fictifs (fonction « bourse », actions analysts / ideas / ipos)
-const an = (symbole, nom, prix, cible, n, m, haut52, extra = {}) => ({ symbole, nom, devise: extra.devise || 'EUR', place: '', prix, cible, cibleHaute: cible * 1.2, cibleBasse: cible * 0.8, nbAnalystes: n, reco: m <= 2 ? 'buy' : m <= 3 ? 'hold' : 'sell', recoMoyenne: m,
-  tendance: { achatFort: 3, achat: 10, conserver: 5, vente: 1, venteForte: 0 }, haut52, bas52: prix * 0.8, per: 22, rendementDiv: 0.015, marge: extra.marge ?? 0.12, croissanceCA: extra.croissanceCA ?? 0.06, secteur: extra.secteur || 'Industrials' });
-export const MOCK_ANALYSTS = [
-  an('AIR.PA', 'Airbus SE', 194.36, 215, 24, 1.9, 200),
-  an('GOOGL', 'Alphabet Inc.', 310.2, 330, 50, 1.6, 320, { devise: 'USD', secteur: 'Communication Services' }),
-  an('MC.PA', 'ACME Moët Hennessy Louis Vuitton', 400.95, 487.5, 27, 2.0, 560, { secteur: 'Consumer Cyclical' }),
-  an('NKE', 'Nike, Inc.', 62, 82, 33, 2.1, 98, { devise: 'USD', secteur: 'Consumer Cyclical' }),
-  an('ASML.AS', 'ASML Holding', 640, 820, 30, 1.7, 700, { secteur: 'Technology' }),
-  an('TEP.PA', 'Teleperformance', 70, 60, 15, 3.6, 120, { secteur: 'Industrials' }),
-  an('KER.PA', 'Kering', 180, 200, 22, 2.9, 260, { secteur: 'Consumer Cyclical' }),
-];
-export const MOCK_IPOS = { maj: new Date().toISOString(), source: 'Nasdaq (calendrier des IPO, Nasdaq + NYSE)',
-  recentes: [{ symbole: 'ANT', nom: 'Anthropic, PBC', place: 'NASDAQ Global Select', prixIntro: 83, montant: 81.34e9, date: '2026-11-19', prix: 101, perf: 101 / 83 - 1 }, { symbole: 'TINY', nom: 'Tiny Bio Inc.', place: 'NASDAQ Capital', prixIntro: 4, montant: 8e6, date: '2026-11-10', prix: 2.5, perf: -0.375 }],
-  aVenir: [{ symbole: 'NEWC', nom: 'NewCo Robotics', place: 'NYSE', fourchette: '18.00-20.00', montant: 450e6, date: '2026-12-04' }], deposees: [] };

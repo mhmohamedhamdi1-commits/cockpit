@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Cockpit — Finances",
-  "short_name": "Cockpit",
-  "description": "Suivi consolidé perso, freelance et immobilier",
+  "name": "Finance — revenus, dépenses, patrimoine",
+  "short_name": "Finance",
+  "description": "Suivi perso : revenus, dépenses, résultat, cashflow et patrimoine",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
@@ -11,12 +11,12 @@
   "background_color": "#f2f2f7",
   "theme_color": "#000000",
   "icons": [
-    { "src": "/icons/icon-192-noir.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512-noir.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/icon-maskable-512-noir.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/perso-192-noir.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/perso-512-noir.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/perso-maskable-512-noir.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Nouvelle opération", "url": "/#/ops?new=1", "icons": [{ "src": "/icons/icon-192-noir.png", "sizes": "192x192" }] },
-    { "name": "Immobilier", "url": "/#/immo" }
+    { "name": "Nouvelle opération", "url": "/#/ops?new=1", "icons": [{ "src": "/icons/perso-192-noir.png", "sizes": "192x192" }] },
+    { "name": "Importer un relevé", "url": "/#/imports" }
   ]
 }

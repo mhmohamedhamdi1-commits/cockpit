@@ -11,7 +11,7 @@ import { openTxForm } from '../txform.js';
 import { txAvatar, amountEl, delta, goalBar } from './common.js';
 import { netWorthParts, accountsAt, portfolioNow, comptesAt, valueAt } from '../market.js';
 import { sumTx, monthlySeries, lastMonths, averages, paceForecast, breakdown, opsOf, KINDS, monthOf } from '../home-calc.js';
-import { cashCalcCard, healthCard, compareCard } from './dashboard.js';
+import { cashCalcCard, healthCard, compareCard } from './cards.js';
 
 // vrais chiffres seulement : les opérations datées après aujourd'hui n'entrent pas dans revenus / dépenses / résultat (elles sont dans la provision)
 const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso' && t.date <= S.today);

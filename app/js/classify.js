@@ -1,7 +1,7 @@
 // Classification automatique des lignes importées (module PUR, sans DOM).
 // Propose pour chaque ligne : activité, catégorie, nature, et repère les virements internes et les doublons.
 //   ctx  = { tx: [opérations existantes], categories: [{activite, sens, categorie, nature}], ownNames: ['Mohamed Hamdi', …] }
-//   opts = { activite: 'Perso' | 'Entreprise' | 'Immobilier' }   (activité du compte importé)
+//   opts = { activite: 'Perso' | 'Immobilier' }   (activité du compte importé)
 // Ordre de priorité : (1) type Revolut (change, rechargement, virement entre ses comptes → à ignorer ; frais ; intérêts…),
 // (2) historique de l'utilisateur (même commerçant déjà catégorisé), (3) règles de mots-clés.
 import { normLabel } from './revolut.js';
@@ -53,7 +53,7 @@ const KIND_CATS = {
   refund: { Revenu: { p: ['Remboursement', 'Autres'], e: ['Autres produits'], i: ['Autres'] } },
   tax: { Dépense: { p: ['Impôts', 'Taxes'], e: ['CFE & taxes'], i: ['Taxes'] } },
 };
-const ACT_KEY = { Perso: 'p', Entreprise: 'e', Immobilier: 'i' };
+const ACT_KEY = { Perso: 'p', Immobilier: 'i' };
 
 // Catégorie de l'utilisateur correspondant à l'un des noms candidats (égalité normalisée, puis inclusion)
 export function pickCategory(categories, activite, sens, names) {
@@ -164,7 +164,6 @@ export function classifyLine(l, { categories = [], hist = null, ownNames = [] } 
     const c = pickCategory(categories, activite, sens, r[ak]);
     if (c) return set(c, 'règle', 0.7);
   }
-  if (activite === 'Entreprise' && sens === 'Revenu') { const c = pickCategory(categories, activite, sens, ['Prestations']); if (c) return set(c, 'règle', 0.6); }
   if (l.kind === 'transfer') { const c = pickCategory(categories, activite, sens, sens === 'Revenu' ? ['Virement reçu'] : ['Virement émis']); if (c) { set(c, 'type', 0.3); res.review = true; return res; } }
   res.review = true;
   return res;

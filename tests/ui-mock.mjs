@@ -1,6 +1,6 @@
 // Test d'interface SANS toucher aucune base réelle : le navigateur parle à une fausse API Supabase (tests/mock-api.mjs),
 // avec des données de démonstration (tests/mockdata.mjs). Parcourt tous les écrans, en 3 langues, 2 devises, bureau + iPhone.
-//   node tests/ui-mock.mjs            (construit dist/ avec une configuration factice et le sert sur le port 8788)
+//   node tests/ui-mock.mjs            (construit l'édition Finance avec une configuration factice et la sert sur le port 8788 ; EDITION=immo pour Finance Immo)
 //   node tests/ui-mock.mjs --quick    (bureau, français, une seule passe)
 //   Captures d'écran : /tmp/ui-<appareil>-<langue>-<écran>.png
 import { devices } from 'playwright';
@@ -10,13 +10,14 @@ import { installMockApi, makeSession, buildDist, serveDist, sessionInit, initSes
 
 const quick = process.argv.includes('--quick');
 const DIST = process.env.DIST_DIR || '/tmp/dist-ui';
-buildDist(DIST);
+const EDITION = process.env.EDITION === 'immo' ? 'immo' : 'perso';
+buildDist(DIST, EDITION);
 const srv = await serveDist(Number(process.env.PORT) || 8788, DIST);
 const APP = srv.url;
 const session = makeSession();
 const b = await launch();
 let fail = 0;
-const routes = ['dashboard', 'ops', 'imports', 'entreprise', 'immo', 'wealth', 'bourse', 'impot', 'goals', 'news', 'recurring', 'settings'];
+const routes = EDITION === 'immo' ? ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'] : ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'recurring', 'settings'];
 const matrix = quick ? [['bureau', { viewport: { width: 1440, height: 900 } }, 'fr', 'EUR']]
   : [['bureau', { viewport: { width: 1440, height: 900 } }, 'fr', 'EUR'], ['bureau', { viewport: { width: 1440, height: 900 } }, 'en', 'MAD'], ['bureau', { viewport: { width: 1440, height: 900 } }, 'ar', 'USD'], ['iphone', devices['iPhone 14'], 'fr', 'GBP'], ['iphone', devices['iPhone 14'], 'en', 'CHF']];
 for (const [dev, opts, lang, cur] of matrix) {
@@ -33,6 +34,7 @@ for (const [dev, opts, lang, cur] of matrix) {
   for (const r of routes) {
     await p.goto(`${APP}/#/${r}`);
     await p.waitForTimeout(r === 'bourse' ? 1500 : 500);
+    if (!(await p.$('.page'))) errs.push(`${r} : écran absent`);
     const bad = await p.$('.page pre');
     if (bad) errs.push(`${r} : ${(await bad.innerText()).slice(0, 400)}`);
     await p.screenshot({ path: `/tmp/ui-${dev}-${lang}-${r}.png`, fullPage: dev === 'bureau' });

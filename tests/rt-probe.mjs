@@ -14,7 +14,7 @@ try {
   const { data: { session } } = await c.auth.getSession(); await c.realtime.setAuth(session.access_token);
   const got = new Map();
   const ch = c.channel('probe');
-  for (const t of ['projets', 'tx', 'categories', 'lots', 'tenants', 'clients', 'invoices', 'recurring', 'accounts', 'snapshots', 'params', 'rappels']) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => { if (p.new && p.new.libelle) got.set(p.new.libelle, Date.now()); });
+  for (const t of ['projets', 'tx', 'categories', 'lots', 'tenants', 'recurring', 'accounts', 'snapshots', 'params', 'rappels']) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => { if (p.new && p.new.libelle) got.set(p.new.libelle, Date.now()); });
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'projet_membres' }, () => {});
   await new Promise((res) => ch.subscribe((s, e) => { console.log('canal :', s, e ? e.message : ''); if (s === 'SUBSCRIBED') res(); }));
   const sent = new Map();

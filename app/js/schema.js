@@ -23,16 +23,6 @@ export const TABLES = [
     { k: 'charges', x: 'Charges forfait (MAD)', t: 'money', w: 20 }, { k: 'entree', x: 'Date entrée', t: 'date', w: 13 },
     { k: 'sortie', x: 'Date sortie', t: 'date', w: 13 }, { k: 'caution', x: 'Caution (MAD)', t: 'money', w: 14 },
     { k: 'contact', x: 'Contact', w: 18 }, { k: 'metier', x: 'Métier', w: 24 }, { k: 'note', x: 'Note', w: 40 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }] },
-  { key: 'clients', entity: 'client', sheet: 'Clients', tbl: 'tblClients', id: true, cols: [
-    { k: 'nom', x: 'Client', w: 28 }, { k: 'devise', x: 'Devise', w: 8 }, { k: 'tjm', x: 'TJM', t: 'money', w: 10 },
-    { k: 'tva', x: 'TVA', t: 'rate', w: 8 }, { k: 'micro', x: 'Compte dans la micro (Oui/Non)', w: 28 }, { k: 'note', x: 'Note', w: 30 }, { k: 'projetId', db: 'projet_id', x: 'Entreprise (ID)', t: 'uuid', w: 38 }] },
-  { key: 'invoices', entity: 'invoice', sheet: 'Factures', tbl: 'tblFactures', id: true, cols: [
-    { k: 'numero', x: 'N° facture', w: 13 }, { k: 'client', x: 'Client', w: 26 }, { k: 'periode', x: 'Période', w: 10 },
-    { k: 'jours', x: 'Jours', t: 'money', w: 8 }, { k: 'tjm', x: 'TJM', t: 'money', w: 10 }, { k: 'devise', x: 'Devise', w: 8 },
-    { k: 'ht', x: 'Montant HT', t: 'money', w: 14 }, { k: 'tva', x: 'TVA', t: 'rate', w: 8 }, { k: 'ttc', x: 'Montant TTC', t: 'money', w: 14 },
-    { k: 'emission', x: 'Date facture', t: 'date', w: 13 }, { k: 'statut', x: 'Statut', w: 12 },
-    { k: 'paiement', x: 'Date paiement', t: 'date', w: 14 }, { k: 'note', x: 'Note', w: 30 },
-    { k: 'projetId', db: 'projet_id', x: 'Entreprise (ID)', t: 'uuid', w: 38 }, { k: 'refExt', db: 'ref_ext', x: 'Réf. plateforme de facturation', w: 26 }, { k: 'echeance', x: 'Échéance de paiement', t: 'date', w: 16 }] },
   { key: 'recurring', entity: 'recurring', sheet: 'Récurrents', tbl: 'tblRecurrents', id: true, cols: [
     { k: 'libelle', x: 'Libellé', w: 30 }, { k: 'activite', x: 'Activité', w: 12 }, { k: 'sens', x: 'Sens', w: 9 },
     { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'montant', x: 'Montant', t: 'money', w: 12 }, { k: 'devise', x: 'Devise', w: 8 },
@@ -60,15 +50,6 @@ export const TABLES = [
     { k: 'source', x: 'Source', w: 12 }, { k: 'compte', x: 'Compte', w: 16 }, { k: 'statut', x: 'Statut', w: 10 }, { k: 'activite', x: 'Activité', w: 12 },
     { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'detail', x: 'Détail', w: 18 }, { k: 'nature', x: 'Nature', w: 14 },
     { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }, { k: 'hash', x: 'Empreinte', w: 30 }, { k: 'txRef', db: 'tx_ref', x: 'Réf. opération', w: 20 }, { k: 'note', x: 'Note', w: 30 }] },
-  { key: 'objectifs', entity: 'objectif', sheet: 'Objectifs', tbl: 'tblObjectifs', id: true, cols: [
-    { k: 'nom', x: 'Objectif', w: 30 }, { k: 'type', x: 'Type', w: 14 }, { k: 'cible', x: 'Cible', t: 'money', w: 16 }, { k: 'devise', x: 'Devise', w: 8 },
-    { k: 'echeance', x: 'Échéance', t: 'date', w: 13 }, { k: 'depart', x: 'Valeur de départ', t: 'money', w: 16 }, { k: 'mensuel', x: 'Versement mensuel', t: 'money', w: 16 },
-    { k: 'rendement', x: 'Rendement annuel', t: 'rate', w: 16 }, { k: 'actif', x: 'Actif (Oui/Non)', w: 14 }, { k: 'note', x: 'Note', w: 30 }] },
-  { key: 'fiscal', entity: 'fiscal', sheet: 'Impôt', tbl: 'tblImpot', id: true, cols: [
-    { k: 'annee', x: 'Année des revenus', t: 'int', w: 16 }, { k: 'data', x: 'Données (JSON)', t: 'json', w: 60 }] },
-  { key: 'declarations', entity: 'declaration', sheet: 'Déclarations', tbl: 'tblDeclarations', id: true, cols: [
-    { k: 'projetId', db: 'projet_id', x: 'Entreprise (ID)', t: 'uuid', w: 38 }, { k: 'code', x: 'Code', w: 16 }, { k: 'periode', x: 'Période', w: 12 },
-    { k: 'statut', x: 'Statut', w: 10 }, { k: 'date', x: 'Date', t: 'date', w: 13 }, { k: 'montant', x: 'Montant', t: 'money', w: 14 }, { k: 'note', x: 'Note', w: 30 }] },
 ];
 
 export const BY_KEY = Object.fromEntries(TABLES.map((t) => [t.key, t]));
@@ -108,19 +89,10 @@ export function toDb(def, o) {
 export const DEFAULT_PARAMS = [
   ['taux_mad_eur', '0.093', 'Taux de change : 1 MAD = x EUR (sert à convertir les opérations en MAD)'],
   ['part_immo', '0.67', 'Ma part des biens immobiliers suivis, entre 0 et 1'],
-  ['micro_debut', '2027-01-01', 'Début de la micro-entreprise : seuls les CA à partir de cette date comptent pour les plafonds (le 1er exercice est proratisé au nombre de jours)'],
-  ['seuil_micro', '83600', 'Plafond de CA annuel HT du régime micro-BNC (2026-2028)'],
-  ['seuil_tva', '37500', 'Seuil de franchise en base de TVA (prestations de services)'],
-  ['seuil_tva_maj', '41250', 'Seuil majoré de TVA (TVA due immédiatement au-delà)'],
-  ['taux_cotis', '0.256', 'Cotisations sociales micro-BNC (% du CA encaissé)'],
-  ['taux_cfp', '0.002', 'Contribution à la formation professionnelle (% du CA)'],
-  ['taux_provision', '0.40', 'Part de chaque encaissement de l’entreprise à mettre de côté (cotisations + impôt) — estimation à valider avec un expert-comptable'],
-  ['nom', 'Mohamed', 'Prénom affiché dans l\'application'],
+  ['nom', '', 'Prénom affiché dans l\'application'],
   ['taux_auto', 'Oui', 'Mettre à jour automatiquement le taux MAD/EUR chaque jour (taux réel du marché)'],
   // Notifications
   ['notif_heure', '8', 'Heure (Paris) du point du matin envoyé sur tes appareils'],
-  ['notif_factures', 'Oui', 'Notifier les factures en retard de paiement et à envoyer'],
-  ['notif_jours', 'Oui', 'Demander les jours travaillés le dernier jour ouvré du mois (17 h)'],
   ['notif_loyers', 'Oui', 'Notifier les loyers en retard et à encaisser'],
   ['notif_loyer_jour', '5', 'Jour du mois à partir duquel un loyer non reçu est considéré en retard'],
   ['notif_projection', 'Oui', 'Prévenir quand les dépenses prévues feront passer le cashflow sous la cible (ou sous zéro)'],
@@ -128,14 +100,9 @@ export const DEFAULT_PARAMS = [
   ['notif_saisie_jours', '3', 'Nombre de jours sans saisie avant le rappel'],
   ['notif_recurrents', 'Oui', 'Notifier les opérations récurrentes à générer'],
   ['notif_releve', 'Oui', 'Rappeler le relevé de soldes en fin de mois'],
-  ['notif_echeances', 'Oui', 'Notifier les échéances (onglet Rappels : URSSAF, impôts, CFE…)'],
-  ['notif_provision', 'Oui', 'À chaque facture payée, rappeler le montant à mettre de côté'],
+  ['notif_echeances', 'Oui', 'Notifier les échéances (onglet Rappels : impôts, taxe foncière, assurances…)'],
   ['notif_elec', 'Oui', 'Rappeler de payer la facture d\'électricité du 1er au 3 de chaque mois'],
   ['notif_elec_debut', '1', 'Premier jour du mois du rappel d\'électricité'],
   ['notif_elec_fin', '3', 'Dernier jour du mois du rappel d\'électricité'],
   ['notif_imports', 'Oui', 'Rappeler les opérations importées en attente de validation'],
-  ['notif_declarations', 'Oui', 'Rappeler les échéances de déclaration et de paiement des entreprises'],
-  ['notif_actus', 'Oui', 'Briefing du matin : politique, sport, finance… liés à tes projets'],
-  ['actus_categories', 'politique,sport,finance,immobilier,fiscalite,maroc,tech', 'Catégories du briefing du matin'],
-  ['actus_interets', 'LVMH, luxe, Maroc, immobilier, micro-entreprise, URSSAF, impôt sur le revenu, loi de finances, CAC 40, intelligence artificielle, football', 'Mots-clés qui font remonter un article dans le briefing'],
 ];

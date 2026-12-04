@@ -270,9 +270,7 @@ test('classification : virements internes ignorés, frais, règles de mots-clés
   assert.equal(c2[0].categorie, 'Cadeaux'); assert.equal(c2[0].how, 'historique');
 });
 
-test('classification : activité Entreprise et Immobilier, catégories renommées par l\'utilisateur', () => {
-  const e = classifyLines([L('Notion Labs', -9.2), L('SNCF', -120), L('Client A SAS Facture F-2027-001', 15600, 'transfer'), L('Cabinet Compta honoraires', -300, 'transfer'), L('Restaurant client', -45)], ctx, { activite: 'Entreprise' });
-  assert.deepEqual(e.map((x) => x.categorie), ['Logiciels & abonnements', 'Déplacements pro', 'Prestations', 'Comptable & banque', 'Repas & réceptions']);
+test('classification : activité Immobilier, catégories renommées par l\'utilisateur', () => {
   const i = classifyLines([L('EDF facture', -80), L('Lydec eau', -30)], ctx, { activite: 'Immobilier' });
   assert.deepEqual(i.map((x) => x.categorie), ['Eau & électricité', 'Eau & électricité']);
   const cats = [{ activite: 'Perso', sens: 'Dépense', categorie: 'Supermarché & courses', nature: 'Courant' }];

@@ -6,13 +6,13 @@ import { buildMockDb } from './mockdata.mjs';
 import { installMockApi, makeSession, buildDist, serveDist, initSession } from './mock-api.mjs';
 
 const DIST = process.env.DIST_DIR || '/tmp/dist-design';
-buildDist(DIST);
+buildDist(DIST, 'perso');
 const srv = await serveDist(Number(process.env.PORT) || 8801, DIST);
 const b = await launch();
 let fails = 0, n = 0;
 const ok = (c, label, extra = '') => { n++; if (!c) fails++; console.log(`${c ? '✅' : '❌'} ${label}${!c && extra ? ' — ' + extra : ''}`); };
 const money = /(\d[\d \u00a0\u202f.,]*[ \u00a0\u202f]?(€|MAD|\$|£|CHF|EUR|USD|GBP)(?![A-Za-z]))|([$£][ \u00a0]?\d)/;   // espaces simples seulement : innerText colle des éléments voisins avec des retours à la ligne
-const ROUTES = ['dashboard', 'ops', 'immo', 'wealth', 'bourse', 'entreprise', 'impot', 'goals', 'imports', 'settings'];
+const ROUTES = ['dashboard', 'report', 'ops', 'wealth', 'bourse', 'imports', 'recurring', 'settings'];   // écrans de l'édition Finance
 
 async function session(opts = {}, prefs = {}) {
   const ctx = await b.newContext(opts.device || { viewport: { width: 1440, height: 1000 } });
@@ -22,7 +22,7 @@ async function session(opts = {}, prefs = {}) {
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|Failed to fetch|favicon|status of 4/i.test(m.text())) p.errs.push(m.text().slice(0, 200)); });
-  await p.goto(srv.url + '/'); await p.waitForSelector('.page .card, .page .hero', { timeout: 20000 });
+  await p.goto(srv.url + '/'); await p.waitForSelector('.page .card, .page .kt', { timeout: 20000 });
   return { ctx, p };
 }
 const go = async (p, r, wait = 700) => { await p.goto(`${srv.url}/#/${r}`); await p.waitForTimeout(wait); };
@@ -54,7 +54,6 @@ try {
     ok(await p.evaluate(() => window.__attrs === 'corail/dark'), 'thème posé avant le premier affichage (pas de flash)', await p.evaluate(() => window.__attrs));
     ok(await p.evaluate(() => document.documentElement.dataset.tc === 'corail' && document.documentElement.dataset.theme === 'dark'), 'thème et mode mémorisés après rechargement');
     await go(p, 'dashboard', 500);
-    ok(await p.evaluate(() => getComputedStyle(document.querySelector('.hero')).backgroundImage.includes('gradient')), 'héros coloré avec un thème de couleur');
     ok(!p.errs.length, 'thèmes : aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
   // ---------- l'œil sur chaque écran + masquage exhaustif ----------
@@ -69,13 +68,11 @@ try {
   {
     const { ctx, p } = await session({}, { privacy: true });
     ok(await p.evaluate(() => document.body.classList.contains('privacy')), 'mode masqué mémorisé au démarrage');
-    for (const act of ['Tout', 'Bourse']) {
-      await p.click(`.top .seg button:has-text("${act}")`).catch(() => {});
+    {
       await go(p, 'dashboard', 900);
       const t = await p.evaluate(() => document.body.innerText);
-      ok(!money.test(t), `tableau de bord (${act}) : aucun montant lisible`, (t.match(money) || [])[0]);
+      ok(!money.test(t), 'accueil : aucun montant lisible', (t.match(money) || [])[0]);
     }
-    await p.click('.top .seg button:has-text("Tout")');
     for (const r of ROUTES.filter((x) => x !== 'dashboard')) {
       await go(p, r, r === 'bourse' ? 1800 : 800);
       const t = await p.evaluate(() => document.body.innerText);
@@ -108,8 +105,8 @@ try {
     ok(/\d+\s?%/.test(hidden) && /(janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc)\./.test(await p.evaluate(() => document.body.innerText)), 'pourcentages et dates restent lisibles');
     await p.keyboard.press('p'); await p.waitForTimeout(300);
     ok((await snap()) === before, 'réaffichage : texte rétabli à l\'identique');
-    await p.click('.hero-act[data-eye]'); await p.waitForTimeout(250);
-    ok(await p.evaluate(() => document.body.classList.contains('privacy')) && (await p.$eval('.hero-act[data-eye]', (e) => e.textContent)).includes('Afficher'), 'bouton « Masquer » du héros');
+    await p.click('.top [data-eye]'); await p.waitForTimeout(250);
+    ok(await p.evaluate(() => document.body.classList.contains('privacy')), 'œil de la barre du haut : montants masqués');
     await p.click('.top [data-eye]'); await p.waitForTimeout(250);
     ok(!(await p.evaluate(() => document.body.classList.contains('privacy'))) && (await snap()) === before, 'œil de la barre du haut : retour à l\'identique');
     // tri d'un tableau pendant le masquage (le tri utilise les vraies valeurs)
@@ -122,7 +119,7 @@ try {
   for (const [label, device] of [['bureau', { viewport: { width: 1440, height: 2300 } }], ['iphone', devices['iPhone 14']]]) {
     for (const mode of ['light', 'dark']) {
       const { ctx, p } = await session({ device }, { theme: mode });
-      for (const r of ['dashboard', 'immo', 'wealth', 'settings']) { await go(p, r, 900); await p.screenshot({ path: `/tmp/design-${label}-${mode}-${r}.png`, fullPage: label === 'iphone' }); }
+      for (const r of ['dashboard', 'report', 'wealth', 'settings']) { await go(p, r, 900); await p.screenshot({ path: `/tmp/design-${label}-${mode}-${r}.png`, fullPage: label === 'iphone' }); }
       ok(!p.errs.length, `captures ${label} ${mode} sans erreur JS`, p.errs.join('|')); await ctx.close();
     }
   }

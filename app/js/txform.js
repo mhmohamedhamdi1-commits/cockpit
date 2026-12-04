@@ -1,15 +1,14 @@
 import { h, clear, icon, eur, parseAmount, norm, addDays, fmtDate, CURRENCIES, curSym } from './util.js';
 import { cashflowProvision } from './core.js';
 import { allowsActivity } from './edition.js';
-import { S, ops, upsert, del, catsFor, savePrefs, isMine, projetOfLot, rateToEur, immoProjets, entreprises } from './state.js';
+import { S, ops, upsert, del, catsFor, savePrefs, isMine, projetOfLot, rateToEur, immoProjets } from './state.js';
 import { modal, segmented, field, select, confirmBox, toast } from './ui.js';
 import { activeTenants } from './calc.js';
 
 const ACTS = [
   { value: 'Perso', label: 'Perso', dot: 'bg-Perso' },
-  { value: 'Entreprise', label: 'Entreprise', dot: 'bg-Entreprise' },
   { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' },
-].filter((a) => allowsActivity(a.value));   // Finance : Perso seulement ; Finance Pro : Immobilier et Entreprise
+].filter((a) => allowsActivity(a.value));   // Finance : Perso seulement ; Finance Immo : Immobilier seulement
 
 function history(act, sens) {
   const m = new Map();
@@ -61,7 +60,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
   const convEl = h('div', { class: 'muted num', style: { fontSize: '12.5px', minHeight: '18px', marginTop: '-8px' } });
   const conv = () => { const v = parseAmount(amountIn.value); const tx = f.taux || rateToEur(f.devise); convEl.textContent = f.devise !== 'EUR' && v ? `≈ ${eur(v * tx, 2)} (1 ${f.devise} = ${tx.toFixed(4).replace('.', ',')} €)` : ''; updateSim(); };
   amountIn.addEventListener('input', conv);
-  const actSeg = segmented(ACTS, f.activite, (v) => { f.activite = v; if (v !== 'Immobilier' && v !== 'Entreprise') f.projetId = ''; else if (v !== activitePrev) f.projetId = ''; activitePrev = v; if (!deviseTouched) { f.devise = defDevise(); devSeg.set(f.devise); } if (!editing) f.categorie = ''; f.tiers = ''; f.lot = ''; renderCats(); renderExtras(); conv(); }, 'block');
+  const actSeg = segmented(ACTS, f.activite, (v) => { f.activite = v; if (v !== 'Immobilier') f.projetId = ''; else if (v !== activitePrev) f.projetId = ''; activitePrev = v; if (!deviseTouched) { f.devise = defDevise(); devSeg.set(f.devise); } if (!editing) f.categorie = ''; f.tiers = ''; f.lot = ''; renderCats(); renderExtras(); conv(); }, 'block');
   const catsBox = h('div'); const extras = h('div', { class: 'grid2' });
   const libIn = h('input', { type: 'text', placeholder: 'ex. Lidl, Loyer novembre, Facture mission…', value: f.libelle, autocomplete: 'off', 'aria-label': 'Libellé' });
   const sugBox = h('div', { class: 'suggest', style: { display: 'none' } });
@@ -140,15 +139,6 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
       const det = h('input', { type: 'text', value: f.detail, placeholder: f.categorie === 'Travaux' ? 'ex. Maçonnerie, Plomberie…' : 'Précision (facultatif)' });
       det.addEventListener('input', () => { f.detail = det.value; });
       extras.append(projs.length ? h('div', { style: { gridColumn: '1 / -1' } }, field('Projet', projSel)) : null, field('Lot concerné', lotSel), field('Locataire', tenSel), h('div', { style: { gridColumn: '1 / -1' } }, field('Détail', det)));
-    } else if (f.activite === 'Entreprise') {
-      const cl = [{ value: '', label: '— Aucun —' }, ...S.data.clients.map((c) => ({ value: c.nom, label: c.nom }))];
-      const sel = select(cl, f.tiers);
-      sel.addEventListener('change', () => { f.tiers = sel.value; });
-      const ents = entreprises();
-      if (!ents.some((e) => e.id === f.projetId)) f.projetId = ents.length === 1 ? ents[0].id : '';
-      const entSel = select([...(ents.length > 1 ? [{ value: '', label: '— Choisir —' }] : []), ...ents.map((e) => ({ value: e.id, label: e.nom }))], f.projetId);
-      entSel.addEventListener('change', () => { f.projetId = entSel.value; });
-      extras.append(ents.length ? field('Entreprise', entSel) : null, field(f.sens === 'Revenu' ? 'Client' : 'Fournisseur / client lié', sel));
     } else {
       const t = h('input', { type: 'text', value: f.tiers, placeholder: 'Facultatif (employeur, enseigne…)' });
       t.addEventListener('input', () => { f.tiers = t.value; });
@@ -197,7 +187,7 @@ export function openTxForm(initial = {}, { onSaved } = {}) {
     const item = {
       id: f.id, date: f.date, activite: f.activite, sens: f.sens, categorie: f.categorie, detail: f.detail, libelle: f.libelle || f.categorie,
       montant: v, devise: f.devise, taux: f.taux || 0, nature: natureTouched ? natSel.value : (editing && f.categorie === origCat ? f.nature : ''),
-      projetId: f.activite === 'Immobilier' || f.activite === 'Entreprise' ? f.projetId : '', tiers: f.tiers, lot: f.lot, periode: editing && f.date.slice(0, 7) === (initial.date || '').slice(0, 7) ? f.periode : '', ref: f.ref, note: f.note,
+      projetId: f.activite === 'Immobilier' ? f.projetId : '', tiers: f.tiers, lot: f.lot, periode: editing && f.date.slice(0, 7) === (initial.date || '').slice(0, 7) ? f.periode : '', ref: f.ref, note: f.note,
       ...(editing ? { version: initial.version, _base: initial } : {}),
     };
     if (initial.periode && !editing) item.periode = initial.periode;

@@ -44,6 +44,7 @@ before(async () => {
   await db.exec(readFileSync(new URL('../supabase/migrations/0006_bourse.sql', import.meta.url), 'utf8'));
   await db.exec(readFileSync(new URL('../supabase/migrations/0007_v3.sql', import.meta.url), 'utf8'));
   await db.exec(readFileSync(new URL('../supabase/migrations/0008_actus.sql', import.meta.url), 'utf8'));
+  for (const f of ['0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
   await as(A);
   await ops([
     { e: 'param', item: { cle: 'taux_mad_eur', valeur: '0.1' } },
@@ -172,21 +173,6 @@ test('suppression logique, conflit de suppression, historique et restauration d\
   await rejects(q('select public.restore_version($1)', [log[1].id]), 'CK422');
 });
 
-test('factures : numérotation automatique, HT/TTC, statut', async () => {
-  await as(A);
-  await ops([{ e: 'client', item: { nom: 'Client A', devise: 'EUR', tjm: 810, tva: 0.2, micro: 'Oui' } }]);
-  await ops([
-    { e: 'invoice', item: { client: 'Client A', periode: '2027-01', jours: 20, tjm: 810, tva: 0.2, ht: 0, statut: 'bidon' } },
-    { e: 'invoice', item: { client: 'Client A', periode: '2027-02', jours: 18.5, tjm: 810, tva: 0.2 } },
-  ]);
-  const inv = await q('select numero, ht, ttc, statut from invoices order by seq');
-  assert.deepEqual(inv.map((i) => i.numero), ['F-2027-001', 'F-2027-002']);
-  assert.equal(Number(inv[0].ht), 16200);
-  assert.equal(Number(inv[0].ttc), 19440);
-  assert.equal(inv[0].statut, 'Planifiée');
-  assert.equal(Number(inv[1].ht), 14985);
-});
-
 test('récurrents : génération idempotente, jour ramené à la fin du mois', async () => {
   await as(A);
   await ops([{ e: 'recurring', item: { libelle: 'Loyer', activite: 'Perso', sens: 'Dépense', categorie: 'Courses', montant: 900, jour: 31, actif: 'Oui' } }]);
@@ -197,7 +183,7 @@ test('récurrents : génération idempotente, jour ramené à la fin du mois', a
   assert.equal(rows[0].date, '2027-02-28');
 });
 
-test('renommer un lot ou un client met à jour toutes les références', async () => {
+test('renommer un lot met à jour toutes les références', async () => {
   await as(A);
   await ops([{ e: 'lot', item: { code: '11', nom: '11. Ancien nom', loyer: 1800 } }]);
   const [lot] = await q(`select id, version from lots where nom = '11. Ancien nom'`);
@@ -208,9 +194,6 @@ test('renommer un lot ou un client met à jour toutes les références', async (
   await ops([{ e: 'lot', item: { id: lot.id, version: lot.version, nom: '11. Nouveau nom' } }]);
   assert.equal((await q(`select count(*)::int n from tx where lot = '11. Nouveau nom'`))[0].n, 1);
   assert.equal((await q(`select count(*)::int n from tenants where lot = '11. Nouveau nom'`))[0].n, 1);
-  const [c] = await q(`select id, version from clients where nom = 'Client A'`);
-  await ops([{ e: 'client', item: { id: c.id, version: c.version, nom: 'Client A' } }]);
-  assert.equal((await q(`select count(*)::int n from invoices where client = 'Client A'`))[0].n, 2);
 });
 
 test('paramètres et catégories : mise à jour, suppression, réactivation', async () => {
@@ -264,8 +247,8 @@ test('nouvel inscrit : base de départ créée automatiquement, isolée des autr
   await q(`insert into auth.users values ('${C}')`);
   await as(C);
   const [c] = await q('select (select count(*)::int from categories) cats, (select count(*)::int from params) params, (select count(*)::int from accounts) accs, (select count(*)::int from tx) tx');
-  assert.equal(c.cats, 88);
-  assert.equal(c.params, 30);
+  assert.equal(c.cats, 66);   // Perso + Immobilier (plus de catégories Entreprise)
+  assert.equal(c.params, 16);
   assert.equal(c.accs, 2);
   assert.equal(c.tx, 0, 'aucune donnée d\'un autre compte');
   assert.equal((await q(`select valeur from params where cle = 'nom'`))[0].valeur, '');

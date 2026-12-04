@@ -1,11 +1,11 @@
-// Export / import Excel au format historique de Cockpit (mêmes onglets, mêmes en-têtes).
+// Export / import Excel au format historique (mêmes onglets, mêmes en-têtes).
 // Module sans dépendance au DOM : utilisé par l'application (navigateur) et par le script de migration (Node).
 // La bibliothèque SheetJS est passée en paramètre (XLSX).
 import { TABLES, BY_KEY, dbCol, DEFAULT_PARAMS, safeJson } from './schema.js';
 
 const CURRENCIES = ['EUR', 'MAD', 'USD', 'GBP', 'CHF'];
 const cur = (v) => { const x = String(v || '').trim().toUpperCase(); return CURRENCIES.includes(x) ? x : 'EUR'; };
-const act = (v) => (v === 'Freelance' ? 'Entreprise' : v);
+const act = (v) => v;   // activités : Perso | Immobilier (Entreprise / Freelance supprimées de l'application)
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -79,7 +79,7 @@ export function parseWorkbook(XLSX, buf) {
     data[def.key] = out;
     counts[def.key] = out.length;
   }
-  if (!sheets.includes('Transactions')) errors.push('Onglet « Transactions » introuvable : ce fichier n\'est pas un export Cockpit.');
+  if (!sheets.includes('Transactions')) errors.push('Onglet « Transactions » introuvable : ce fichier n\'est pas un export de l\'application.');
   normalize(data, errors);
   for (const k of Object.keys(data)) for (const r of data[k]) delete r._row;
   return { data, counts, errors, warnings, sheets };
@@ -87,6 +87,9 @@ export function parseWorkbook(XLSX, buf) {
 
 // Complète les champs calculés (équivalent de normalizeLoaded en Go) et vérifie la validité
 function normalize(d, errors) {
+  // anciens exports : les lignes de l'activité Entreprise / Freelance (supprimée) sont écartées à l'import
+  for (const k of ['tx', 'recurring', 'categories', 'import_lignes']) if (d[k]) d[k] = d[k].filter((r) => !['Entreprise', 'Freelance'].includes(r.activite));
+  if (d.projets) d.projets = d.projets.filter((p) => p.type !== 'Entreprise');
   const params = d.params || [];
   for (const [cle, valeur, libelle] of DEFAULT_PARAMS) if (!params.some((p) => p.cle === cle)) params.push({ cle, valeur, libelle });
   if (d.params) d.params = params;
@@ -105,25 +108,17 @@ function normalize(d, errors) {
     if (!t.periode && t.date) t.periode = t.date.slice(0, 7);
     if (!t.date) err('Transactions', t, 'date manquante ou illisible');
     if (!(t.montant > 0)) err('Transactions', t, 'montant nul');
-    if (!['Perso', 'Entreprise', 'Immobilier'].includes(t.activite)) err('Transactions', t, `activité « ${t.activite} » invalide`);
+    if (!['Perso', 'Immobilier'].includes(t.activite)) err('Transactions', t, `activité « ${t.activite} » invalide`);
     if (!['Revenu', 'Dépense'].includes(t.sens)) err('Transactions', t, `sens « ${t.sens} » invalide`);
     if (!t.categorie) err('Transactions', t, 'catégorie vide');
     if (!['Courant', 'Investissement', 'Financement'].includes(t.nature)) err('Transactions', t, `nature « ${t.nature} » invalide`);
-  }
-  for (const v of d.invoices || []) {
-    if (v.ht === 0) v.ht = round2(v.jours * v.tjm);
-    if (v.ttc === 0) v.ttc = round2(v.ht * (1 + v.tva));
-    v.devise = cur(v.devise);
-    if (!['Planifiée', 'Envoyée', 'Payée'].includes(v.statut)) v.statut = 'Planifiée';
-    if (!v.client) err('Factures', v, 'client vide');
-    if (!/^\d{4}-\d{2}$/.test(v.periode)) err('Factures', v, `période « ${v.periode} » invalide (AAAA-MM)`);
   }
   for (const s of d.snapshots || []) {
     s.devise = cur(s.devise);
     if (s.solde_eur === 0 && s.solde !== 0) s.solde_eur = s.devise === 'MAD' ? round2(s.solde * rate) : s.devise === 'EUR' ? s.solde : 0;
     if (!s.date) err('Relevés', s, 'date manquante');
   }
-  for (const k of ['lots', 'tenants', 'clients', 'accounts']) for (const r of d[k] || []) if (!r.nom) err(BY_KEY[k].sheet, r, 'nom vide');
+  for (const k of ['lots', 'tenants', 'accounts']) for (const r of d[k] || []) if (!r.nom) err(BY_KEY[k].sheet, r, 'nom vide');
   for (const r of d.tenants || []) if (!r.lot) err('Locataires', r, 'lot vide');
   for (const r of d.recurring || []) if (!r.libelle || !r.categorie) err('Récurrents', r, 'libellé ou catégorie vide');
   for (const r of d.rappels || []) { if (!r.titre || !r.date) err('Rappels', r, 'titre ou échéance vide'); if (!['Une fois', 'Mensuel', 'Trimestriel', 'Annuel'].includes(r.frequence)) r.frequence = 'Une fois'; }
@@ -178,4 +173,4 @@ export function buildWorkbook(XLSX, data, { exportedAt = new Date() } = {}) {
 }
 
 export const exportFileName = (d = new Date()) =>
-  `Cockpit_Export_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`;
+  `Finance_Export_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`;

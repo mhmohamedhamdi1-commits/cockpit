@@ -1,5 +1,5 @@
 import { h, icon, eur, money, monthLong, fmtDate, clear, sum, addMonths, CUR_CODES } from '../util.js';
-import { ED, isFull, allowsActivity } from '../edition.js';
+import { ED, allowsActivity } from '../edition.js';
 import { S, ops, upsert, del, action, todayMonth, catsFor, emit } from '../state.js';
 import { modal, field, select, confirmBox, empty, pill, toast, toggle } from '../ui.js';
 import * as core from '../core.js';
@@ -11,7 +11,7 @@ function openForm(r = {}) {
   const editing = !!r.id;
   const f = { activite: r.activite || 'Perso', sens: r.sens || 'Dépense', categorie: r.categorie || '' };
   const lib = h('input', { type: 'text', value: r.libelle || '', placeholder: 'ex. Loyer, Navigo, Abonnement…' });
-  const act = select(['Perso', 'Entreprise', 'Immobilier'], f.activite);
+  const act = select(['Perso', 'Immobilier'], f.activite);
   const sens = select(['Dépense', 'Revenu'], f.sens);
   const cat = h('select');
   const fillCat = () => { clear(cat); catsFor(f.activite, f.sens).forEach((c) => cat.append(h('option', { value: c.categorie, selected: c.categorie === f.categorie }, `${c.icone} ${c.categorie}`))); f.categorie = cat.value; };
@@ -39,7 +39,7 @@ function openForm(r = {}) {
       h('span', { class: 'sp' }), h('button', { class: 'btn', onClick: () => m.close() }, 'Annuler'), h('button', { class: 'btn primary lg', onClick: save }, 'Enregistrer')] });
 }
 
-// récurrents de l'application : Finance = Perso ; Finance Pro = immobilier et entreprise ; Cockpit = tous
+// récurrents de l'application : Finance = Perso ; Finance Immo = Immobilier
 const recs = () => S.data.recurring.filter((r) => allowsActivity(r.activite || 'Perso'));
 export function render() {
   const have = new Set(S.data.tx.map((t) => t.ref).filter(Boolean));
@@ -52,7 +52,7 @@ export function render() {
   const todo = recs().filter((r) => applies(r) && !have.has(`REC${r.id}:${st.month}`));
   const mi = h('input', { type: 'month', value: st.month, style: { width: '170px' } });
   mi.addEventListener('change', () => { st.month = mi.value || todayMonth(); emit(); });
-  const gen = h('button', { class: 'btn primary lg', disabled: !todo.length, onClick: async () => { const n = S.data.tx.length; if (await ops([action('generate_recurring', { month: st.month, ...(isFull ? {} : { activites: ED.activities }) })])) toast(`${S.data.tx.length - n} opération(s) ajoutée(s) pour ${monthLong(st.month)}`); } },
+  const gen = h('button', { class: 'btn primary lg', disabled: !todo.length, onClick: async () => { const n = S.data.tx.length; if (await ops([action('generate_recurring', { month: st.month, activites: ED.activities })])) toast(`${S.data.tx.length - n} opération(s) ajoutée(s) pour ${monthLong(st.month)}`); } },
     icon('repeat', 17), todo.length ? `Générer ${todo.length} opération${todo.length > 1 ? 's' : ''}` : 'Tout est déjà généré');
   const head = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Générer le mois'), h('span', { class: 'sub' }, 'une seule fois : pas de doublon possible')),
     h('div', { class: 'split', style: { flexWrap: 'wrap' } }, mi, gen, h('span', { class: 'note' }, 'Les opérations sont créées à la date prévue, tu peux ensuite les corriger si le montant change.')));
@@ -69,10 +69,10 @@ export function render() {
 
 // ---------- Échéances et rappels (notifiés sur tes appareils) ----------
 const FREQS = ['Une fois', 'Mensuel', 'Trimestriel', 'Annuel'];
-const CATS = ['Fiscal', 'Entreprise', 'Immobilier', 'Perso'];
+const CATS = ['Fiscal', 'Immobilier', 'Perso'];
 function openRappel(r = {}) {
   const editing = !!r.id;
-  const titre = h('input', { type: 'text', value: r.titre || '', placeholder: 'ex. Déclaration URSSAF, CFE, taxe foncière…' });
+  const titre = h('input', { type: 'text', value: r.titre || '', placeholder: 'ex. Déclaration de revenus, taxe foncière…' });
   const cat = select(CATS, r.categorie || 'Fiscal');
   const freq = select(FREQS, r.frequence || 'Une fois');
   const date = h('input', { type: 'date', value: r.date || S.today });

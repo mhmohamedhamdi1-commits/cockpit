@@ -1,7 +1,7 @@
 // Build du site pour Cloudflare Pages (build Git) : app/ -> dist/ avec la configuration publique de l'environnement.
 // Aucune dépendance. Variables lues (réglées dans Cloudflare Pages > Settings > Variables, toutes publiques) :
-//   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, VAPID_PUBLIC_KEY, BACKUP_URL (optionnelle), SIGNUP_LOCKED=1 (optionnelle),
-//   EDITION = full (Cockpit, par défaut) | perso (Finance) | pro (Finance Pro) : même code, application publiée différente
+//   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, VAPID_PUBLIC_KEY, BACKUP_URL (optionnelle), SIGNUP_LOCKED (inscriptions fermées par défaut ; =0 pour les rouvrir),
+//   EDITION = perso (Finance) | immo (Finance Immo) : OBLIGATOIRE, même code, application publiée différente
 // La clé « publishable » est faite pour être visible ; ne JAMAIS mettre ici une clé secrète / service_role / jeton API.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,8 @@ const url = (e.SUPABASE_URL || '').trim().replace(/\/$/, '');
 const key = (e.SUPABASE_PUBLISHABLE_KEY || '').trim();
 const vapid = (e.VAPID_PUBLIC_KEY || '').trim();
 const backupUrl = (e.BACKUP_URL || '').trim().replace(/\/$/, '');
-const edition = ['perso', 'pro', 'immo'].includes((e.EDITION || '').trim()) ? e.EDITION.trim() : 'full';
+const edition = (e.EDITION || '').trim();
+if (!['perso', 'immo'].includes(edition)) fail('EDITION absente ou invalide (perso | immo)');
 
 if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)) fail('SUPABASE_URL absente ou invalide');
 if (!/^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(key)) fail('SUPABASE_PUBLISHABLE_KEY absente ou invalide (doit commencer par sb_publishable_)');
@@ -33,14 +34,13 @@ fs.cpSync(SRC, DIST, { recursive: true });
 const buildId = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
 
 fs.writeFileSync(path.join(DIST, 'config.js'), `// Généré le ${new Date().toISOString()} par tools/cloud/pages-build.mjs — configuration publique (aucun secret)
-export const CONFIG = ${JSON.stringify({ url, key, vapid, backupUrl: backupUrl || '__BACKUP_URL__', allowSignup: e.SIGNUP_LOCKED !== '1', build: buildId, edition }, null, 2)};
+export const CONFIG = ${JSON.stringify({ url, key, vapid, backupUrl: backupUrl || '__BACKUP_URL__', allowSignup: e.SIGNUP_LOCKED === '0', build: buildId, edition }, null, 2)};
 `);
 
 // ---------- identité de l'application publiée (nom, icônes, raccourcis) ----------
-if (edition !== 'full') {
+{
   const ID = {
     perso: { name: 'Finance', long: 'Finance — revenus, dépenses, patrimoine', desc: 'Suivi perso : revenus, dépenses, résultat, cashflow et patrimoine', shortcuts: [{ name: 'Nouvelle opération', url: '/#/ops?new=1' }, { name: 'Patrimoine', url: '/#/wealth' }] },
-    pro: { name: 'Finance Pro', long: 'Finance Pro — entreprise, bourse, conseils', desc: 'Projets : entreprise, bourse, conseils, impôt et recommandations', shortcuts: [{ name: 'Entreprise', url: '/#/entreprise' }, { name: 'Bourse', url: '/#/bourse' }, { name: 'Conseils', url: '/#/reco' }] },
     immo: { name: 'Finance Immo', long: 'Finance Immo — mes biens immobiliers', desc: 'Immobilier : projets, loyers, locataires, associés et reporting', shortcuts: [{ name: 'Encaisser les loyers', url: '/#/immo' }, { name: 'Reporting', url: '/#/report' }, { name: 'Nouvelle opération', url: '/#/ops?new=1' }] },
   }[edition];
   const icon = (n) => `/icons/${edition}-${n}-noir.png`;
@@ -84,4 +84,4 @@ for (const f of ['config.js', 'sw.js']) {
   const left = (t.match(/__[A-Z_]+__/g) || []).filter((x) => x !== '__BACKUP_URL__');
   if (left.length) fail(`${f} contient encore des placeholders : ${[...new Set(left)].join(', ')}`);
 }
-console.log(`Site construit dans dist/ — ${{ full: 'Cockpit', perso: 'Finance', pro: 'Finance Pro', immo: 'Finance Immo' }[edition]}, build ${buildId}, ${assets.length} fichiers, projet ${url.slice(8, 28)}…, inscriptions ${e.SIGNUP_LOCKED === '1' ? 'fermées' : 'ouvertes'}`);
+console.log(`Site construit dans dist/ — ${{ perso: 'Finance', immo: 'Finance Immo' }[edition]}, build ${buildId}, ${assets.length} fichiers, projet ${url.slice(8, 28)}…, inscriptions ${e.SIGNUP_LOCKED === '0' ? 'ouvertes' : 'fermées'}`);

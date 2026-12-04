@@ -27,12 +27,10 @@ test('santé : un score par domaine, global = moyenne des domaines, actions clas
   assert.ok(perso.indicators.length >= 4 && perso.indicators.every((i) => i.domain === 'Perso'));
   const immo = core.financialHealth(ctx, { scope: 'Immobilier', partOf: () => 0.67, projets: ctx.data.projets.filter((p) => p.type === 'Immobilier') });
   assert.ok(immo.indicators.some((i) => i.id === 'loyers'));
-  // entreprise : indicateurs fournis par le module Entreprise
-  const ent = core.financialHealth(ctx, { scope: 'Entreprise', entreprise: () => [{ id: 'x', label: 'Test', value: 1, fmt: 'n', level: 'bad', text: 't' }] });
-  assert.equal(ent.score, 20); assert.equal(ent.label, 'Fragile');
   // pas de données : pas de score
   assert.equal(core.financialHealth(ctx, { scope: 'Bourse' }).score, null);
-  assert.equal(core.financialHealth(ctx, { scope: 'Entreprise' }).score, null);
+  assert.ok(!core.HEALTH_DOMAINS.includes('Entreprise'), 'le domaine Entreprise n\'existe plus');
+  assert.deepEqual(core.financialHealth(ctx, { scope: 'Entreprise' }).domains, [], 'un ancien filtre Entreprise ne produit plus aucun domaine');
 });
 
 test('santé bourse : concentration, secteurs, frais, devise', () => {
@@ -49,14 +47,14 @@ test('santé bourse : concentration, secteurs, frais, devise', () => {
   assert.ok(byId.frais.value < 0.01 && byId.frais.level === 'good');
 });
 
-test('l\'entreprise n\'est jamais additionnée : trésorerie à part, total = perso + immobilier', () => {
+test('trésorerie : total = perso + immobilier (ma part) ; d\'anciennes lignes Entreprise sont ignorées', () => {
   const d2 = buildMockDb({ withBackup: false });
-  d2.tx.push({ ...d2.tx[0], id: crypto.randomUUID(), activite: 'Entreprise', projet_id: d2.projets[1].id, sens: 'Revenu', categorie: 'Prestations', montant: 10000, montant_eur: 10000, devise: 'EUR', taux: 1, nature: 'Courant', date: '2026-11-10', periode: '2026-11' });
+  d2.tx.push({ ...d2.tx[0], id: crypto.randomUUID(), activite: 'Entreprise', projet_id: null, sens: 'Revenu', categorie: 'Prestations', montant: 10000, montant_eur: 10000, devise: 'EUR', taux: 1, nature: 'Courant', date: '2026-11-10', periode: '2026-11' });
   const c = ctxFrom(d2);
   const cash = core.cashPosition(c, { partOf: () => 0.67, isMine: () => true });
-  assert.equal(cash.entreprises.length, 1); assert.equal(cash.entreprises[0].eur, 10000);
+  assert.equal(cash.entreprises, undefined);
   const perso = c.data.tx.filter((t) => t.activite === 'Perso').reduce((s, t) => s + (t.sens === 'Revenu' ? 1 : -1) * t.montantEur, 0);
-  assert.ok(Math.abs(cash.perso.eur - perso) < 0.01, 'le perso n\'inclut pas l\'entreprise');
+  assert.ok(Math.abs(cash.perso.eur - perso) < 0.01, 'le perso n\'inclut pas les anciennes lignes Entreprise');
   assert.ok(Math.abs(cash.totalMineEur - (cash.perso.eur + cash.projets.reduce((s, p) => s + p.mineEur, 0))) < 0.01);
 });
 

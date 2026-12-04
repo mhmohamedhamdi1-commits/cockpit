@@ -19,12 +19,12 @@ export async function pushStatus() {
 
 export async function enablePush() {
   const perm = await Notification.requestPermission();   // doit suivre un appui de l'utilisateur
-  if (perm !== 'granted') throw new Error('Notifications refusées. Réactive-les dans les réglages de l’appareil (Notifications › Cockpit).');
+  if (perm !== 'granted') throw new Error('Notifications refusées. Réactive-les dans les réglages de l’appareil (Notifications › Finance).');
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CONFIG.vapid) });
   const j = sub.toJSON();
-  const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, label: deviceLabel() + (EDITION === 'full' ? '' : ` · ${ED.name}`), app: EDITION, fail_count: 0 }, { onConflict: 'endpoint' });
+  const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, label: deviceLabel() + ` · ${ED.name}`, app: EDITION, fail_count: 0 }, { onConflict: 'endpoint' });
   if (error) throw error;
 }
 

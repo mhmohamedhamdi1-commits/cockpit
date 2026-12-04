@@ -1,6 +1,6 @@
 // Écran « Reporting » : tableau mois par mois façon Excel (même mise en forme que la feuille Reporting).
 // Finance : reporting perso (Revenu, Dépenses, Résultat, Projets & Investissement, Impôts, CashFlow, Patrimoine, % Épargne).
-// Finance Immo : reporting immobilier (MAD, ma part / 100 %, par projet). Cockpit : les deux, au choix.
+// Finance Immo : reporting immobilier (MAD, ma part / 100 %, par projet). Finance : reporting perso (EUR).
 import { h, icon, clear } from '../util.js';
 import { S, emit, savePrefs, partOf, immoProjets } from '../state.js';
 import { groupOf } from '../calc.js';
@@ -8,11 +8,11 @@ import { activeTenants } from '../core.js';
 import { segmented } from '../ui.js';
 import { comptesAt, valueAt, netWorthParts, ensureQuotes } from '../market.js';
 import { reportPerso, reportImmo } from '../report.js';
-import { isImmo as isImmoEd, isFull } from '../edition.js';
+import { isImmo as isImmoEd } from '../edition.js';
 import { openDetail } from './detail.js';
 
 const st = { year: null, kind: null, open: new Set() };
-const kind = () => (isImmoEd ? 'immo' : isFull ? (st.kind || 'perso') : 'perso');
+const kind = () => (isImmoEd ? 'immo' : 'perso');
 export function meta() { return { title: 'Reporting', sub: kind() === 'immo' ? 'Immobilier mois par mois, en dirhams' : 'Revenus, dépenses, résultat, cashflow et patrimoine mois par mois', period: false, immoToggle: kind() === 'immo' }; }
 export function badge() { return 0; }
 
@@ -79,7 +79,6 @@ export function render() {
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Année précédente', onClick: () => { st.year = year - 1; emit(); } }, icon('left', 18)),
       h('b', null, String(year)),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Année suivante', onClick: () => { st.year = year + 1; emit(); } }, icon('right', 18))),
-    isFull ? segmented([{ value: 'perso', label: 'Perso' }, { value: 'immo', label: 'Immobilier' }], kind(), (v) => { st.kind = v; emit(); }, 'sm') : null,
     kind() === 'immo' && immoProjets().length > 1 ? segmented([{ value: '', label: 'Tous les projets' }, ...immoProjets().map((p) => ({ value: p.id, label: p.nom }))], S.immoProjet || '', (v) => { S.immoProjet = v; savePrefs(); emit(); }, 'sm') : null,
     h('span', { class: 'rp-unit' }, rep.devise === 'MAD' ? `en dirhams${S.immoView === 'mine' ? ', ma part' : ', 100 %'}` : 'en euros'),
     h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { const all = rep.rows.filter((r) => r.expandable).map((r) => r.id); if (all.every((id) => st.open.has(id))) st.open.clear(); else all.forEach((id) => st.open.add(id)); emit(); } }, icon('list', 14), 'Tout déplier / replier'));

@@ -44,7 +44,7 @@ export async function exportExcel(data = null, name = null) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
-// Restauration complète depuis un fichier Excel (export Cockpit ou ancien Finances_Data.xlsx)
+// Restauration complète depuis un fichier Excel (export de l'application ou ancien Finances_Data.xlsx)
 export function importExcel() {
   const input = h('input', { type: 'file', accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', style: { display: 'none' } });
   input.addEventListener('change', async () => {
@@ -102,7 +102,7 @@ export async function backToPoint(p) {
 }
 
 // ---------- Historique des modifications ----------
-const TBL_LABEL = { tx: 'Opération', categories: 'Catégorie', lots: 'Lot', tenants: 'Locataire', clients: 'Client', invoices: 'Facture', recurring: 'Automatisme', accounts: 'Compte', snapshots: 'Relevé', params: 'Paramètre', rappels: 'Rappel' };
+const TBL_LABEL = { tx: 'Opération', categories: 'Catégorie', lots: 'Lot', tenants: 'Locataire', recurring: 'Automatisme', accounts: 'Compte', snapshots: 'Relevé', params: 'Paramètre', rappels: 'Rappel' };
 const ACT_LABEL = { insert: 'Création', update: 'Modification', delete: 'Suppression', restore: 'Récupération' };
 export async function openHistory() {
   const box = h('div', null, h('div', { class: 'muted' }, 'Chargement…'));
@@ -143,7 +143,7 @@ export async function downloadBackup(key) {
   const b = await backupFetch('/get?key=' + encodeURIComponent(key));
   const ui = {};
   for (const t of TABLES) ui[t.key] = (b.tables[t.key] || []).filter((r) => !r.deleted_at).map((r) => fromDb(t, r));
-  await exportExcel(ui, `Cockpit_Sauvegarde_${key.split('/').pop()}.xlsx`);
+  await exportExcel(ui, `Finance_Sauvegarde_${key.split('/').pop()}.xlsx`);
 }
 export async function restoreBackup(key) {
   if (!(await confirmBox(`Remplacer toutes les données par la sauvegarde « ${key} » ? Un point de restauration est créé avant.`, { ok: 'Restaurer', danger: true }))) return;

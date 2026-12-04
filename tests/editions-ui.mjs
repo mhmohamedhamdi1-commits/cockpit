@@ -1,4 +1,4 @@
-// Trois applications, un seul code : Finance (perso), Finance Pro (projets) et Cockpit (complète). Fausse API.
+// Deux applications, un seul code : Finance (perso) et Finance Immo (immobilier). Fausse API.
 // Vérifie pour chaque édition : nom, icônes, menu, écrans disponibles, activités, accueil, patrimoine, récurrents, notifications.
 import fs from 'node:fs';
 import { devices } from 'playwright';
@@ -36,6 +36,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(mf.short_name === 'Finance' && mf.id === '/?app=perso' && mf.icons.every((i) => i.src.startsWith('/icons/perso-')) && fs.existsSync(dir + mf.icons[0].src), 'manifeste : nom « Finance », icônes porte-monnaie, identifiant propre');
   ok(/<title>Finance<\/title>/.test(fs.readFileSync(dir + '/index.html', 'utf8')) && fs.readFileSync(dir + '/config.js', 'utf8').includes('"edition": "perso"'), 'titre et configuration de l’édition');
   ok((await txt(p, '.side .brand')).trim() === 'Finance', 'menu : marque « Finance »');
+  ok(fs.readFileSync(dir + '/config.js', 'utf8').includes('"allowSignup": false'), 'inscriptions fermées par défaut dans la configuration publiée');
   const nav = await navLabels(p);
   ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Importer un relevé, Patrimoine, Bourse, Automatismes, Paramètres', nav.join(', '));
   ok(await p.$('.navmore') === null, 'menu : pas de « Plus » (tout est visible)');
@@ -43,7 +44,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(await vis(p, '.top .seg') === 0, 'pas de bouton de répartition par activité (Perso uniquement)');
   const dash = await txt(p, '.page');
   ok(await vis(p, '[data-kpi="pat"]') === 1 && await vis(p, '[data-kpi="cash"]') === 1 && await vis(p, '[data-kpi="rev"]') === 1 && await vis(p, '[data-kpi="dep"]') === 1 && await vis(p, '[data-kpi="res"]') === 1 && await vis(p, '[data-kpi="inv"]') === 1 && await vis(p, '[data-kpi="moy"]') === 1, 'accueil : tuiles Patrimoine, Cashflow, Revenus, Dépenses, Résultat, Investi et Moyennes');
-  ok(!/Que faire de ton argent/.test(dash) && !/dorment/.test(dash), 'accueil : pas de conseils (ils sont dans Finance Pro)');
+  ok(!/Que faire de ton argent/.test(dash) && !/dorment/.test(dash), 'accueil : pas de conseils');
   ok(await vis(p, '.hero-act') === 0 && await vis(p, '[data-kpi="import"]') === 1, 'accueil : plus de boutons ronds, une seule ligne « Importer un relevé »');
   // reporting façon Excel
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); await p.waitForTimeout(300);
@@ -69,12 +70,11 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(!(await txt(p, '.modal')).includes('Activité'), 'nouvelle opération : pas de choix d’activité (Perso)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // écran d'un autre module : renvoie à l'accueil
-  await p.goto(srv.url + '/#/reco'); await p.waitForTimeout(400);
-  ok(/^(Bonjour|Bonsoir)/.test(await txt(p, '.top h1')), 'lien vers un écran de Finance Pro (#/reco) → accueil');
+  for (const r of ['reco', 'entreprise', 'impot', 'goals', 'news', 'immo']) { await p.goto(srv.url + '/#/' + r); await p.waitForTimeout(300); ok(/^(Bonjour|Bonsoir)/.test(await txt(p, '.top h1')), `écran supprimé ou d’une autre application (#/${r}) → accueil`); }
   // bourse : page dédiée dans Finance
   await p.goto(srv.url + '/#/bourse'); await p.waitForSelector('.page .card'); await p.waitForTimeout(500);
   ok((await txt(p, '.top h1')).startsWith('Bourse') && /Alphabet/.test(await txt(p, '.page')), 'bourse : page dédiée avec les positions');
-  // patrimoine : bourse en lecture, pas de lien vers les écrans Pro
+  // patrimoine : bourse en lecture
   await p.goto(srv.url + '/#/wealth'); await p.waitForSelector('.page .card'); await p.waitForTimeout(600);
   const w = await txt(p, '.page');
   ok(/Ma bourse/.test(w) && /Alphabet/.test(w), 'patrimoine : positions de bourse en lecture');
@@ -101,55 +101,6 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   const tabs = await p.$$eval('.tabbar > *', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
   ok(tabs.join('|') === 'Accueil|Reporting||Opérations|Plus', 'iPhone : barre Accueil, Reporting, +, Opérations, Plus', tabs.join('|'));
   await p.screenshot({ path: '/tmp/ed-perso-m.png' });
-  ok(!p.errs.length, 'iPhone : aucune erreur JS', p.errs.join(' | '));
-  await ctx.close(); srv.close();
-}
-
-// ======================= Finance Pro =======================
-{
-  console.log('—— Finance Pro');
-  const { ctx, p, srv, api, dir } = await open('pro', 8823);
-  const mf = JSON.parse(fs.readFileSync(dir + '/manifest.webmanifest', 'utf8'));
-  ok(mf.short_name === 'Finance Pro' && mf.icons.every((i) => i.src.startsWith('/icons/pro-')), 'manifeste : nom « Finance Pro », icônes mallette');
-  ok((await txt(p, '.side .brand')).trim() === 'Finance Pro', 'menu : marque « Finance Pro »');
-  const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Entreprise', 'Bourse', 'Conseils']), 'menu : Accueil, Entreprise, Bourse, Conseils (plus d’immobilier)', nav.join(', '));
-  await p.click('.navmore'); await p.waitForTimeout(150);
-  const more = await p.$$eval('.navsub a', (els) => els.map((e) => e.textContent.trim()));
-  ok(['Opérations', 'Impôt', 'Objectifs', 'Actualités', 'Patrimoine', 'Automatismes', 'Paramètres'].every((x) => more.includes(x)) && !more.includes('Immobilier'), '« Plus » : opérations, impôt, objectifs, actualités, patrimoine, automatismes, paramètres', more.join(', '));
-  ok((await p.$eval('html', (e) => e.dataset.ui)) === 'complet', 'affichage complet par défaut');
-  const tiles = await p.$$eval('.protile .t', (els) => els.map((e) => e.innerText.trim()));
-  ok(tiles.join('|') === 'Entreprise|Bourse|Immobilier', 'accueil : tuiles Entreprise, Bourse et lien Immobilier', tiles.join('|'));
-  ok((await p.$eval('.protile >> nth=2', (e) => e.href)).includes('finance-immo-mh'), 'tuile Immobilier → application Finance Immo');
-  ok((await txt(p, '.hero')).includes('Patrimoine global'), 'accueil : patrimoine global en lecture');
-  ok(!/loyer/i.test(await txt(p, '.card.todo')), 'À faire : pas d’alerte de loyers (dans Finance Immo)');
-  await p.screenshot({ path: '/tmp/ed-pro-home.png' });
-  await p.goto(srv.url + '/#/immo'); await p.waitForTimeout(400);
-  ok((await txt(p, '.top h1')).startsWith('Accueil'), '#/immo indisponible dans Finance Pro → accueil');
-  await p.goto(srv.url + '/#/ops'); await p.waitForSelector('.page .card');
-  const libs = await p.$$eval('.txlist .txav', (els) => [...new Set(els.map((e) => e.className.replace('txav', '').trim()))]);
-  ok(libs.every((a) => a === 'Entreprise'), 'opérations : entreprise uniquement', libs.join(','));
-  ok(await vis(p, '.top .seg') === 0, 'pas de bouton de répartition (une seule activité)');
-  await p.click('.side .btn.primary'); await p.waitForSelector('.modal input.amount');
-  ok(!(await txt(p, '.modal')).includes('Activité'), 'nouvelle opération : entreprise (pas de choix d’activité)');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  await p.goto(srv.url + '/#/wealth'); await p.waitForSelector('.page .card'); await p.waitForTimeout(300);
-  ok(await p.$('button:has-text("Nouveau relevé")') === null && /lecture seule/.test(await txt(p, '.page')), 'patrimoine : lecture seule (relevés dans Finance)');
-  for (const r of ['reco', 'bourse', 'impot', 'goals', 'news', 'entreprise']) { await p.goto(srv.url + '/#/' + r); await p.waitForSelector('.page .card', { timeout: 10000 }).catch(() => {}); ok(!(await txt(p, '.top h1')).startsWith('Accueil') && await p.$('.page pre') === null, `écran ${r} disponible`); }
-  await p.goto(srv.url + '/#/recurring'); await p.waitForSelector('.page .card'); await p.waitForTimeout(300);
-  const r = await txt(p, '.page');
-  ok(/Expert-comptable/.test(r) && !/Syndic immeuble/.test(r) && !/Netflix/.test(r), 'automatismes : récurrents de l’entreprise seulement');
-  await p.goto(srv.url + '/#/settings'); await p.waitForSelector('.toggles');
-  const t = await txt(p, '.toggles');
-  ok(/Factures/.test(t) && !/Loyers en retard/.test(t) && !/Rappel de saisie/.test(t), 'notifications : entreprise, échéances, briefing (pas les loyers)');
-  ok(!p.errs.length, 'aucune erreur JS', p.errs.join(' | '));
-  await ctx.close(); srv.close();
-}
-{
-  const { ctx, p, srv } = await open('pro', 8824, devices['iPhone 14']);
-  const tabs = await p.$$eval('.tabbar > *', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-  ok(tabs.join('|') === 'Accueil|Entreprise||Bourse|Plus', 'iPhone : barre Accueil, Entreprise, +, Bourse, Plus', tabs.join('|'));
-  await p.screenshot({ path: '/tmp/ed-pro-m.png' });
   ok(!p.errs.length, 'iPhone : aucune erreur JS', p.errs.join(' | '));
   await ctx.close(); srv.close();
 }
@@ -183,7 +134,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   const modal = await txt(p, '.modal');
   ok(!modal.includes('Activité') && /MAD/.test(modal), 'nouvelle opération : immobilier, en dirhams');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  for (const r of ['dashboard', 'bourse', 'reco', 'entreprise', 'wealth']) { await p.goto(srv.url + '/#/' + r); await p.waitForTimeout(250); ok(await vis(p, '[data-kpi="ipat"]') === 1, `#/${r} indisponible → accueil immobilier`); }
+  for (const r of ['dashboard', 'bourse', 'reco', 'entreprise', 'impot', 'wealth']) { await p.goto(srv.url + '/#/' + r); await p.waitForTimeout(250); ok(await vis(p, '[data-kpi="ipat"]') === 1, `#/${r} indisponible → accueil immobilier`); }
   await p.goto(srv.url + '/#/recurring'); await p.waitForSelector('.page .card'); await p.waitForTimeout(300);
   const rr = await txt(p, '.page');
   ok(/Syndic immeuble/.test(rr) && !/Netflix/.test(rr) && !/Expert-comptable/.test(rr), 'automatismes : récurrents immobiliers seulement');
@@ -206,21 +157,5 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   await ctx.close(); srv.close();
 }
 
-// ======================= Cockpit (complète) =======================
-{
-  console.log('—— Cockpit (complète)');
-  // un ancien choix « simple » posé automatiquement hier est oublié : Cockpit revient en affichage complet
-  const { ctx, p, srv } = await open('full', 8825, undefined, {}, { rawPrefs: { uiMode: 'simple' } });
-  ok((await p.$eval('html', (e) => e.dataset.ui)) === 'complet', 'Cockpit : affichage complet par défaut (ancien choix automatique oublié)');
-  const seg = await p.$$eval('.top .seg button', (els) => els.map((e) => e.innerText.trim()));
-  ok(seg.join('|') === 'Tout|Perso|Entreprise|Immobilier|Bourse', 'Cockpit : bouton de répartition Tout / Perso / Entreprise / Immobilier / Bourse', seg.join('|'));
-  ok(/Cashflow/.test(await txt(p, '.page')), 'Cockpit : brique cashflow visible');
-  ok((await txt(p, '.side .brand')).trim() === 'Cockpit', 'Cockpit : marque inchangée');
-  await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp');
-  await p.click('.rp-bar .seg button:has-text("Immobilier")'); await p.waitForTimeout(300);
-  ok((await txt(p, 'table.rp')).includes('Revenu locatif'), 'Cockpit : reporting Perso et Immobilier au choix');
-  ok(!p.errs.length, 'aucune erreur JS', p.errs.join(' | '));
-  await ctx.close(); srv.close();
-}
 await b.close();
 console.log(`\n${n - fails}/${n} contrôles réussis`); process.exit(fails ? 1 : 0);

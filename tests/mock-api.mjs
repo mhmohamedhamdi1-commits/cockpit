@@ -6,14 +6,14 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { BY_ENTITY, TABLES } from '../app/js/schema.js';
-import { UID, MOCK_QUOTES, MOCK_ANALYSTS, MOCK_IPOS } from './mockdata.mjs';
+import { UID, MOCK_QUOTES } from './mockdata.mjs';
 
 export const FAKE_URL = 'https://abcdefghijklmnopqrst.supabase.co';
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 // Construit dist/ avec une configuration factice (le navigateur ne contactera jamais ce domaine : tout est intercepté)
-export function buildDist(dir = path.join(ROOT, 'dist'), edition = 'full') {
+export function buildDist(dir = path.join(ROOT, 'dist'), edition = 'perso') {
   execFileSync('node', [path.join(ROOT, 'tools/cloud/pages-build.mjs')], { cwd: ROOT, stdio: 'pipe', env: { ...process.env, EDITION: edition, DIST_DIR: dir, SUPABASE_URL: FAKE_URL, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mockmockmockmockmockmock', VAPID_PUBLIC_KEY: 'BMockMockMockMockMockMock' } });
 }
 export function serveDist(port = 8788, dir = path.join(ROOT, 'dist')) {
@@ -44,20 +44,11 @@ let newSeq = 100000;
 function normalize(db, table, r, fx) {
   if (table === 'tx') {
     r.devise = ['EUR', 'MAD', 'USD', 'GBP', 'CHF'].includes(r.devise) ? r.devise : 'EUR';
-    if (r.activite === 'Freelance') r.activite = 'Entreprise';
     const rate = r.devise === 'EUR' ? 1 : (r.taux > 0 && r.taux !== 1 ? r.taux : fx[r.devise] || 1);
     r.taux = rate; r.montant = round2(Number(r.montant)); r.montant_eur = round2(r.montant * rate);
     r.periode = r.periode || r.date.slice(0, 7);
     if (!r.nature) r.nature = (db.categories.find((c) => c.activite === r.activite && c.sens === r.sens && c.categorie === r.categorie) || {}).nature || 'Courant';
     for (const k of ['detail', 'libelle', 'tiers', 'lot', 'ref', 'note']) r[k] = r[k] ?? '';
-  } else if (table === 'invoices') {
-    if (!r.ht) r.ht = round2((r.jours || 0) * (r.tjm || 0));
-    r.ttc = round2(r.ht * (1 + (r.tva || 0)));
-    if (!r.numero) {
-      const yr = (r.emission || r.periode).slice(0, 4);
-      const n = Math.max(0, ...db.invoices.filter((i) => !i.deleted_at && i.numero.startsWith(`F-${yr}-`) && (i.projet_id || null) === (r.projet_id || null)).map((i) => +i.numero.slice(-3))) + 1;
-      r.numero = `F-${yr}-${String(n).padStart(3, '0')}`;
-    }
   } else if (table === 'lots' && !String(r.code || '').trim()) {
     const used = db.lots.filter((l) => !l.deleted_at && (l.projet_id || null) === (r.projet_id || null) && /^\d+$/.test(l.code)).map((l) => +l.code);
     r.code = pad(Math.max(-1, ...used) + 1);
@@ -82,20 +73,7 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
       const body = JSON.parse(req.postData() || '{}');
       if (body.action === 'quotes') return json({ quotes: MOCK_QUOTES.filter((q) => (body.symbols || []).includes(q.symbole)) });
       if (body.action === 'search') return json({ results: [{ symbole: 'CW8.PA', nom: 'Amundi MSCI World', place: 'Paris', type: 'ETF', secteur: '' }, { symbole: 'MSFT', nom: 'Microsoft Corporation', place: 'NASDAQ', type: 'Action', secteur: 'Technologie' }] });
-      if (body.action === 'analysts') return json({ items: MOCK_ANALYSTS.filter((a) => (body.symbols || []).includes(a.symbole)) });
-      if (body.action === 'ideas') return json({ items: MOCK_ANALYSTS, total: MOCK_ANALYSTS.length, complet: true });
-      if (body.action === 'ipos') return json(MOCK_IPOS);
       return json({ ok: true });
-    }
-    // assistant IA : configuration en mémoire (par contexte de test), réponse fictive en Markdown
-    if (u.pathname === '/functions/v1/conseil') {
-      const body = JSON.parse(req.postData() || '{}');
-      log.push({ fn: 'conseil', body });
-      if (body.action === 'status') return json({ config: ctx.__ia || null });
-      if (body.action === 'save') { if (!/^AIza.{20,}/.test(body.cle || '')) return json({ error: 'Cette clé ne ressemble pas à une clé Google Gemini (gratuit)' }, 400); ctx.__ia = { fournisseur: body.fournisseur, modele: '', a_cle: true }; return json({ ok: true }); }
-      if (body.action === 'delete') { ctx.__ia = null; return json({ ok: true }); }
-      if (body.action === 'ask') return json({ texte: `## Ton plan\n- **Épargne de précaution** : ${body.contexte && body.contexte.plan ? body.contexte.plan.epargnePrecautionCible : '?'} €\n- Investis le reste sur un ETF monde\n\nÀ vérifier : taux et plafonds.`, fournisseur: 'gemini', modele: 'gemini-2.5-flash' });
-      return json({ error: 'action inconnue' }, 400);
     }
     if (u.pathname.startsWith('/functions/')) return json({ ok: true, sent: 0 });
     if (u.pathname.startsWith('/rest/v1/rpc/')) {
@@ -126,7 +104,6 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
     }
     const table = u.pathname.replace('/rest/v1/', '');
     if (table === 'fx_rates') return json([{ pair: 'MAD/EUR', rate: fx.MAD, date: new Date().toISOString().slice(0, 10), source: 'test' }, { pair: 'USD/EUR', rate: fx.USD, date: new Date().toISOString().slice(0, 10), source: 'test' }, { pair: 'GBP/EUR', rate: fx.GBP, date: new Date().toISOString().slice(0, 10), source: 'test' }, { pair: 'CHF/EUR', rate: fx.CHF, date: new Date().toISOString().slice(0, 10), source: 'test' }]);
-    if (table === 'bareme_fiscal') return json(db.bareme_fiscal || []);
     if (['projet_membres', 'cours_hist', 'restore_points', 'change_log', 'push_subscriptions'].includes(table)) return json([]);
     if (table === 'cours') return json(MOCK_QUOTES.map((q) => ({ ...q, maj: new Date().toISOString() })));
     const rows = db[table];

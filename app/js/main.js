@@ -11,45 +11,33 @@ import { enhance, closeMax } from './enhance.js';
 import { applyAppearance, applyPrivacy, togglePrivacy, eyeButton } from './theme.js';
 import { setLang, LANGS } from './i18n.js';
 import { openTxForm } from './txform.js';
-import * as dashboard from './views/dashboard.js';
 import * as opsView from './views/ops.js';
-import * as entreprise from './views/entreprise.js';
 import * as immo from './views/immo.js';
 import * as wealth from './views/wealth.js';
 import * as recurring from './views/recurring.js';
 import * as settings from './views/settings.js';
 import * as bourse from './views/bourse.js';
 import * as imports from './views/imports.js';
-import * as impot from './views/impot.js';
-import * as goals from './views/goals.js';
-import * as news from './views/news.js';
-import * as reco from './views/reco.js';
-import * as proHome from './views/pro-home.js';
 import * as reportView from './views/report.js';
 import * as home from './views/home.js';
 import * as immoHome from './views/immo-home.js';
 import { periodChoices } from './home-calc.js';
-import { EDITION, ED, hasRoute, isPro, isPerso, isImmo, alertVisible } from './edition.js';
+import { ED, hasRoute, isPerso, isImmo, alertVisible } from './edition.js';
 
 // main : sections principales (toujours visibles) ; les autres sont regroupées sous « Plus » dans le menu
 const ALL_ROUTES = {
-  dashboard: { label: 'Accueil', ic: 'dash', v: isPro ? proHome : isPerso ? home : dashboard },
+  dashboard: { label: 'Accueil', ic: 'dash', v: home },
   report: { label: 'Reporting', ic: 'sheet', v: reportView },
   ops: { label: 'Opérations', ic: 'list', v: opsView },
   imports: { label: isPerso ? 'Importer un relevé' : 'À valider', ic: 'inbox', v: imports },
   immo: { label: 'Immobilier', ic: 'building', v: isImmo ? immoHome : immo },
   loyers: { label: 'Loyers', ic: 'key', v: immo },   // Finance Immo : l'écran de gestion complet (grille des loyers, locataires, associés, capital, lots)
   wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
-  reco: { label: 'Conseils', ic: 'bulb', v: reco },
-  entreprise: { label: 'Entreprise', ic: 'brief', v: entreprise },
   bourse: { label: 'Bourse', ic: 'trend', v: bourse },
-  impot: { label: 'Impôt', ic: 'percent', v: impot },
-  goals: { label: 'Objectifs', ic: 'target', v: goals },
-  news: { label: 'Actualités', ic: 'newspaper', v: news },
   recurring: { label: 'Automatismes', ic: 'repeat', v: recurring },
   settings: { label: 'Paramètres', ic: 'sliders', v: settings },
 };
-// routes de l'application publiée (Cockpit, Finance ou Finance Pro) ; « main » = toujours visibles dans le menu
+// routes de l'application publiée (Finance ou Finance Immo) ; « main » = toujours visibles dans le menu
 const ROUTES = Object.fromEntries(Object.entries(ALL_ROUTES).filter(([k]) => hasRoute(k) && (k !== 'loyers' || isImmo)).map(([k, r]) => [k, { ...r, main: ED.main.includes(k) }]));
 if (isImmo && ROUTES.immo) ROUTES.immo = { ...ROUTES.immo, label: 'Accueil' };   // Finance Immo : l'écran Immobilier est l'accueil
 
@@ -243,9 +231,9 @@ function renderTop() {
     refs.top.append(segmented([{ value: 'mine', label: partLabel(pid) }, { value: 'full', label: 'Total (100 %)' }], S.immoView, (v) => { S.immoView = v; savePrefs(); emit(); }));
   }
   if (meta.activity && !isSimple() && ED.activities.length > 1) {   // affichage simple : filtre d'activité dans « Filtres » (Opérations), accueil = vue d'ensemble
-    const all = [{ value: 'Tout', label: 'Tout' }, { value: 'Perso', label: 'Perso', dot: 'bg-Perso' }, { value: 'Entreprise', label: 'Entreprise', dot: 'bg-Entreprise' }, { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' }, { value: 'Bourse', label: 'Bourse', dot: 'bg-Bourse' }]
+    const all = [{ value: 'Tout', label: 'Tout' }, { value: 'Perso', label: 'Perso', dot: 'bg-Perso' }, { value: 'Immobilier', label: 'Immobilier', dot: 'bg-Immobilier' }, { value: 'Bourse', label: 'Bourse', dot: 'bg-Bourse' }]
       .filter((a) => a.value === 'Tout' || a.value === 'Bourse' || ED.activities.includes(a.value));
-    const items = meta.activity === 'ops' || isPro ? all.filter((a) => a.value !== 'Bourse') : all;     // la bourse n'a pas d'opérations : filtre réservé au tableau de bord
+    const items = meta.activity === 'ops' ? all.filter((a) => a.value !== 'Bourse') : all;     // la bourse n'a pas d'opérations : filtre réservé au tableau de bord
     refs.top.append(segmented(items, items.some((a) => a.value === S.activity) ? S.activity : 'Tout', setActivity));
   }
   if (meta.period !== false) {
@@ -279,7 +267,6 @@ function renderView() {
 }
 function renderAll() {
   document.documentElement.dataset.ui = isSimple() ? 'simple' : 'complet';
-  if (isSimple() && !isPerso && S.route === 'dashboard' && S.activity !== 'Tout') S.activity = 'Tout';   // accueil simple : vue d'ensemble (le filtre par activité est dans Opérations)
   renderNav(); renderTop(); renderView(); document.title = `${ROUTES[S.route].label} — ${ED.name}`; updateBadge(); }
 
 async function acceptInvitation(code) {
@@ -300,7 +287,7 @@ function route() {
   if (k0 === 'invitation') { const code = new URLSearchParams(qs0 || '').get('i'); if (code) { acceptInvitation(code); return; } }
   const [k, qs] = (location.hash || '#/' + ED.home).replace('#/', '').split('?');
   const from = S.route;
-  S.route = ROUTES[k] ? k : (k === 'freelance' && ROUTES.entreprise ? 'entreprise' : ED.home);   // anciens liens (notifications) : Freelance -> Entreprise
+  S.route = ROUTES[k] ? k : ED.home;   // route inconnue ou supprimée (anciens liens, notifications) : retour à l'accueil
   { const order = Object.keys(ROUTES), a = order.indexOf(from), b = order.indexOf(S.route); pendingAnim = from === S.route ? '' : !started || a < 0 ? 'pg-up' : b > a ? 'pg-fwd' : 'pg-back'; started = true; }   // glissement façon iPhone : vers la droite si l'onglet est plus à droite
   S.args = Object.fromEntries(new URLSearchParams(qs || ''));
   renderAll();

@@ -42,8 +42,8 @@ export const lockEnabled = () => { const c = lockConfig(); return !!(c.enabled &
 export async function enableLock({ delay = 1 } = {}) {
   if (!webauthnSupported()) throw new Error('Ce navigateur ne gère pas la biométrie (WebAuthn).');
   const cred = await navigator.credentials.create({ publicKey: {
-    challenge: rnd(32), rp: { name: 'Cockpit', id: location.hostname },
-    user: { id: rnd(16), name: 'cockpit-verrou', displayName: 'Cockpit' },
+    challenge: rnd(32), rp: { name: ED.name, id: location.hostname },
+    user: { id: rnd(16), name: 'cockpit-verrou', displayName: ED.name },
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
     timeout: 60000, attestation: 'none' } });
@@ -93,9 +93,9 @@ export function showLock({ auto = true } = {}) {
     if (!confirm('Utiliser le mot de passe : tu seras déconnecté de cet appareil et devras te reconnecter (mot de passe + code ou Face ID). Continuer ?')) return;
     disableLock(); try { await sb.auth.signOut(); } catch { /* hors ligne */ } location.reload();
   } }, 'Utiliser mon mot de passe');
-  overlay = h('div', { class: 'lockscreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cockpit verrouillé' },
+  overlay = h('div', { class: 'lockscreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': ED.name + ' verrouillé' },
     h('div', { class: 'lockcard' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon(ED.glyph, 17)), ED.name),
-      h('h1', null, 'Cockpit est verrouillé'), h('p', { class: 'sec' }, `Vérifie ton identité avec ${biometricName()} (ou le code de l’appareil) pour ouvrir l’application.`), btn, status, out));
+      h('h1', null, ED.name + ' est verrouillé'), h('p', { class: 'sec' }, `Vérifie ton identité avec ${biometricName()} (ou le code de l’appareil) pour ouvrir l’application.`), btn, status, out));
   document.body.append(overlay);
   if (auto) setTimeout(() => attempt(status, btn), 250);
 }

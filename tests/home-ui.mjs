@@ -122,7 +122,7 @@ const digits = (s) => (s.match(/\d/g) || []).join('');
   ok(/Comptes bancaires/.test(await txt(p, '.dt-alloc')) && /Bourse/.test(await txt(p, '.dt-alloc')) && /Immobilier/.test(await txt(p, '.dt-alloc')), 'patrimoine = comptes + bourse + immobilier');
   const parts = (await p.$$eval('.dt-alloc .dt-row .dt-rr b', (els) => els.map((e) => Number(e.innerText.replace(/[^\d]/g, '')))));
   const total = Number(digits(await txt(p, '.dt-ha')));
-  ok(parts.reduce((a, c) => a + c, 0) === total, 'la somme des 3 parts = patrimoine total', `${parts.join('+')} vs ${total}`);
+  ok(Math.abs(parts.reduce((a, c) => a + c, 0) - total) <= 2, 'la somme des 3 parts = patrimoine total (±2 € d’arrondi)', `${parts.join('+')} vs ${total}`);
   await p.click('.dt-alloc .dt-row >> nth=0'); await p.waitForTimeout(300);
   ok((await txt(p, '.dt-ttl h2')) === 'Comptes bancaires' && await vis(p, '.dt-list .dt-row') >= 1, 'comptes : liste des soldes');
   await p.click('.dt-back'); await p.waitForTimeout(200); await p.click('.dt-alloc .dt-row >> nth=1'); await p.waitForTimeout(300);

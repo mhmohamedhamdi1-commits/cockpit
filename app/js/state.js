@@ -306,10 +306,6 @@ function applyLocal(batch) {
       r.montantEur = Math.round(r.montant * r.taux * 100) / 100;
       r.periode = r.periode || r.date.slice(0, 7);
       if (!r.nature) r.nature = (S.catMap[`${r.activite}|${r.sens}|${r.categorie}`] || {}).nature || 'Courant';
-    } else if (def.key === 'invoices') {
-      if (!r.ht) r.ht = Math.round(r.jours * r.tjm * 100) / 100;
-      r.ttc = Math.round(r.ht * (1 + r.tva) * 100) / 100;
-      if (!r.numero) r.numero = '(en attente)';
     } else if (def.key === 'snapshots') {
       r.soldeEur = Math.round(r.solde * rateToEur(r.devise) * 100) / 100;
     }
@@ -422,10 +418,9 @@ export async function post(path) { throw new Error('Action indisponible dans la 
 
 // ---------- Projets ----------
 export const isMine = (r) => !r || !r.uid || !S.user || r.uid === S.user.id;
-// Un « projet » est soit un immeuble (type Immobilier), soit une entreprise (type Entreprise)
+// Un « projet » est un immeuble (type Immobilier)
 export const isImmo = (p) => !p || (p.type || 'Immobilier') === 'Immobilier';
 export const immoProjets = () => (S.data.projets || []).filter(isImmo);
-export const entreprises = () => [...(S.data.projets || [])].filter((p) => p.type === 'Entreprise').sort((a, b) => (a.seq || 0) - (b.seq || 0));
 export const projetsVisibles = () => immoProjets().sort((a, b) => (isMine(b) - isMine(a)) || a.nom.localeCompare(b.nom));
 export function membershipOf(projetId) {
   return S.memberships.find((m) => m.projet_id === projetId && m.user_id === (S.user && S.user.id) && m.status === 'actif');
@@ -433,7 +428,7 @@ export function membershipOf(projetId) {
 // Ma part d'un projet : la part du propriétaire si c'est le mien, sinon celle fixée dans mon invitation
 // (plus de part globale : une opération sans projet prend la part de mon unique projet s'il n'y en a qu'un, sinon 100 %)
 export function partOf(projetId) {
-  const p = projetId && (S.data.projets || []).find((x) => x.id === projetId);   // immeuble ou entreprise : « ma part » du projet
+  const p = projetId && (S.data.projets || []).find((x) => x.id === projetId);   // « ma part » du projet immobilier
   if (!projetId || !p) {
     const own = immoProjets().filter(isMine);
     return own.length === 1 ? Number(own[0].part) : 1;
@@ -448,6 +443,6 @@ export function partLabel(projetId) {
   const parts = [...new Set(projetsVisibles().map((p) => Math.round(partOf(p.id) * 100)))];
   return parts.length === 1 ? `Ma part (${parts[0]} %)` : 'Ma part';
 }
-// Options pour les calculs d'associés d'un projet (immobilier ou entreprise)
+// Options pour les calculs d'associés d'un projet immobilier
 export const assocOpts = (p) => ({ memberships: S.memberships, ownerName: S.P.nom, amOwner: isMine(p) });
 export const projetOfLot = (lotNom) => { const l = S.data.lots.find((x) => x.nom === lotNom && isMine(x)) || S.data.lots.find((x) => x.nom === lotNom); return l ? l.projetId : ''; };
