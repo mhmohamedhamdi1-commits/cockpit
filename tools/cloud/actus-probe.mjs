@@ -14,8 +14,8 @@ console.log(`\nMarchés : ${marches.length}/${MARCHES.length}${errors.length ? '
 for (const m of marches) console.log(`  ${m.label.padEnd(8)} ${m.prix}  veille ${m.veille}  ${m.devise}`);
 const byCat = {}; for (const i of items) byCat[i.categorie] = (byCat[i.categorie] || 0) + 1;
 console.log('\nArticles par catégorie :', Object.entries(byCat).map(([k, v]) => `${CAT_BY_ID[k].short} ${v}`).join(' · '));
-// exemple pour un profil proche de celui de Mohamed
-const data = { ordres: [{ nom: 'Alphabet Inc.' }, { nom: 'Amundi MSCI World' }, { nom: 'Airbus SE' }], clients: [{ nom: 'Talan (Givenchy)' }], projets: [{ type: 'Entreprise', nom: 'Micro-entreprise' }, { type: 'Immobilier', nom: 'Amal 1', devise: 'MAD' }] };
+// exemple pour un profil proche de celui de Alex
+const data = { ordres: [{ nom: 'Alphabet Inc.' }, { nom: 'Amundi MSCI World' }, { nom: 'Airbus SE' }], clients: [{ nom: 'Client A' }], projets: [{ type: 'Entreprise', nom: 'Micro-entreprise' }, { type: 'Immobilier', nom: 'Résidence Test', devise: 'MAD' }] };
 const kw = keywordsFromData(data, DEFAULT_INTERETS);
 const today = new Date().toISOString().slice(0, 10);
 const b = composeBriefing({ marches, items, keywords: kw, today });

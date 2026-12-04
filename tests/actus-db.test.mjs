@@ -74,7 +74,7 @@ test('paramètres du briefing : présents pour un nouveau compte, ajoutés aux c
   await db.exec(`insert into auth.users values ('${B}')`);
   const get = async (uid) => Object.fromEntries((await q(`select cle, valeur from params where user_id = '${uid}' and cle like 'actus_%' or user_id = '${uid}' and cle = 'notif_actus'`)).map((r) => [r.cle, r.valeur]));
   const p = await get(B);
-  assert.equal(p.notif_actus, 'Oui'); assert.match(p.actus_interets, /LVMH.*Maroc.*football/); assert.equal(p.actus_categories.split(',').length, 7);
+  assert.equal(p.notif_actus, 'Oui'); assert.match(p.actus_interets, /ACME.*Maroc.*football/); assert.equal(p.actus_categories.split(',').length, 7);
   // un réglage modifié par l'utilisateur survit à un rejeu de la migration
   await db.exec(`update params set valeur = 'Non' where user_id = '${B}' and cle = 'notif_actus'`);
   await db.exec(mig('0008_actus.sql'));

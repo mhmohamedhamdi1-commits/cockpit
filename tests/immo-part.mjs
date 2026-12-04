@@ -10,7 +10,7 @@ const UID = '2b2c1079-0000-4000-8000-000000000001';
 const now = new Date().toISOString(), month = now.slice(0, 7), date = `${month}-01`;
 let seq = 1;
 const base = () => ({ id: crypto.randomUUID(), user_id: UID, seq: seq++, version: 1, created_at: now, updated_at: now, deleted_at: null, legacy_id: null });
-const P1 = { ...base(), nom: 'Amal 1', type: 'Immobilier', part: 0.67, devise: 'MAD', note: '' };
+const P1 = { ...base(), nom: 'Résidence Test', type: 'Immobilier', part: 0.67, devise: 'MAD', note: '' };
 const P2 = { ...base(), nom: 'Riad', type: 'Immobilier', part: 0.5, devise: 'MAD', note: '' };
 const tx = (projet, sens, categorie, montant, lot = '') => ({ ...base(), date, activite: 'Immobilier', sens, categorie, detail: '', libelle: categorie, montant, devise: 'MAD', taux: 0.0913,
   montant_eur: montant * 0.0913, nature: 'Courant', tiers: '', lot, periode: month, ref: '', note: '', projet_id: projet.id });
@@ -70,12 +70,12 @@ check(num(r.res) === 1503, 'Tous / Ma part : résultat = 900×67 % + 1800×50 % 
 await setView('Total'); r = await read();
 check(num(r.loyers) === 3000, 'Tous / Total : loyers = 3 000', r.loyers);
 check(num(r.res) === 2700, 'Tous / Total : résultat = 2 700', r.res);
-// Projet Amal 1 (67 %)
-await setProjet('Amal 1'); r = await read();
-check(r.seg.includes('Ma part (67 %)'), 'Amal 1 : bouton « Ma part (67 %) »', r.seg.join(' | '));
-check(num(r.loyers) === 1000, 'Amal 1 / Total : loyers = 1 000', r.loyers);
+// Projet Résidence Test (67 %)
+await setProjet('Résidence Test'); r = await read();
+check(r.seg.includes('Ma part (67 %)'), 'Résidence Test : bouton « Ma part (67 %) »', r.seg.join(' | '));
+check(num(r.loyers) === 1000, 'Résidence Test / Total : loyers = 1 000', r.loyers);
 await setView('Ma part'); r = await read();
-check(num(r.loyers) === 670, 'Amal 1 / Ma part : loyers = 670', r.loyers);
+check(num(r.loyers) === 670, 'Résidence Test / Ma part : loyers = 670', r.loyers);
 // Projet Riad (50 %)
 await setProjet('Riad'); r = await read();
 check(r.seg.includes('Ma part (50 %)'), 'Riad : bouton « Ma part (50 %) »', r.seg.join(' | '));

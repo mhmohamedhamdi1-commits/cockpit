@@ -50,9 +50,9 @@ test('plan : précaution incomplète → 70 % de l’épargne du mois dessus, du
 });
 
 test('diagnostic : action américaine déclarée en PEA signalée (non éligible)', () => {
-  const d = diagnosticPortefeuille([{ symbole: 'GOOGL', nom: 'Alphabet', type: 'Action', valeur: 1000, compte: 'PEA' }, { symbole: 'MC.PA', nom: 'LVMH', type: 'Action', valeur: 1000, compte: 'PEA' }, { symbole: 'CW8.PA', nom: 'MSCI World', type: 'ETF', valeur: 1000, compte: 'PEA' }]);
+  const d = diagnosticPortefeuille([{ symbole: 'GOOGL', nom: 'Alphabet', type: 'Action', valeur: 1000, compte: 'PEA' }, { symbole: 'MC.PA', nom: 'ACME', type: 'Action', valeur: 1000, compte: 'PEA' }, { symbole: 'CW8.PA', nom: 'MSCI World', type: 'ETF', valeur: 1000, compte: 'PEA' }]);
   const w = d.points.find((p) => /non éligible au PEA/.test(p.texte));
-  assert.ok(w && /Alphabet/.test(w.texte) && !/LVMH/.test(w.texte));
+  assert.ok(w && /Alphabet/.test(w.texte) && !/ACME/.test(w.texte));
 });
 
 test('plan : alertes de concentration et absence d’ETF ; patrimoine très immobilier', () => {

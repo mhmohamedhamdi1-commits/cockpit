@@ -9,7 +9,7 @@ const csv = (text, opts = {}) => { const rows = parseCsvRows(text); return parse
 const enc = (s) => new TextEncoder().encode(s);
 
 test('Crédit Agricole : préambule, Débit / Crédit en colonnes, virgule décimale, dd/mm/yyyy', () => {
-  const r = csv(`Compte courant;00012345678\nSolde au 31/10/2025;1 234,56\n\nDate;Libellé;Débit euros;Crédit euros;\n03/10/2025;PAIEMENT PAR CARTE CARREFOUR MARKET;45,60;;\n05/10/2025;VIREMENT SALAIRE LVMH;;2 850,00;\n"12/10/2025";PRELEVEMENT EDF;78,30;;\n`);
+  const r = csv(`Compte courant;00012345678\nSolde au 31/10/2025;1 234,56\n\nDate;Libellé;Débit euros;Crédit euros;\n03/10/2025;PAIEMENT PAR CARTE CARREFOUR MARKET;45,60;;\n05/10/2025;VIREMENT SALAIRE ACME;;2 850,00;\n"12/10/2025";PRELEVEMENT EDF;78,30;;\n`);
   assert.equal(r.error, undefined);
   assert.deepEqual(r.lines.map((l) => [l.date, l.montant, l.devise]), [['2025-10-03', -45.6, 'EUR'], ['2025-10-05', 2850, 'EUR'], ['2025-10-12', -78.3, 'EUR']]);
   assert.match(r.lines[0].libelle, /CARREFOUR/); assert.ok(r.lines.every((l) => l.hash && l.source === 'Banque'));
@@ -29,7 +29,7 @@ test('N26 : séparateur virgule, décimale point, Payee + Payment reference', ()
   assert.match(r.lines[0].libelle, /Spotify/);
 });
 test('Qonto : lignes refusées écartées, montant total TTC', () => {
-  const r = csv(`Statut;Date de l'opération (UTC);Contrepartie;Montant total (TTC);Devise;Référence\nExécutée;2025-10-04 09:12:00;OVH;-12,00;EUR;Facture\nRefusée;2025-10-05 10:00:00;Amazon;-99,00;EUR;\nExécutée;2025-10-06 12:00:00;Client Givenchy;3500,00;EUR;FA-12\n`);
+  const r = csv(`Statut;Date de l'opération (UTC);Contrepartie;Montant total (TTC);Devise;Référence\nExécutée;2025-10-04 09:12:00;OVH;-12,00;EUR;Facture\nRefusée;2025-10-05 10:00:00;Amazon;-99,00;EUR;\nExécutée;2025-10-06 12:00:00;Client Client A;3500,00;EUR;FA-12\n`);
   assert.equal(r.lines.length, 2); assert.equal(r.skipped.length, 1); assert.match(r.skipped[0].reason, /refus/);
 });
 test('Colonne « Sens » D / C avec montant non signé', () => {
@@ -82,7 +82,7 @@ test('PDF : colonnes Date / Libellé / Débit / Crédit / Solde, dates sans ann�
     it('ANCIEN SOLDE', 110, 740), right('1 000,00', 590, 740),
     it('03/10', 40, 720), it('PAIEMENT CB CARREFOUR', 110, 720), right('45,60', 440, 720), right('954,40', 590, 720),
     it('CARTE 4974', 110, 708),
-    it('05/10', 40, 690), it('VIR SALAIRE LVMH', 110, 690), right('2 850,00', 520, 690), right('3 804,40', 590, 690),
+    it('05/10', 40, 690), it('VIR SALAIRE ACME', 110, 690), right('2 850,00', 520, 690), right('3 804,40', 590, 690),
     it('NOUVEAU SOLDE', 110, 660), right('3 804,40', 590, 660)];
   const r = parsePdfGeneric(items);
   assert.equal(r.error, undefined);

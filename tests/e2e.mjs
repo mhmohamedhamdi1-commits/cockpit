@@ -356,9 +356,9 @@ await step('Recommandations v5 : avis d’analystes, idées, IPO réels ; écran
 });
 
 await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT ce projet en lecture seule, retrait d’accès immédiat', async () => {
-  // le propriétaire (T1) range ses lots dans « Amal 1 » et crée un « Projet 2 » privé
+  // le propriétaire (T1) range ses lots dans « Résidence Test » et crée un « Projet 2 » privé
   const p1 = crypto.randomUUID(), p2 = crypto.randomUUID();
-  const { error: e0 } = await T1.client.rpc('apply_ops', { p_ops: [{ e: 'projet', op: 'upsert', item: { id: p1, _insert: true, nom: `Amal test ${tag}`, part: 0.67 } }, { e: 'projet', op: 'upsert', item: { id: p2, _insert: true, nom: `Projet 2 ${tag}`, part: 1 } }, { e: 'lot', op: 'upsert', item: { nom: `Lot secret ${tag}`, projet_id: p2, loyer: 5000 } }] });
+  const { error: e0 } = await T1.client.rpc('apply_ops', { p_ops: [{ e: 'projet', op: 'upsert', item: { id: p1, _insert: true, nom: `Résidence test ${tag}`, part: 0.67 } }, { e: 'projet', op: 'upsert', item: { id: p2, _insert: true, nom: `Projet 2 ${tag}`, part: 1 } }, { e: 'lot', op: 'upsert', item: { nom: `Lot secret ${tag}`, projet_id: p2, loyer: 5000 } }] });
   if (e0) throw e0;
   const { data: lots } = await T1.client.from('lots').select('id,version,nom').is('projet_id', null);
   const { error: e1 } = await T1.client.rpc('apply_ops', { p_ops: lots.map((l) => ({ e: 'lot', op: 'upsert', item: { id: l.id, version: l.version, projet_id: p1 } })) });
@@ -366,9 +366,9 @@ await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT c
   // partage via l'interface (PC du propriétaire)
   await closeModals(A.page);
   await A.page.goto(APP + '/#/immo');
-  await A.page.click(`.pchip:has-text("Amal test ${tag}")`);
+  await A.page.click(`.pchip:has-text("Résidence test ${tag}")`);
   await A.page.click('.pdetail button:has-text("Partager")');
-  await A.page.fill('.modal input[placeholder="ex. Fatima (sœur)"]', 'Sœur test');
+  await A.page.fill('.modal input[placeholder="ex. Julie (sœur)"]', 'Sœur test');
   await A.page.fill('.modal input[placeholder="33"]', '33');
   await A.page.click('.modal button:has-text("Créer un lien d’invitation")');
   const link = (await A.page.innerText('.modal .invlink code', { timeout: 15000 })).trim();
@@ -379,7 +379,7 @@ await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT c
   await login(G.page, T2);
   await G.page.goto(link.replace(/^https?:\/\/[^/]+/, APP));
   await waitText(G.page, 'Tu as maintenant accès', 20000);
-  await waitText(G.page, `Amal test ${tag}`);
+  await waitText(G.page, `Résidence test ${tag}`);
   const body = await G.page.innerText('body');
   assert.ok(!body.includes(`Projet 2 ${tag}`), 'Projet 2 invisible');
   assert.ok(body.includes('lecture seule'), 'mention lecture seule');
@@ -415,7 +415,7 @@ await step('Projet partagé : lien d’invitation, l’invité voit UNIQUEMENT c
   assert.equal(after.length, 0, 'plus aucun accès côté base');
   await G.page.evaluate(() => window.dispatchEvent(new Event('online')));
   await G.page.goto(APP + '/#/immo');
-  await waitNoText(G.page, `Amal test ${tag}`, 30000);
+  await waitNoText(G.page, `Résidence test ${tag}`, 30000);
   assert.deepEqual(G.page.errors, []);
   await G.ctx.close();
 });

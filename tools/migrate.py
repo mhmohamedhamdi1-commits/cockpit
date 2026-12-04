@@ -33,12 +33,12 @@ for r in w1['Revenues'].iter_rows(min_row=2, values_only=True):
     nat, comp, com = clean(nat), clean(comp), clean(com)
     note = com
     if typ == 'Revenu entreprise':
-        if 'Client Givenchy' in comp or 'Freelancing' in nat:
-            act, cat, nature, tiers = 'Freelance', 'Prestations', 'Courant', 'Talan (Givenchy)'
+        if 'Client Client A' in comp or 'Freelancing' in nat:
+            act, cat, nature, tiers = 'Freelance', 'Prestations', 'Courant', 'Client A'
         else:
             act, cat, nature, tiers = 'Perso', 'Salaire & primes', 'Courant', comp
-    elif typ == 'Revenu immobilier' and comp == 'Amal 1':
-        act, cat, nature, tiers = 'Perso', 'Distribution Amal 1', 'Financement', 'Amal 1'
+    elif typ == 'Revenu immobilier' and comp == 'Résidence Test':
+        act, cat, nature, tiers = 'Perso', 'Distribution Résidence Test', 'Financement', 'Résidence Test'
     else:
         act, cat, nature, tiers = 'Perso', REV_MAP.get(typ, 'Autres'), 'Courant', comp
     sens = 'Revenu'
@@ -80,7 +80,7 @@ for r in pat.iter_rows(min_row=2, max_row=13, values_only=True):
         SNAP.append([None, datetime.date(2026, 11, 22), nom, round(montant, 2), devise, round(montant * (RATE if devise == 'MAD' else 1), 2)])
 
 # ---------------------------------------------------------------- AMAL 1 (MAD)
-w4 = openpyxl.load_workbook(f('04. [PRO] Suivi Projet Amal 1.xlsx'), data_only=True)
+w4 = openpyxl.load_workbook(f('04. [PRO] Suivi Projet Résidence Test.xlsx'), data_only=True)
 fixlot = lambda s: re.sub(r'Coté', 'Côté', clean(s))
 loc_rows = [r for r in w4['Loc'].iter_rows(min_row=2, values_only=True) if r[0]]
 lot_label = {}
@@ -93,7 +93,7 @@ canon_name = lambda s: re.sub(r'\s*\(Old\)\s*$', '', clean(s))
 canon_name_fix = {'Soufiane BZIZ': 'Soufiane BAZIZ'}
 cname = lambda s: canon_name_fix.get(canon_name(s), canon_name(s))
 
-PLUS = {'Capital Mohamed': ('Apport en capital', 'Financement', 'Mohamed'), 'Capital Fatima': ('Apport en capital', 'Financement', 'Fatima'),
+PLUS = {'Capital Alex': ('Apport en capital', 'Financement', 'Alex'), 'Capital Julie': ('Apport en capital', 'Financement', 'Julie'),
         'Prêt': ('Prêt reçu', 'Financement', None), 'Revenu locatif': ('Loyer', 'Courant', None),
         'Caution mois': ('Caution reçue', 'Financement', None), 'Caution Electricité': ('Caution reçue', 'Financement', None),
         'Elec / Eau': ('Charges refacturées', 'Courant', None), 'Ménage': ('Charges refacturées', 'Courant', None)}
@@ -131,7 +131,7 @@ for r in w4['-'].iter_rows(min_row=2, values_only=True):
         if typ != 'Travaux':   # remboursement de frais d'exploitation : on annule plutôt la charge
             sens, cat = 'Revenu', 'Charges refacturées'
     cnt['-'] += add_tx(date, 'Immobilier', sens, cat, clean(nat) or cat, amt, 'MAD', nature, '', '', clean(ttrav), note)
-print("Amal: lignes + ", cnt['+'], " lignes - ", cnt['-'])
+print("Immo : lignes + ", cnt['+'], " lignes - ", cnt['-'])
 
 # Locataires / lots
 TEN_H = ["ID","Lot","Locataire","Loyer (MAD)","Charges forfait (MAD)","Date entrée","Date sortie","Caution (MAD)","Contact","Métier","Note"]
@@ -171,7 +171,7 @@ print("Opérations de loyer rattachées au bon lot :", fixed)
 # ---------------------------------------------------------------- FREELANCE (fichier 03)
 CLI_H = ["ID","Client","Devise","TJM","TVA","Compte dans la micro (Oui/Non)","Note"]
 INV_H = ["ID","N° facture","Client","Période","Jours","TJM","Devise","Montant HT","TVA","Montant TTC","Date facture","Statut","Date paiement","Note"]
-clients = [[None, 'Talan (Givenchy)', 'EUR', 810, 0.2, 'Oui', ''], [None, 'Algofi (OCP)', 'MAD', 3600, 0, 'Non', '']]
+clients = [[None, 'Client A', 'EUR', 810, 0.2, 'Oui', ''], [None, 'Algofi (OCP)', 'MAD', 3600, 0, 'Non', '']]
 w3 = openpyxl.load_workbook(f('03. [PRO] Suivi Entreprise.xlsx'), data_only=True)
 ws = w3['Projection Fin 27']
 cols = []   # (col, period)
@@ -183,13 +183,13 @@ invoices = []; seq = collections.Counter()
 def last_day(period):
     y, m = map(int, period.split('-')); nxt = datetime.date(y + (m == 12), m % 12 + 1, 1)
     return nxt - datetime.timedelta(days=1)
-for row, client, devise, tjm in ((3, 'Talan (Givenchy)', 'EUR', 810), (9, 'Algofi (OCP)', 'MAD', 3600)):
+for row, client, devise, tjm in ((3, 'Client A', 'EUR', 810), (9, 'Algofi (OCP)', 'MAD', 3600)):
     for c, per in cols:
         jours = ws.cell(row, c).value
         if not isinstance(jours, (int, float)) or jours <= 0: continue
-        tva = 0.2 if (client.startswith('Talan') and per >= '2027-01') else 0
+        tva = 0.2 if (client.startswith('Client A') and per >= '2027-01') else 0
         ht = jours * tjm
-        statut, paiement = ('Payée', paid_dates[per]) if (client.startswith('Talan') and per in paid_dates) else ('Planifiée', None)
+        statut, paiement = ('Payée', paid_dates[per]) if (client.startswith('Client A') and per in paid_dates) else ('Planifiée', None)
         seq[per[:4]] += 1
         invoices.append([None, '', client, per, jours, tjm, devise, ht, tva, round(ht * (1 + tva), 2),
                          last_day(per) if statut == 'Payée' else None, statut, paiement,
@@ -225,4 +225,4 @@ for t in tx: tot[(t[2], t[3], t[11])] += t[7]
 print("Totaux par (activité, sens, nature):")
 for k, v in sorted(tot.items()): print("  ", k, round(v))
 imm = sum((t[7] if t[3] == 'Revenu' else -t[7]) for t in tx if t[2] == 'Immobilier')
-print("Trésorerie Amal 1 (tous flux, MAD):", round(imm), "| lignes totales:", len(tx))
+print("Trésorerie Résidence Test (tous flux, MAD):", round(imm), "| lignes totales:", len(tx))

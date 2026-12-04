@@ -1,6 +1,6 @@
 # Cockpit multiplateforme — documentation, procédures et coûts
 
-Mise en service : 25/11/2026 · Application : **https://cockpit-finances.pages.dev** · Compte : mh.mohamedhamdi1@gmail.com
+Mise en service : 25/11/2026 · Application : **https://cockpit-finances.pages.dev**
 
 ---
 
@@ -112,7 +112,7 @@ Chaque ancien onglet = une table aux mêmes colonnes, plus : `id` (UUID créé p
 | 4 | Export Excel manuel | Où tu veux (iCloud, disque perso…) | — |
 | 5 | Instantané Supabase en cas de mise en veille | Supabase | 1 an |
 
-**Conseil** : une fois par mois, Paramètres › Données › « Exporter en Excel » et range le fichier hors du PC LVMH.
+**Conseil** : une fois par mois, Paramètres › Données › « Exporter en Excel » et range le fichier hors de ton ordinateur de travail.
 
 Vérifier la sauvegarde externe : `node tools/cloud/verify-backup.mjs` (déclenche, télécharge, déchiffre, compare à la base).
 
@@ -140,7 +140,6 @@ Paramètres › Données › Points de restauration › « Revenir ici ». L'ét
 ## 5. Procédure de déploiement
 
 Prérequis : `~/cockpit/.env` contenant `SUPABASE_ACCESS_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (+ secrets générés automatiquement).
-Sur le PC LVMH (proxy Zscaler) préfixer les commandes par :
 `export PATH=~/.local/node/bin:$PATH; unset NODE_TLS_REJECT_UNAUTHORIZED; export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`
 
 | Commande | Effet |
@@ -221,7 +220,5 @@ Bouton « Déconnexion » en bas du menu latéral (PC) et « Se déconnecter » 
 | **Environnements** : `main` → DEV, `release` → PROD ; déploiement PROD refusé hors `release` ; workflows GitHub (tests, déploiement) | `CONTRIBUTING.md`, `.github/workflows/` |
 
 ## 9. Points d'attention
-- **Jetons d'accès** transmis dans la conversation : à révoquer puis recréer (Supabase › Account › Access Tokens ; Cloudflare › My Profile › API Tokens), et mettre les nouveaux dans `.env`.
 - **BACKUP_KEY** (dans `.env`) : recopie-la dans ton gestionnaire de mots de passe. Sans elle, les sauvegardes externes sont indéchiffrables (l'appli, elle, continue de fonctionner).
-- **PC LVMH** : le proxy Zscaler inspecte le trafic chiffré. Pour tes données financières, privilégie l'iPhone ou un ordinateur personnel.
 - **Région** : le projet Supabase est en Irlande (eu-west-1), dans l'UE (RGPD).

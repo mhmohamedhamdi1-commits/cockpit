@@ -94,9 +94,9 @@ test('cashflow : formule du classeur (Résultat − Projets & Investissement + c
 test('cashflow : somme des résultats des mois précédents + résultat du mois (formule Excel), disponible en banque à côté, aucune alerte', () => {
   const mk = (releveNov, extra = [], today = '2026-11-28') => {
     const d = buildMockDb({ withBackup: false });
-    d.accounts = [{ ...d.accounts[0], nom: 'Courant', dispo: 'Oui' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Caution', dispo: 'Non' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Amal 1', dispo: 'Oui' }];
+    d.accounts = [{ ...d.accounts[0], nom: 'Courant', dispo: 'Oui' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Caution', dispo: 'Non' }, { ...d.accounts[0], id: crypto.randomUUID(), nom: 'Résidence Test', dispo: 'Oui' }];
     const snap = (date, compte, v) => ({ ...d.snapshots[0], id: crypto.randomUUID(), date, compte, solde: v, solde_eur: v, devise: 'EUR' });
-    d.snapshots = [snap('2026-09-30', 'Courant', 99999), snap('2026-11-28', 'Courant', releveNov), snap('2026-11-28', 'Caution', 1200), snap('2026-11-28', 'Amal 1', 50000)];
+    d.snapshots = [snap('2026-09-30', 'Courant', 99999), snap('2026-11-28', 'Courant', releveNov), snap('2026-11-28', 'Caution', 1200), snap('2026-11-28', 'Résidence Test', 50000)];
     const base = d.tx.find((x) => x.activite === 'Perso');
     const tx = (date, sens, categorie, m) => ({ ...base, id: crypto.randomUUID(), date, periode: date.slice(0, 7), activite: 'Perso', sens, nature: 'Courant', categorie, montant: m, montant_eur: m, devise: 'EUR', taux: 1, projet_id: null });
     d.tx = [tx('2026-10-05', 'Revenu', 'Salaire & primes', 5000), tx('2026-10-08', 'Dépense', 'Courses', 1000), tx('2026-11-05', 'Revenu', 'Salaire & primes', 3000), tx('2026-11-10', 'Dépense', 'Courses', 800),
@@ -107,7 +107,7 @@ test('cashflow : somme des résultats des mois précédents + résultat du mois 
   const ok = core.cashflowCalc(mk(5600));
   assert.equal(ok.status, 'ok'); assert.equal(ok.precedent, 4000); assert.equal(ok.value, 5600); assert.equal(ok.resultatMois, 1600);
   assert.equal(Math.round(ok.revenus), 3000); assert.equal(Math.round(ok.depenses), 800); assert.equal(Math.round(ok.invest), 500); assert.equal(Math.round(ok.impots), 100);
-  assert.equal(ok.bank.disponible, 5600, 'seuls les comptes disponibles existants comptent (ni Caution, ni le compte « Amal 1 », ni les anciens relevés)');
+  assert.equal(ok.bank.disponible, 5600, 'seuls les comptes disponibles existants comptent (ni Caution, ni le compte « Résidence Test », ni les anciens relevés)');
   assert.equal(ok.diff, 0);
   // différence : simple calcul, jamais d'alerte
   const bad = core.cashflowCalc(mk(5000));

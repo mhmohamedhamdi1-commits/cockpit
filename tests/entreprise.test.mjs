@@ -7,9 +7,9 @@ import * as E from '../app/js/entreprise.js';
 const near = (a, b, tol = 0.01, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} ${a} ≠ ${b}`);
 const P = { taux: 0.1 };
 const proj = (o = {}) => ({ id: 'p1', seq: 1, nom: 'Ma micro', type: 'Entreprise', part: 1, devise: 'EUR', meta: { forme: 'micro_bnc', date_debut: '2027-01-01' }, ...o });
-const inv = (o) => ({ id: 'i' + Math.random(), projetId: 'p1', client: 'Talan', periode: '2027-01', jours: 20, tjm: 500, devise: 'EUR', ht: 10000, tva: 0, ttc: 10000, emission: '2027-01-31', statut: 'Payée', paiement: '2027-02-10', ...o });
+const inv = (o) => ({ id: 'i' + Math.random(), projetId: 'p1', client: 'Client A', periode: '2027-01', jours: 20, tjm: 500, devise: 'EUR', ht: 10000, tva: 0, ttc: 10000, emission: '2027-01-31', statut: 'Payée', paiement: '2027-02-10', ...o });
 const tx = (o) => ({ id: 't' + Math.random(), activite: 'Entreprise', projetId: 'p1', sens: 'Revenu', categorie: 'Prestations', nature: 'Courant', ref: '', montantEur: 0, date: '2027-03-01', ...o });
-const ctx = (o = {}) => ({ today: '2027-06-15', P, ...o, data: { projets: [proj()], clients: [{ id: 'c1', projetId: 'p1', nom: 'Talan', micro: 'Oui', tjm: 500, devise: 'EUR', tva: 0 }], invoices: [], tx: [], params: [], declarations: [], ...o.data } });
+const ctx = (o = {}) => ({ today: '2027-06-15', P, ...o, data: { projets: [proj()], clients: [{ id: 'c1', projetId: 'p1', nom: 'Client A', micro: 'Oui', tjm: 500, devise: 'EUR', tva: 0 }], invoices: [], tx: [], params: [], declarations: [], ...o.data } });
 
 test('règles : 2026 officielles, 2027 plafonds reconduits (estimé), années futures reprennent la dernière année', () => {
   assert.equal(E.rulesFor(2026).micro.plafond.bnc, 83600);
@@ -58,7 +58,7 @@ test('surcharge utilisateur des paramètres historiques uniquement si différent
 
 test('suivi annuel : payé / envoyé / planifié, client hors micro ignoré, mois par mois, plafond restant', () => {
   const c = ctx({ data: {
-    clients: [{ id: 'c1', projetId: 'p1', nom: 'Talan', micro: 'Oui' }, { id: 'c2', projetId: 'p1', nom: 'Hors', micro: 'Non' }],
+    clients: [{ id: 'c1', projetId: 'p1', nom: 'Client A', micro: 'Oui' }, { id: 'c2', projetId: 'p1', nom: 'Hors', micro: 'Non' }],
     invoices: [inv({ ht: 10000, paiement: '2027-02-10' }), inv({ ht: 5000, statut: 'Envoyée', paiement: null, emission: '2027-03-31', periode: '2027-03' }),
       inv({ ht: 8000, statut: 'Planifiée', paiement: null, emission: null, periode: '2027-09' }), inv({ client: 'Hors', ht: 99999 }),
       inv({ ht: 7000, periode: '2026-12', paiement: '2027-01-15', emission: '2026-12-31' })] } });
@@ -305,8 +305,8 @@ test('facturation : jours × TJM, TVA, mentions légales, CSV, texte pour Tiime'
   const m = E.invoiceMentions(proj(), { tva: 0, emission: '2027-01-31' });
   assert.ok(m.some((l) => /293 B du CGI/.test(l)) && m.some((l) => /40 €/.test(l)) && m.some((l) => /30 jours \(échéance : 02\/03\/2027\)/.test(l)));
   assert.ok(!E.invoiceMentions(proj({ meta: { forme: 'sasu' } }), { tva: 0.2 }).some((l) => /293 B/.test(l)));
-  const i = { numero: 'F-2027-001', client: 'Talan', periode: '2027-01', jours: 20, tjm: 650, devise: 'EUR', ht: 13000, tva: 0.2, ttc: 15600, emission: '2027-01-31', statut: 'Envoyée', paiement: '', refExt: 'TIIME-42' };
-  assert.match(E.invoiceCsv(proj(), [i]), /F-2027-001";"Talan";"2027-01";"20";"650";"EUR";"13000";"20 %"/);
+  const i = { numero: 'F-2027-001', client: 'Client A', periode: '2027-01', jours: 20, tjm: 650, devise: 'EUR', ht: 13000, tva: 0.2, ttc: 15600, emission: '2027-01-31', statut: 'Envoyée', paiement: '', refExt: 'TIIME-42' };
+  assert.match(E.invoiceCsv(proj(), [i]), /F-2027-001";"Client A";"2027-01";"20";"650";"EUR";"13000";"20 %"/);
   assert.match(E.invoiceLinesText(proj(), i), /Quantité : 20 jour\(s\)[\s\S]*Total HT : 13000 EUR/);
   const c = ctx({ data: { invoices: [inv({ periode: '2027-02', jours: 10, statut: 'Planifiée', paiement: null, emission: null })] } });
   const lines = E.billingLines(c, proj(), '2027-02');

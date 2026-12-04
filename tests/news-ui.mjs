@@ -19,7 +19,7 @@ for (const [name, opts] of [['PC', { viewport: { width: 1440, height: 1100 } }],
   ok(/Marchés/.test(txt) && /CAC 40/.test(txt) && /EUR\/MAD/.test(txt), `${name} : bande Marchés`);
   ok(/Mon portefeuille/.test(txt), `${name} : variation du portefeuille`);
   const mine = await p.$eval('.card:has(h2:text("Pour toi"))', (e) => e.innerText);
-  ok(/ton titre Alphabet/.test(mine) && /LVMH|luxe/.test(mine), `${name} : « Pour toi » avec la raison (titre Alphabet, LVMH…)`);
+  ok(/ton titre Alphabet/.test(mine) && /ACME|luxe/.test(mine), `${name} : « Pour toi » avec la raison (titre Alphabet, ACME…)`);
   ok((await p.$$eval('.news-item[target="_blank"][rel*="noopener"]', (a) => a.length)) >= 10, `${name} : liens externes sécurisés`);
   await p.click('.card:has(h2:text("Toutes les actualités")) .seg button:has-text("Sport")'); await p.waitForTimeout(200);
   const sp = await p.$$eval('.card:has(h2:text("Toutes les actualités")) .news-item .nt', (e) => e.map((x) => x.textContent));

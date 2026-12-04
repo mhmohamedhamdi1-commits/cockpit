@@ -1,4 +1,4 @@
-// Parcours de recette automatisés (fausse API, aucune base réelle) : les retours de Mohamed, un par un.
+// Parcours de recette automatisés (fausse API, aucune base réelle) : les retours de Alex, un par un.
 //   node tests/ui-flows.mjs      → affiche ✅ / ❌ par contrôle ; code de sortie 1 s'il y a un échec
 import { devices } from 'playwright';
 import { launch } from './browser.mjs';
@@ -82,7 +82,7 @@ try {
   {
     const db = buildMockDb();
     const base = db.tx.find((t) => t.activite === 'Perso');
-    db.tx.push({ ...base, id: crypto.randomUUID(), activite: 'Entreprise', projet_id: db.projets[1].id, sens: 'Revenu', categorie: 'Prestations', montant: 50000, montant_eur: 50000, nature: 'Courant', date: new Date().toISOString().slice(0, 7) + '-02', periode: new Date().toISOString().slice(0, 7), devise: 'EUR', taux: 1, libelle: 'Facture Talan', tiers: '' });
+    db.tx.push({ ...base, id: crypto.randomUUID(), activite: 'Entreprise', projet_id: db.projets[1].id, sens: 'Revenu', categorie: 'Prestations', montant: 50000, montant_eur: 50000, nature: 'Courant', date: new Date().toISOString().slice(0, 7) + '-02', periode: new Date().toISOString().slice(0, 7), devise: 'EUR', taux: 1, libelle: 'Facture Client A', tiers: '' });
     const { ctx, p } = await session({ db });
     const kpiRev = async () => (await p.$$eval('.kpis .kpi .v', (e) => e.map((x) => x.textContent)))[0];
     const withE = await kpiRev();
@@ -103,7 +103,7 @@ try {
     ok(!(await p.$('.pbar ~ .pdetail .catgrid')) && !(await p.$('.pdetail .catgrid')), '8. plus de lots dans l\'en-tête du projet');
     ok(titles.some((t) => /Comptes entre associés/.test(t)), '5. comptes entre associés affichés');
     const assoc = await p.$eval('.card:has(h2:text("Comptes entre associés"))', (e) => e.textContent);
-    ok(/Mohamed/.test(assoc) && /Fatima/.test(assoc) && /doit/.test(assoc) && /Peut retirer maintenant/.test(assoc), '5. qui doit quoi à qui + retrait maximum');
+    ok(/Alex/.test(assoc) && /Julie/.test(assoc) && /doit/.test(assoc) && /Peut retirer maintenant/.test(assoc), '5. qui doit quoi à qui + retrait maximum');
     ok(titles.some((t) => /Capital récupéré/.test(t)), '6. capital récupéré');
     const cap = await p.$eval('.card:has(h2:text("Capital récupéré"))', (e) => e.textContent);
     ok(/Retour complet/.test(cap) && /20(3|4)\d/.test(cap), '6. projection : année de retour du capital', cap.slice(0, 200));

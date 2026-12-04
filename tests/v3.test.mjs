@@ -169,8 +169,8 @@ test('migration v3 rejouable : renomme, crée l\'entreprise de reprise une seule
   // état « avant v3 » : une opération Freelance, un client, une facture sans entreprise
   await db.exec(`alter table public.tx drop constraint tx_activite_check`);
   await db.exec(`insert into public.tx (user_id, date, activite, sens, categorie, montant, montant_eur) values ('${C}', '2026-05-01', 'Freelance', 'Revenu', 'Prestations', 100, 100)`);
-  await db.exec(`insert into public.clients (user_id, nom, tjm) values ('${C}', 'Talan', 500)`);
-  await db.exec(`insert into public.invoices (user_id, numero, client, periode, jours, tjm, ht, ttc) values ('${C}', 'F-2027-001', 'Talan', '2027-01', 10, 500, 5000, 5000)`);
+  await db.exec(`insert into public.clients (user_id, nom, tjm) values ('${C}', 'Client A', 500)`);
+  await db.exec(`insert into public.invoices (user_id, numero, client, periode, jours, tjm, ht, ttc) values ('${C}', 'F-2027-001', 'Client A', '2027-01', 10, 500, 5000, 5000)`);
   await db.exec(`update public.params set valeur = '2027-01-01' where user_id = '${C}' and cle = 'micro_debut'`);
   await db.exec(`delete from public.params where user_id = '${C}' and cle = 'migr_v3_entreprise'`);
   await db.exec(mig('0007_v3.sql'));

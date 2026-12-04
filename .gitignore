@@ -13,3 +13,13 @@ backups/
 dist/
 supabase/functions/_shared/
 tools/cloud/.worker/
+# secrets / données personnelles : ne jamais versionner
+*.pem
+*.key
+.dev.vars
+*.sql.gz
+*.pdf
+*.csv.bak
+.claude/
+cockpit-private/
+tools/cloud/reports/

@@ -56,7 +56,7 @@ test('types d\'opération Revolut (EN, FR, texte libre)', () => {
   assert.equal(kindOf('EXCHANGE'), 'exchange'); assert.equal(kindOf('Change'), 'exchange');
   assert.equal(kindOf('ATM'), 'atm'); assert.equal(kindOf('FEE'), 'fee'); assert.equal(kindOf('CARD_REFUND'), 'refund');
   assert.equal(kindOf('TRANSFER'), 'transfer'); assert.equal(kindOf('Virement'), 'transfer');
-  assert.equal(kindOf('', 'Exchanged to USD'), 'exchange'); assert.equal(kindOf('', 'To Fatima'), 'transfer');
+  assert.equal(kindOf('', 'Exchanged to USD'), 'exchange'); assert.equal(kindOf('', 'To Julie'), 'transfer');
 });
 
 test('CSV personnel anglais : lignes, frais séparés, états, devises, empreintes', () => {
@@ -114,7 +114,7 @@ test('CSV Revolut Business : référence ajoutée au libellé, frais, refusé é
   assert.equal(r.format, 'csv-business');
   const m = Object.fromEntries(r.lines.map((l) => [l.libelle, l]));
   assert.equal(m['Notion Labs'].montant, -9.2); assert.equal(m['Notion Labs'].devise, 'EUR');
-  assert.equal(m['Talan SAS — Facture F-2027-001'].montant, 15600);
+  assert.equal(m['Client A SAS — Facture F-2027-001'].montant, 15600);
   assert.equal(m['SNCF — Déplacement client'].montant, -120);
   assert.equal(r.lines.filter((l) => l.kind === 'fee').length, 1);           // 0,50 € sur la ligne SNCF
   assert.equal(r.lines.find((l) => l.kind === 'fee').montant, -0.5);
@@ -160,8 +160,8 @@ th{text-align:left;border-bottom:1px solid #000;padding:4px 0;white-space:nowrap
 <p>Balance summary: Opening balance €1,500.00 · Closing balance €4,820.15</p>
 <table><thead><tr><th style="width:90px">Date</th><th>Description</th><th class="r" style="width:90px">Money out</th><th class="r" style="width:90px">Money in</th><th class="r" style="width:90px">Balance</th></tr></thead><tbody>
 <tr><td>Nov 3, 2026</td><td>Lidl Paris 11<br><span class="small">Card: 123456******1234</span></td><td class="r">€23.40</td><td class="r"></td><td class="r">€1,476.60</td></tr>
-<tr><td>Nov 5, 2026</td><td>Salaire LVMH</td><td class="r"></td><td class="r">€3,150.00</td><td class="r">€4,626.60</td></tr>
-<tr><td>Nov 12, 2026</td><td>To Fatima Hamdi<br><span class="small">Reference: Cadeau anniversaire</span></td><td class="r">€250.00</td><td class="r"></td><td class="r">€4,376.60</td></tr>
+<tr><td>Nov 5, 2026</td><td>Salaire ACME</td><td class="r"></td><td class="r">€3,150.00</td><td class="r">€4,626.60</td></tr>
+<tr><td>Nov 12, 2026</td><td>To Julie Martin<br><span class="small">Reference: Cadeau anniversaire</span></td><td class="r">€250.00</td><td class="r"></td><td class="r">€4,376.60</td></tr>
 <tr><td>Nov 20, 2026</td><td>Le Bistrot Rue de la Paix avec un libellé assez long pour passer à la ligne suivante dans la colonne</td><td class="r">€1,234.56</td><td class="r"></td><td class="r">€3,142.04</td></tr>
 ${Array.from({ length: 60 }, (_, i) => `<tr><td>Nov ${(i % 9) + 21}, 2026</td><td>Paiement test ${i + 1}</td><td class="r">€${(i + 1).toFixed(2)}</td><td class="r"></td><td class="r">€${(3000 - i).toFixed(2)}</td></tr>`).join('\n')}
 </tbody></table><p>Revolut Bank UAB — Page 1</p></body></html>`;
@@ -183,8 +183,8 @@ test('PDF : extraction par position (colonnes, dates texte, lignes de suite, plu
   assert.equal(r.lines.length, 64);
   const m = Object.fromEntries(r.lines.map((l) => [l.libelle.slice(0, 14), l]));
   assert.equal(m['Lidl Paris 11'].montant, -23.4); assert.equal(m['Lidl Paris 11'].date, '2026-11-03'); assert.equal(m['Lidl Paris 11'].solde, 1476.6); assert.equal(m['Lidl Paris 11'].devise, 'EUR');
-  assert.equal(m['Salaire LVMH'].montant, 3150);
-  assert.equal(m['To Fatima Hamd'].montant, -250); assert.match(m['To Fatima Hamd'].libelle, /Cadeau anniversaire/);
+  assert.equal(m['Salaire ACME'].montant, 3150);
+  assert.equal(m['To Julie Marti'].montant, -250); assert.match(m['To Julie Marti'].libelle, /Cadeau anniversaire/);
   assert.equal(m['Le Bistrot Rue'].montant, -1234.56); assert.match(m['Le Bistrot Rue'].libelle, /colonne$/);
   assert.ok(!r.lines.some((l) => /Card:/.test(l.libelle)));
   assert.equal(r.lines.filter((l) => l.kind === 'transfer').length, 1);
@@ -213,7 +213,7 @@ test('PDF réel Revolut France (relevé multi-comptes) : pied de page, en-tête 
   const it = (str, x, y, w = str.length * 5, page = 1) => ({ str, x, y, w, page });
   const page = (n, cur, rows) => [
     it(`Relevé ${cur}`, 452, 757, 60, n), it('Généré le 28 nov. 2026', 470, 744, 80, n), it('Revolut France succursale de Revolut Bank UAB', 381, 731, 150, n),
-    ...(n === 1 ? [it('MOHAMED HAMDI', 40, 689, 70, n)] : []),
+    ...(n === 1 ? [it('ALEX MARTIN', 40, 689, 70, n)] : []),
     it('Transactions du compte : du 1 novembre 2026 au 28 novembre 2026', 40, 307, 250, n),
     it('Date', 43, 281, 20, n), it('Description', 125, 281, 50, n), it('Argent sortant', 335, 281, 60, n), it('Argent entrant', 417, 281, 60, n), it('Solde', 535, 281, 25, n),
     ...rows,
@@ -221,14 +221,14 @@ test('PDF réel Revolut France (relevé multi-comptes) : pied de page, en-tête 
   const row = (y, date, desc, out, inn, bal, sub = [], n = 1) => [it(date, 43, y, 45, n), it(desc, 125, y, desc.length * 5, n), ...(out ? [it(out, 335, y, 40, n)] : []), ...(inn ? [it(inn, 417, y, 45, n)] : []), it(bal, 522, y, 40, n), ...sub.map((t, i) => it(t, 125, y - 8 * (i + 1), t.length * 5, n))];
   const items = [
     ...page(1, 'EUR', [
-      ...row(262, '1 nov. 2026', 'Paiement envoyé par M MOHAMED HAMDI', '', '1800,00€', '1808,21€', ['De : M MOHAMED HAMDI, FR3930002026000000584270E11']),
+      ...row(262, '1 nov. 2026', 'Paiement envoyé par M ALEX MARTIN', '', '1800,00€', '1808,21€', ['De : M ALEX MARTIN, FR7600000000000000000000000']),
       ...row(220, '6 nov. 2026', 'Vers le compte d\'investissement', '800,00€', '', '1008,21€'),
       ...row(190, '20 nov. 2026', 'Hyper Halal', '56,64€', '', '951,57€', ['À : Stop Frais, Nanterre']),
       ...row(160, '21 nov. 2026', 'Auchan', '55,62€', '', '895,95€', ['À : Auchan 0031m, Puteaux', 'Carte : 416598******3480'])]),
     ...page(2, 'USD', [...row(262, '19 nov. 2026', 'Recharge', '', '8,35$', '9,19$', ['From investment account'], 2)])];
   const r = parsePdfItems(items);
   assert.equal(r.error, undefined);
-  assert.equal(r.holder, 'MOHAMED HAMDI');
+  assert.equal(r.holder, 'ALEX MARTIN');
   assert.equal(r.lines.length, 5);
   const by = (d) => r.lines.find((l) => l.libelle.startsWith(d));
   assert.equal(by('Paiement envoyé').kind, 'transfer'); assert.equal(by('Paiement envoyé').montant, 1800);
@@ -240,7 +240,7 @@ test('PDF réel Revolut France (relevé multi-comptes) : pied de page, en-tête 
   const usd = r.lines.find((l) => l.devise === 'USD'); assert.equal(usd.montant, 8.35); assert.equal(usd.kind, 'internal');
   assert.ok(r.lines.every((l) => !/Signaler|Revolut Bank|Relevé|Généré/.test(l.libelle)), 'pas de pied ni d\'en-tête de page dans les libellés');
   // titulaire connu : le virement depuis son autre compte est ignoré automatiquement
-  const cls = classifyLines(r.lines, { tx: [], categories: [], ownNames: ['Mohamed Hamdi'] }, { activite: 'Perso' });
+  const cls = classifyLines(r.lines, { tx: [], categories: [], ownNames: ['Alex Martin'] }, { activite: 'Perso' });
   assert.equal(cls[r.lines.indexOf(by('Paiement envoyé'))].ignore, true);
   assert.equal(cls[r.lines.indexOf(by('Vers le compte'))].ignore, true);
 });
@@ -249,12 +249,12 @@ test('PDF réel Revolut France (relevé multi-comptes) : pied de page, en-tête 
 const db = buildMockDb({ withBackup: false });
 const mapRow = (r) => ({ ...r, projetId: r.projet_id, montantEur: r.montant_eur });
 const extraCats = [{ activite: 'Entreprise', sens: 'Dépense', categorie: 'Repas & réceptions', nature: 'Courant' }, { activite: 'Perso', sens: 'Dépense', categorie: 'Cadeaux', nature: 'Courant' }, { activite: 'Perso', sens: 'Dépense', categorie: 'Virement émis', nature: 'Courant' }, { activite: 'Perso', sens: 'Revenu', categorie: 'Virement reçu', nature: 'Courant' }];
-const ctx = { tx: db.tx.map(mapRow), categories: [...db.categories, ...extraCats], ownNames: ['Mohamed Hamdi'] };
+const ctx = { tx: db.tx.map(mapRow), categories: [...db.categories, ...extraCats], ownNames: ['Alex Martin'] };
 const L = (libelle, montant, kind = 'card', extra = {}) => ({ date: '2026-11-10', libelle, montant, devise: 'EUR', kind, ...extra });
 
 test('classification : virements internes ignorés, frais, règles de mots-clés, historique', () => {
-  const lines = [L('Exchanged to USD', -100, 'exchange'), L('Top-Up by *1234', 500, 'topup'), L('To Mohamed Hamdi', -300, 'transfer'), L('To Fatima Hamdi', -250, 'transfer'),
-    L('Frais — ATM Casablanca', -2, 'fee'), L('Netflix.com', -17.99), L('SNCF Connect', -89.9), L('Boucherie Dupont', -22), L('Salaire LVMH', 3150, 'transfer'), L('Lidl Paris 11', -23.4)];
+  const lines = [L('Exchanged to USD', -100, 'exchange'), L('Top-Up by *1234', 500, 'topup'), L('To Alex Martin', -300, 'transfer'), L('To Julie Martin', -250, 'transfer'),
+    L('Frais — ATM Casablanca', -2, 'fee'), L('Netflix.com', -17.99), L('SNCF Connect', -89.9), L('Boucherie Dupont', -22), L('Salaire ACME', 3150, 'transfer'), L('Lidl Paris 11', -23.4)];
   const c = classifyLines(lines, ctx, { activite: 'Perso' });
   assert.ok(c[0].ignore && c[1].ignore && c[2].ignore, 'change, rechargement, virement vers soi-même : ignorés');
   assert.ok(!c[3].ignore && c[3].review, 'virement vers un tiers : à vérifier');
@@ -271,7 +271,7 @@ test('classification : virements internes ignorés, frais, règles de mots-clés
 });
 
 test('classification : activité Entreprise et Immobilier, catégories renommées par l\'utilisateur', () => {
-  const e = classifyLines([L('Notion Labs', -9.2), L('SNCF', -120), L('Talan SAS Facture F-2027-001', 15600, 'transfer'), L('Cabinet Compta honoraires', -300, 'transfer'), L('Restaurant client', -45)], ctx, { activite: 'Entreprise' });
+  const e = classifyLines([L('Notion Labs', -9.2), L('SNCF', -120), L('Client A SAS Facture F-2027-001', 15600, 'transfer'), L('Cabinet Compta honoraires', -300, 'transfer'), L('Restaurant client', -45)], ctx, { activite: 'Entreprise' });
   assert.deepEqual(e.map((x) => x.categorie), ['Logiciels & abonnements', 'Déplacements pro', 'Prestations', 'Comptable & banque', 'Repas & réceptions']);
   const i = classifyLines([L('EDF facture', -80), L('Lydec eau', -30)], ctx, { activite: 'Immobilier' });
   assert.deepEqual(i.map((x) => x.categorie), ['Eau & électricité', 'Eau & électricité']);
@@ -281,9 +281,9 @@ test('classification : activité Entreprise et Immobilier, catégories renommée
 });
 
 test('virement entre ses propres comptes : prénom ET nom requis', () => {
-  assert.ok(isOwnTransfer('To MOHAMED HAMDI', ['Mohamed Hamdi']));
-  assert.ok(!isOwnTransfer('To Mohamed Benali', ['Mohamed Hamdi']));
-  assert.ok(!isOwnTransfer('To Fatima', ['Mohamed Hamdi']));
+  assert.ok(isOwnTransfer('To ALEX MARTIN', ['Alex Martin']));
+  assert.ok(!isOwnTransfer('To Alex Benali', ['Alex Martin']));
+  assert.ok(!isOwnTransfer('To Julie', ['Alex Martin']));
 });
 
 test('doublons avec les opérations déjà saisies : montant, devise, ±2 jours, libellé proche', () => {

@@ -44,7 +44,7 @@ for (const [dev, opts] of [['bureau', { viewport: { width: 1440, height: 1000 } 
   await p.screenshot({ path: `/tmp/imp-${dev}-5-apres.png`, fullPage: true });
   await p.goto(`${srv.url}/#/ops`); await p.waitForSelector('.txlist'); await p.waitForTimeout(400);
   const body = await p.innerText('body');
-  ok(body.includes('Lidl Paris 11') || body.includes('Salaire LVMH'), `${dev} : les opérations validées apparaissent dans Opérations`);
+  ok(body.includes('Lidl Paris 11') || body.includes('Salaire ACME'), `${dev} : les opérations validées apparaissent dans Opérations`);
   // ré-import du même fichier : rien de nouveau
   await p.goto(`${srv.url}/#/imports`); await p.waitForSelector('.imp-drop');
   await p.setInputFiles('input.imp-file', 'tests/fixtures/revolut-perso-en.csv'); await p.waitForSelector('.imp-preview');
@@ -66,7 +66,7 @@ for (const [dev, opts] of [['bureau', { viewport: { width: 1440, height: 1000 } 
   const mk = await ctx.newPage();
   await mk.setContent(`<html><body style="font-family:Arial;font-size:11px"><h1>EUR Statement</h1><table style="width:100%"><thead><tr><th style="text-align:left;white-space:nowrap">Date</th><th style="text-align:left">Description</th><th style="text-align:right;white-space:nowrap">Money out</th><th style="text-align:right;white-space:nowrap">Money in</th><th style="text-align:right;white-space:nowrap">Balance</th></tr></thead><tbody>
     <tr><td style="white-space:nowrap">Nov 3, 2026</td><td>Lidl Paris 11</td><td style="text-align:right">€23.40</td><td></td><td style="text-align:right">€1,476.60</td></tr>
-    <tr><td style="white-space:nowrap">Nov 5, 2026</td><td>Salaire LVMH</td><td></td><td style="text-align:right">€3,150.00</td><td style="text-align:right">€4,626.60</td></tr></tbody></table></body></html>`);
+    <tr><td style="white-space:nowrap">Nov 5, 2026</td><td>Salaire ACME</td><td></td><td style="text-align:right">€3,150.00</td><td style="text-align:right">€4,626.60</td></tr></tbody></table></body></html>`);
   fs.writeFileSync('/tmp/releve-test.pdf', await mk.pdf({ format: 'A4' })); await mk.close();
   await p.goto(`${srv.url}/#/imports`); await p.waitForSelector('.imp-drop');
   await p.setInputFiles('input.imp-file', '/tmp/releve-test.pdf');

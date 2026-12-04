@@ -52,7 +52,7 @@ test('revalider un mois remplace sa ligne (pas de doublon) et recharge ses valeu
 });
 
 test('contenu de la facture', () => {
-  const inv = buildInvoice({ tenant: { nom: 'Ahmed B.' }, month: '2026-12', values: { loyer: 3000, eau: 40, elec: 120, menage: 25, minuterie: 5 }, due: '2026-12-05', projet: 'Amal 1', lot: 'Studio 3' });
+  const inv = buildInvoice({ tenant: { nom: 'Ahmed B.' }, month: '2026-12', values: { loyer: 3000, eau: 40, elec: 120, menage: 25, minuterie: 5 }, due: '2026-12-05', projet: 'Résidence Test', lot: 'Studio 3' });
   assert.deepEqual(inv.rows.map((r) => r.label), ['Montant loyer', 'Charges eau', 'Charges électricité', 'Ménage', 'Minuterie']);
   assert.equal(inv.total, 3190);
   assert.equal(inv.tenant, 'Ahmed B.');

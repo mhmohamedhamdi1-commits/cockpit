@@ -82,7 +82,7 @@ await scenario('Bureau — entreprise en activité', { viewport: { width: 1440, 
   await p.click(`tr:has-text("${may.numero}") button[title^="Voir"]`);
   await p.waitForSelector('.invoice-print');
   const doc = await p.innerText('.invoice-print');
-  ok(/293 B du CGI/.test(doc) && /40 €/.test(doc) && /Talan/.test(doc), 'facture imprimable avec mentions légales');
+  ok(/293 B du CGI/.test(doc) && /40 €/.test(doc) && /Client A/.test(doc), 'facture imprimable avec mentions légales');
   await p.screenshot({ path: '/tmp/ent-print.png' });
   await p.keyboard.press('Escape');
   // --- planning : cocher une échéance
@@ -93,7 +93,7 @@ await scenario('Bureau — entreprise en activité', { viewport: { width: 1440, 
   // --- assistant de création d'une SASU
   await p.click('button:has-text("Nouvelle entreprise")');
   await p.waitForSelector('.ent-steps');
-  await p.fill('.modal input[placeholder="ex. Hamdi Conseil"]', 'SASU Test');
+  await p.fill('.modal input[placeholder="ex. Martin Conseil"]', 'SASU Test');
   await p.selectOption('.modal select >> nth=0', 'sasu');
   await p.waitForTimeout(150);
   await p.screenshot({ path: '/tmp/ent-wizard1.png' });
@@ -105,7 +105,7 @@ await scenario('Bureau — entreprise en activité', { viewport: { width: 1440, 
   await p.waitForSelector('.modal :text("Associés et parts")');
   await p.fill('.modal input[type=number] >> nth=0', '60');
   await p.click('.modal button:has-text("Ajouter un associé")');
-  await p.fill('.modal tbody tr:nth-child(2) input[type=text]', 'Fatima');
+  await p.fill('.modal tbody tr:nth-child(2) input[type=text]', 'Julie');
   await p.fill('.modal tbody tr:nth-child(2) input[type=number]', '40');
   await p.screenshot({ path: '/tmp/ent-wizard3.png' });
   await p.click('.modal button:has-text("Créer l’entreprise")');

@@ -74,7 +74,7 @@ test('déduplication : même lien (www, slash, paramètres) et titres quasi iden
 // ---------- personnalisation ----------
 const DATA = {
   ordres: [{ nom: 'Alphabet Inc.' }, { nom: 'Anthropic, PBC' }, { nom: 'Amundi MSCI World Swap UCITS ETF' }, { nom: 'Airbus SE' }],
-  clients: [{ nom: 'Talan (Givenchy)' }], projets: [{ type: 'Entreprise', nom: 'Micro-entreprise' }, { type: 'Immobilier', nom: 'Amal 1', devise: 'MAD' }],
+  clients: [{ nom: 'Client A' }], projets: [{ type: 'Entreprise', nom: 'Micro-entreprise' }, { type: 'Immobilier', nom: 'Résidence Test', devise: 'MAD' }],
 };
 const item = (titre, categorie, h = 2, extra = {}) => ({ titre, lien: `https://ex.fr/${norm(titre).replace(/ /g, '-')}`, categorie, source: 'Test', publie: new Date(NOW - h * 36e5).toISOString(), resume: '', ...extra });
 
@@ -83,7 +83,7 @@ test('mots-clés déduits des données : titres, ETF, clients, entreprise, immeu
   const has = (k, label) => kw.some((x) => x.kw === k && (!label || x.label.includes(label)));
   assert.ok(has('alphabet', 'Alphabet')); assert.ok(has('google', 'Alphabet')); assert.ok(has('anthropic', 'Anthropic')); assert.ok(has('claude'));
   assert.ok(has('msci', 'ETF') || has('msci world', 'ETF'));
-  assert.ok(has('airbus')); assert.ok(has('talan', 'client Talan')); assert.ok(has('givenchy', 'client Givenchy'));
+  assert.ok(has('airbus')); assert.ok(has('talan', 'client Client A')); assert.ok(has('givenchy', 'client Client A'));
   assert.ok(!kw.some((x) => x.kw === 'micro entreprise' && x.kind === 'entreprise'), 'nom générique d\'entreprise ignoré');
   assert.ok(has('urssaf', 'ton entreprise')); assert.ok(has('immobilier maroc', 'Maroc'));
   assert.ok(has('lvmh') && has('maroc') && has('cac 40') && has('football'));
@@ -97,7 +97,7 @@ test('correspondance : mots entiers, pluriels, accents ; la raison est celle de 
   assert.ok(m('Google lance une nouvelle version de Gemini').includes('ton titre Alphabet'));
   assert.ok(m('Anthropic lève des fonds').some((l) => /Anthropic/.test(l)));
   assert.ok(m('Les cotisations URSSAF des micro-entrepreneurs évoluent').includes('URSSAF'));
-  assert.ok(m('Talan remporte un contrat').includes('ton client Talan'));
+  assert.ok(m('Client A remporte un contrat').includes('ton client Client A'));
   assert.ok(m('Le dirham se renforce, le Maroc attire les investisseurs').some((l) => /Maroc/.test(l)));
   assert.deepEqual(m('Le chat ia du voisin'), ['intelligence artificielle'], '« ia » reconnu comme mot entier');
   assert.deepEqual(m('Une ambiance idéale'), [], 'pas de faux positif sur « ia » dans un autre mot');

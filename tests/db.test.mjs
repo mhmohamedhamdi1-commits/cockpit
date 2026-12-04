@@ -174,10 +174,10 @@ test('suppression logique, conflit de suppression, historique et restauration d\
 
 test('factures : numérotation automatique, HT/TTC, statut', async () => {
   await as(A);
-  await ops([{ e: 'client', item: { nom: 'Talan', devise: 'EUR', tjm: 810, tva: 0.2, micro: 'Oui' } }]);
+  await ops([{ e: 'client', item: { nom: 'Client A', devise: 'EUR', tjm: 810, tva: 0.2, micro: 'Oui' } }]);
   await ops([
-    { e: 'invoice', item: { client: 'Talan', periode: '2027-01', jours: 20, tjm: 810, tva: 0.2, ht: 0, statut: 'bidon' } },
-    { e: 'invoice', item: { client: 'Talan', periode: '2027-02', jours: 18.5, tjm: 810, tva: 0.2 } },
+    { e: 'invoice', item: { client: 'Client A', periode: '2027-01', jours: 20, tjm: 810, tva: 0.2, ht: 0, statut: 'bidon' } },
+    { e: 'invoice', item: { client: 'Client A', periode: '2027-02', jours: 18.5, tjm: 810, tva: 0.2 } },
   ]);
   const inv = await q('select numero, ht, ttc, statut from invoices order by seq');
   assert.deepEqual(inv.map((i) => i.numero), ['F-2027-001', 'F-2027-002']);
@@ -208,9 +208,9 @@ test('renommer un lot ou un client met à jour toutes les références', async (
   await ops([{ e: 'lot', item: { id: lot.id, version: lot.version, nom: '11. Nouveau nom' } }]);
   assert.equal((await q(`select count(*)::int n from tx where lot = '11. Nouveau nom'`))[0].n, 1);
   assert.equal((await q(`select count(*)::int n from tenants where lot = '11. Nouveau nom'`))[0].n, 1);
-  const [c] = await q(`select id, version from clients where nom = 'Talan'`);
-  await ops([{ e: 'client', item: { id: c.id, version: c.version, nom: 'Talan (Givenchy)' } }]);
-  assert.equal((await q(`select count(*)::int n from invoices where client = 'Talan (Givenchy)'`))[0].n, 2);
+  const [c] = await q(`select id, version from clients where nom = 'Client A'`);
+  await ops([{ e: 'client', item: { id: c.id, version: c.version, nom: 'Client A' } }]);
+  assert.equal((await q(`select count(*)::int n from invoices where client = 'Client A'`))[0].n, 2);
 });
 
 test('paramètres et catégories : mise à jour, suppression, réactivation', async () => {
@@ -313,7 +313,7 @@ test('projets partagés : invitation à usage unique, lecture seule, isolation d
   await as(O);
   const p1 = crypto.randomUUID(), p2 = crypto.randomUUID();
   await ops([
-    { e: 'projet', item: { id: p1, _insert: true, nom: 'Amal 1', part: 0.67 } },
+    { e: 'projet', item: { id: p1, _insert: true, nom: 'Résidence Test', part: 0.67 } },
     { e: 'projet', item: { id: p2, _insert: true, nom: 'Projet 2', part: 1 } },
     { e: 'lot', item: { nom: '11. Rue', code: '11', loyer: 2000, projet_id: p1 } },
     { e: 'lot', item: { nom: '21. Neuf', code: '21', loyer: 3000, projet_id: p2 } },
@@ -330,8 +330,8 @@ test('projets partagés : invitation à usage unique, lecture seule, isolation d
   assert.equal((await q('select count(*)::int n from tx'))[0].n, 0);
   await rejects(q('select public.accept_invitation($1)', ['mauvais-code']), 'CK422');
   await q('select public.accept_invitation($1)', [inv.code]);
-  // la sœur voit Amal 1 uniquement
-  assert.deepEqual((await q('select nom from projets order by nom')).map((r) => r.nom), ['Amal 1']);
+  // la sœur voit Résidence Test uniquement
+  assert.deepEqual((await q('select nom from projets order by nom')).map((r) => r.nom), ['Résidence Test']);
   assert.deepEqual((await q('select nom from lots')).map((r) => r.nom), ['11. Rue']);
   assert.deepEqual((await q('select nom from tenants')).map((r) => r.nom), ['Ali']);
   const seen = await q('select montant, activite from tx');
