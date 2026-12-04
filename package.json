@@ -7,7 +7,7 @@
     "@electric-sql/pglite": "^0.6.0",
     "@supabase/supabase-js": "^2.119.2",
     "playwright": "^1.65.1",
-    "supabase": "^3.4.0",
+    "supabase": "^3.5.0",
     "web-push": "^4.0.0",
     "wrangler": "^4.168.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
