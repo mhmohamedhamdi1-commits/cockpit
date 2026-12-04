@@ -74,7 +74,7 @@ try {
     await p.click('.modal button:has-text("Ajouter")'); await p.waitForTimeout(900);
     const t1 = await p.$eval(card, (e) => e.innerText);
     ok(t1.includes('aucune différence') && !(await p.$(card + ' button:has-text("d’ajustement")')), 'cashflow : après l’ajustement, plus de différence', t1.slice(0, 300));
-    await p.goto(p.url().replace(/#.*$/, '#/ops')); await p.waitForTimeout(700);
+    await p.goto(p.url().replace(/#.*$/, '') + '#/ops'); await p.waitForTimeout(700);
     ok((await p.$eval('.page', (e) => e.innerText)).includes('Ajustement'), 'l’ajustement est une vraie opération (visible dans Opérations)');
     ok(!p.errs.length, 'cashflow : aucune erreur JS', p.errs.join('|')); await ctx.close();
   }

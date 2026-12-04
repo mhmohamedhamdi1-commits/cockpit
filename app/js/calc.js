@@ -10,10 +10,11 @@ export const eurOf = (t) => t.montantEur * weight(t);
 
 // Règle « Tout » : Perso + Immobilier se cumulent ; l'Entreprise n'est JAMAIS ajoutée (une facture devient un salaire dans le Perso :
 // la sommer ferait un doublon). `entreprise: true` pour inclure quand même ses opérations (ex. liste des opérations).
-export function txs({ period = S.period, activity = S.activity, entreprise } = {}) {
+// real = true : seulement les vrais chiffres (opérations datées jusqu'à aujourd'hui) ; les opérations futures n'entrent que dans la provision
+export function txs({ period = S.period, activity = S.activity, entreprise, real = false } = {}) {
   if (activity === 'Bourse') activity = 'Tout';      // la bourse n'est pas une activité d'opérations (portefeuille à part)
   if (entreprise == null) entreprise = activity !== 'Tout';
-  return S.data.tx.filter((t) => inRange(t.date, period) && allowsActivity(t.activite) && (activity === 'Tout' ? (entreprise || isPro || t.activite !== 'Entreprise') : t.activite === activity));
+  return S.data.tx.filter((t) => inRange(t.date, period) && (!real || t.date <= S.today) && allowsActivity(t.activite) && (activity === 'Tout' ? (entreprise || isPro || t.activite !== 'Entreprise') : t.activite === activity));
 }
 export const summable = (t, activity = S.activity) => activity !== 'Tout' || t.activite !== 'Entreprise';
 export function groupOf(t) { const c = S.catMap[`${t.activite}|${t.sens}|${t.categorie}`]; return c ? c.groupe : 'Autres'; }

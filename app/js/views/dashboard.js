@@ -74,7 +74,7 @@ function monthlyTable(list) {
 export function render() {
   ensureQuotes();
   if (S.activity === 'Bourse') return renderBourse();
-  const list = txs(), sm = summarize(list), prev = summarize(txs({ period: prevPeriod() }));
+  const list = txs({ real: true }), sm = summarize(list), prev = summarize(txs({ period: prevPeriod(), real: true }));
   const ser = seriesByBucket(list);
   const pts = ser.points;
   const nMonths = monthsBetween(S.period.from, S.period.to).length;
@@ -106,7 +106,7 @@ export function render() {
   let c3;
   if (S.activity === 'Tout') {
     // Perso + Immobilier se cumulent. L'entreprise est affichée à part (une facture devient un salaire dans le perso : la sommer ferait un doublon).
-    const act = (a) => summarize(txs({ activity: a }), { activity: 'Tout' });
+    const act = (a) => summarize(txs({ activity: a, real: true }), { activity: 'Tout' });
     const items = ['Perso', 'Immobilier'].map((a) => { const s0 = summarize(list.filter((t) => t.activite === a), { activity: 'Tout' }); return { label: a, dot: a, value: s0.res, rev: s0.rev, dep: s0.dep }; });
     const ent = act('Entreprise');
     const hasEnt = txs({ activity: 'Entreprise' }).length > 0;

@@ -37,13 +37,20 @@ console.log('Compte de test :', email, '·', ENV_NAME);
 
 const pages = []; let browser;
 const tag = crypto.randomBytes(2).toString('hex');
+// Un code TOTP ne sert qu'une fois : si le dernier code utilisé est encore valable, on attend la fenêtre de 30 s suivante (sinon la connexion échoue au hasard)
+let lastCode = '';
+async function freshCode() {
+  let c = totp(U.secret);
+  while (c === lastCode) { await new Promise((r) => setTimeout(r, 1000)); c = totp(U.secret); }
+  lastCode = c; return c;
+}
 async function openApp(app, dev = { viewport: { width: 1360, height: 900 } }) {
   const ctx = await browser.newContext(dev); const p = await ctx.newPage(); p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[14]/.test(m.text())) p.errors.push(m.text()); });
   pages.push(p);
   await p.goto(URLS[app] + '/'); await p.waitForSelector('input[type=email]', { timeout: 30000 });
   await p.fill('input[type=email]', U.email); await p.fill('input[type=password]', U.password); await p.click('button[type=submit]');
-  await p.waitForSelector('input.otp'); await p.fill('input.otp', totp(U.secret)); await p.waitForSelector('.page .card', { timeout: 30000 });
+  await p.waitForSelector('input.otp'); await p.fill('input.otp', await freshCode()); await p.waitForSelector('.page .card', { timeout: 30000 });
   return { ctx, p };
 }
 const txt = (p, sel) => p.$eval(sel, (e) => e.innerText).catch(() => '');

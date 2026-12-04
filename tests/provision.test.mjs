@@ -77,3 +77,10 @@ test('simulation « et si » : une opération hypothétique (ou modifiée) chang
   assert.equal(core.cashflowProvision(ex).level, 'warn');
   assert.equal(core.cashflowProvision(ex, { skipId: id }).level, 'ok');
 });
+
+test('budget du mois : seulement les vraies dépenses (celles datées après aujourd\'hui ne comptent pas)', () => {
+  const c = mk({ extra: [['2026-12-02', 'Dépense', 'Courses', 100], ['2026-12-20', 'Dépense', 'Voyages', 900]] });
+  c.P.budget = 1000;
+  assert.equal(core.budgetStatus(c).dep, 100);
+  assert.equal(core.budgetStatus(c).level, 'ok');
+});

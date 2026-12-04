@@ -159,13 +159,15 @@ const digits = (s) => (s.match(/\d/g) || []).join('');
 
   // reporting cliquable
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); await p.waitForTimeout(400);
-  const cur = await p.$eval('table.rp thead th.rp-cur', (e) => e.cellIndex);
-  const cell = await p.$(`table.rp tr.k-rev td:nth-child(${cur + 1}).rp-click`);
-  ok(!!cell, 'reporting : la cellule du mois en cours (ligne Revenu) est cliquable');
+  // dernier mois avec un vrai revenu (les opérations datées après aujourd'hui ne comptent plus : le mois en cours peut être vide)
+  const cells = await p.$$('table.rp tr.k-rev td.rp-click');
+  const cell = cells[cells.length - 1];
+  ok(!!cell, 'reporting : une cellule de la ligne Revenu est cliquable');
   const shown = digits(await cell.innerText());
   await cell.click(); await p.waitForSelector('.dt'); await p.waitForTimeout(300);
   ok((await txt(p, '.dt-ttl h2')) === 'Revenu' && digits(await txt(p, '.dt-ha')) === shown && await vis(p, '.dt-op') >= 1, 'reporting : le détail affiche le même montant et ses opérations', `${shown} vs ${digits(await txt(p, '.dt-ha'))}`);
   await closeSheet(p);
+  const cur = await cell.evaluate((e) => e.cellIndex);
   const sub = await p.$(`table.rp tr.k-sub td:nth-child(${cur + 1}).rp-click`);
   if (sub) { await sub.click(); await p.waitForSelector('.dt'); ok(await vis(p, '.dt-op') >= 1, 'reporting : une catégorie (ex. Salaire) ouvre ses opérations'); await closeSheet(p); }
 

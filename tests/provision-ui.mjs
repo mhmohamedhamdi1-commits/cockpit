@@ -65,6 +65,8 @@ const closeSheet = async (p) => { for (let i = 0; i < 6 && await p.$('.dt'); i++
   const { ctx, p } = await open({ viewport: { width: 1280, height: 900 } }, { cible: 1000, future: [[6, 'Dépense', 'Loyer', 900, 'Loyer décembre'], [12, 'Dépense', 'Voyages', 500000, 'Voyage énorme'], [20, 'Revenu', 'Salaire & primes', 3000, 'Salaire']] });
   const tile = await txt(p, '[data-kpi="prov"]');
   ok(/Sous zéro le/.test(tile) && /point bas/.test(tile) && await p.$eval('[data-kpi="prov"]', (e) => e.classList.contains('danger')), 'tuile rouge : « Sous zéro le … » + point bas', tile);
+  const dep = await txt(p, '[data-kpi="dep"] .kt-v'), res = await txt(p, '[data-kpi="res"] .kt-v');
+  ok(!/500\s?000/.test(dep) && !/500\s?000/.test(res), 'Dépenses / Résultat net : seulement les vrais chiffres, pas la dépense future', `${dep} | ${res}`);
   const band = await txt(p, '[data-kpi="todo"]');
   ok(/passera à/.test(band), 'bandeau « À faire » : alerte de chute', band);
   await p.click('[data-kpi="todo"]'); await p.waitForSelector('.alerts'); await p.waitForTimeout(200);

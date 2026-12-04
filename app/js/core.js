@@ -250,7 +250,7 @@ export function budgetStatus(ctx, month = ctx.today.slice(0, 7)) {
   const budget = ctx.P.budget;
   if (!(budget > 0)) return null;
   let dep = 0;
-  for (const t of ctx.data.tx) if (t.activite === 'Perso' && t.nature === 'Courant' && t.sens === 'Dépense' && t.date.slice(0, 7) === month) dep += t.montantEur;
+  for (const t of ctx.data.tx) if (t.activite === 'Perso' && t.nature === 'Courant' && t.sens === 'Dépense' && t.date.slice(0, 7) === month && t.date <= ctx.today) dep += t.montantEur;   // vrais chiffres : pas les dépenses futures
   const ratio = dep / budget;
   return { month, budget, dep, ratio, reste: budget - dep, level: ratio >= 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok' };
 }

@@ -21,7 +21,8 @@ export function meta() {
   return { title: `${hr < 18 ? 'Bonjour' : 'Bonsoir'}${S.P.nom ? ' ' + S.P.nom : ''}`, sub: 'Ce qu’il faut regarder aujourd’hui', activity: false, immoToggle: false };
 }
 
-const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso');
+// Revenus, dépenses, moyennes, graphique, dernières opérations : les vrais chiffres seulement (opérations datées jusqu'à aujourd'hui) ; le futur est dans « Cashflow (provision) »
+const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso' && t.date <= S.today);
 const sg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
 
 // Une tuile = un bouton : libellé, gros chiffre, une ligne d'état, éventuellement une mini-courbe
@@ -146,6 +147,6 @@ function bourseTile() {
 export function render() {
   ensureQuotes();
   if (!persoTx().length && !S.data.snapshots.length) return [welcome()];
-  const list = txs({ activity: 'Perso' });
+  const list = txs({ activity: 'Perso', real: true });
   return [todoBand(), h('div', { class: 'home-top' }, patrimoineTile(), cashTile(), provTile()), h('div', { class: 'home-kpis' }, monthTiles(list)), bourseTile(), averagesCard(), h('div', { class: 'row2e home-bot' }, chartCard(), recentCard(list)), importBar()];
 }

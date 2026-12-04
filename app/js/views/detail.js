@@ -13,8 +13,9 @@ import { netWorthParts, accountsAt, portfolioNow, comptesAt, valueAt } from '../
 import { sumTx, monthlySeries, lastMonths, averages, paceForecast, breakdown, opsOf, KINDS, monthOf } from '../home-calc.js';
 import { cashCalcCard, healthCard, compareCard } from './dashboard.js';
 
-const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso');
-const inScope = (st) => txs({ period: { from: st.from, to: st.to }, activity: 'Perso' });
+// vrais chiffres seulement : les opérations datées après aujourd'hui n'entrent pas dans revenus / dépenses / résultat (elles sont dans la provision)
+const persoTx = () => S.data.tx.filter((t) => t.activite === 'Perso' && t.date <= S.today);
+const inScope = (st) => txs({ period: { from: st.from, to: st.to }, activity: 'Perso', real: true });
 const nMonths = (st) => monthsBetween(st.from, st.to).length;
 export const scopeLabel = (st) => (st.from === st.to ? monthLong(st.from) : `${monthLabel(st.from)} → ${monthLabel(st.to)}`);
 export const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`;
@@ -27,7 +28,7 @@ export function compareBase(period) {
     const day = S.today.slice(8, 10), prev = addMonths(cur, -1);
     return { list: persoTx().filter((t) => monthOf(t.date) === prev && t.date.slice(8, 10) <= day), label: 'vs mois dernier à la même date', short: 'vs mois dernier' };
   }
-  return { list: txs({ period: prevPeriod(period), activity: 'Perso' }), label: period.from === period.to ? 'vs mois précédent' : 'vs période précédente', short: period.from === period.to ? 'vs mois précédent' : 'vs période précédente' };
+  return { list: txs({ period: prevPeriod(period), activity: 'Perso', real: true }), label: period.from === period.to ? 'vs mois précédent' : 'vs période précédente', short: period.from === period.to ? 'vs mois précédent' : 'vs période précédente' };
 }
 
 export const LABEL = { rev: 'Revenus', dep: 'Dépenses', res: 'Résultat net', inv: 'Investi', moy: 'Mes moyennes', cash: 'Cashflow calculé', prov: 'Cashflow (provision)', pat: 'Patrimoine total' };
