@@ -9,7 +9,7 @@
     "playwright": "^1.65.1",
     "supabase": "^3.4.0",
     "web-push": "^4.0.0",
-    "wrangler": "^4.168.0",
+    "wrangler": "^4.170.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }
