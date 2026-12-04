@@ -33,6 +33,13 @@ function totp(secret, t = Date.now()) {
   return String(((h.readUInt32BE(o) & 0x7fffffff) % 1e6)).padStart(6, '0');
 }
 
+// Un code TOTP ne sert qu'une fois : si le dernier code utilisé pour ce secret est encore valable, on attend la fenêtre de 30 s suivante
+const lastCode = new Map();
+async function freshCode(secret) {
+  let c = totp(secret);
+  while (lastCode.get(secret) === c) { await new Promise((r) => setTimeout(r, 1000)); c = totp(secret); }
+  lastCode.set(secret, c); return c;
+}
 // ---------- comptes de test ----------
 const admin = createClient(SB_URL, keys.service, { auth: { persistSession: false } });
 async function makeUser(tag) {
@@ -44,7 +51,7 @@ async function makeUser(tag) {
   await c.auth.signInWithPassword({ email, password });
   const { data: f, error: e2 } = await c.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'e2e' });
   if (e2) throw e2;
-  const { error: e3 } = await c.auth.mfa.challengeAndVerify({ factorId: f.id, code: totp(f.totp.secret) });
+  const { error: e3 } = await c.auth.mfa.challengeAndVerify({ factorId: f.id, code: await freshCode(f.totp.secret) });
   if (e3) throw e3;
   return { id: data.user.id, email, password, secret: f.totp.secret, client: c };
 }
@@ -78,7 +85,7 @@ async function login(p, u = T1, base = APP) {
   await p.fill('input[type=password]', u.password);
   await p.click('button[type=submit]');
   await p.waitForSelector('input.otp');
-  await p.fill('input.otp', totp(u.secret));
+  await p.fill('input.otp', await freshCode(u.secret));
   await p.waitForSelector('.page', { timeout: 30000 });
 }
 // affichage simple (par défaut) : déplie les réglages / analyses repliés de l'écran courant
