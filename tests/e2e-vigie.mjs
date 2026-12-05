@@ -79,6 +79,11 @@ try {
     if (r.deja) return;   // un balayage vient d'avoir lieu
     assert.ok(r.universe > 1000, `univers ${r.universe}`); assert.ok(r.candidates > 0);
     console.log(`   → ${r.universe} actions, ${r.candidates} candidats, ${r.opportunities} opportunités, ${r.proposals} proposition(s), ${Math.round(r.duration_ms / 1000)} s, ${r.errors.length} incident(s)`);
+    const { data: open } = await client.from('vigie_orders').select('symbol,analysis').eq('status', 'propose');
+    const us = open.filter((o) => o.analysis?.region === 'us').length, monde = open.filter((o) => o.analysis?.region && o.analysis.region !== 'us').length;
+    console.log(`   → propositions ouvertes pour le compte : ${us} actions américaines, ${monde} reste du monde`);
+    assert.ok(us >= 15 && monde >= 5, `quotas non atteints : ${us} US, ${monde} monde`);
+    assert.ok(open.every((o) => o.analysis?.score != null && o.analysis?.confianceLabel && o.analysis?.resume), 'confiance ou résumé manquant');
     const { data } = await client.from('vigie_scans').select('*').order('at', { ascending: false }).limit(1); assert.ok(data.length === 1);
   });
   await step('versement déclaré', async () => { await call('versement', { type: 'depot', amount: 10000 }); });
@@ -122,7 +127,7 @@ try {
     const pos = await p.$eval('.page', (e) => e.innerText);
     await p.screenshot({ path: '/tmp/e2e-vigie.png', fullPage: true });
     await b.close();
-    assert.match(t, /analyse tout le marché/); assert.match(pos, /NVDA/); assert.match(t, /cours actualisés à/); assert.ok(!errs.length, errs.join(' | '));
+    assert.match(t, /analyse tout le marché/); assert.match(pos, /NVDA/); assert.match(t, /cours à \d/); assert.ok(!errs.length, errs.join(' | '));
   });
 } finally {
   await admin.auth.admin.deleteUser(uid).catch(() => {});

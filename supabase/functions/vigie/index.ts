@@ -4,7 +4,7 @@
 // • L'utilisateur VALIDE (avec la quantité réellement achetée/vendue) ou REJETTE. Aucun courtier, aucun ordre transmis.
 // Source : Yahoo Finance (sans clé ; actions US : « Nasdaq Real Time Price »). Seule cette fonction écrit dans vigie_*.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { yahooClient, DEFAULT_SCAN, INDEXES, FX_PAIRS, fxTable, freshnessLabel } from '../_shared/vigie/yahoo.js';
+import { yahooClient, DEFAULT_SCAN, INDEXES, FX_PAIRS, REGION_CCY, fxTable, freshnessLabel, localThresholds } from '../_shared/vigie/yahoo.js';
 import { analyzeBuy, analyzeExit, marketRegime, snapshotScore, sizeEUR, sizeText } from '../_shared/vigie/skills/opportunities.js';
 import { computePortfolio } from '../_shared/vigie/ledger.js';
 import { DEFAULT_LIMITS } from '../_shared/vigie/config.js';
@@ -23,7 +23,9 @@ const E = core.VigieError;
 const nowMs = () => Date.now();
 const iso = (t: number) => new Date(t).toISOString();
 const parisDay = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
-const DEF_PREFS = { minScore: 65, capitalRef: 10000, regions: DEFAULT_SCAN.regions, maxOpen: 12 };
+const DEF_PREFS = { minScore: 0, capitalRef: 10000, regions: DEFAULT_SCAN.regions, nbUS: 15, nbMonde: 5 };
+const EUROPE = new Set(['fr', 'de', 'nl', 'gb', 'ch', 'it', 'es', 'be', 'se', 'dk', 'fi']);
+const zoneOf = (region: string | null) => (region === 'us' ? 'us' : 'monde');
 async function sha256(s: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 function must<T>(r: { data: T; error: any }): T { if (r.error) throw new Error(r.error.message); return r.data; }
 async function audit(uid: string, actor: string, action: string, orderId: string | null = null, details: unknown = null) { await admin.from('vigie_audit').insert({ user_id: uid, actor, action, order_id: orderId, details }); }
@@ -69,7 +71,11 @@ async function ensureUser(uid: string) {
   await audit(uid, 'système', 'initialisation');
   return row;
 }
-const prefsOf = (s: any) => ({ ...DEF_PREFS, ...((s.limits || {}).prefs || {}) });
+const prefsOf = (s: any) => {
+  const saved = (s?.limits || {}).prefs; const p = { ...DEF_PREFS, ...(saved || {}) };
+  if (saved && saved.nbUS == null) { p.minScore = 0; p.regions = DEF_PREFS.regions; }   // anciens réglages : passage aux quotas 15 US + 5 monde
+  return p;
+};
 async function loadUser(uid: string, quotes: Record<string, any>, fx: Record<string, number>) {
   const settings = await ensureUser(uid);
   const limits = { ...DEFAULT_LIMITS, ...(settings.limits || {}) }; delete (limits as any).prefs;
@@ -95,7 +101,7 @@ async function insertProposal(uid: string, opp: any, q: any, fx: number, qty: nu
     limitPrice: opp.side === 'achat' ? opp.niveaux.limite : Math.round(q.price * 0.997 * 1e4) / 1e4, tif: 'jour', refPrice: q.price, refQuoteTs: q.time ?? nowMs(), refQuoteLabel: freshnessLabel(q), fx };
   const hash = await sha256(core.canonical(payload));
   const reasons = { synthese: opp.synthese + (extra.sizeText ? ' ' + extra.sizeText : ''), pour: opp.pour, contre: opp.contre, risques: opp.risques, changerait: opp.changerait };
-  const analysis = { score: opp.score, confiance: opp.confiance ?? null, kind: opp.kind ?? opp.side, signaux: opp.signaux ?? [], niveaux: opp.niveaux, taille: extra.size ?? null, faits: opp.faits ?? null, horizon: opp.horizonSeances ?? null, actualites: extra.news ?? [], fx };
+  const analysis = { score: opp.score, confiance: opp.confiance ?? null, confianceLabel: opp.confianceLabel ?? null, facteurs: opp.facteurs ?? [], resume: opp.resume ?? null, region: q.region ?? null, kind: opp.kind ?? opp.side, signaux: opp.signaux ?? [], niveaux: opp.niveaux, taille: extra.size ?? null, faits: opp.faits ?? null, horizon: opp.horizonSeances ?? null, actualites: extra.news ?? [], fx };
   const o = must(await admin.from('vigie_orders').insert({ user_id: uid, status: 'propose', version: 1, origin: 'proposition', symbol: q.symbol, reasons, analysis, expires_at: iso(nowMs() + 3 * 86400e3) }).select('id').single()) as any;
   must(await admin.from('vigie_order_versions').insert({ order_id: o.id, user_id: uid, version: 1, hash, payload }));
   await audit(uid, 'système:analyse', opp.side === 'achat' ? 'opportunite_achat' : 'opportunite_vente', o.id, { score: opp.score, qty, prix: q.price, devise: q.currency });
@@ -123,23 +129,29 @@ async function scan({ forced = false } = {}) {
   };
   // Univers : régions demandées par au moins un utilisateur, marchés ouverts (ou tous si balayage forcé)
   const wanted = new Set<string>(users.flatMap((u) => prefsOf(u).regions)); if (!wanted.size) DEFAULT_SCAN.regions.forEach((r) => wanted.add(r));
-  const groups: string[][] = [];
-  if (wanted.has('us') && (forced || usOpen)) groups.push(['us']);
-  const eu = [...wanted].filter((r) => r !== 'us'); if (eu.length && (forced || euOpen)) groups.push(eu);
-  const uni: any[] = [];
-  for (const g of groups) {
+  const uni: any[] = []; const scannedRegions = new Set<string>();
+  if (wanted.has('us') && (forced || usOpen)) {
     let off = 0, total = 1;
     while (off < total && off < 3000) {
-      try { const r = await yc.screener({ ...DEFAULT_SCAN, regions: g }, { offset: off, size: 250 }); total = r.total; uni.push(...r.quotes); if (!r.quotes.length) break; }
-      catch (e: any) { errors.push({ etape: 'screener', regions: g, message: e.message }); break; }
+      try { const r = await yc.screener({ ...DEFAULT_SCAN, regions: ['us'] }, { offset: off, size: 250 }); total = r.total; uni.push(...r.quotes); if (!r.quotes.length) break; }
+      catch (e: any) { errors.push({ etape: 'screener', regions: ['us'], message: e.message }); break; }
       off += 250;
     }
+    scannedRegions.add('us');
   }
-  const scannedRegions = new Set(groups.flat());
+  // Reste du monde : les 250 plus grandes capitalisations de chaque place (seuils convertis en devise locale)
+  const world = [...wanted].filter((r) => r !== 'us' && (REGION_CCY as any)[r]);
+  if (world.length && (forced || usOpen || euOpen)) {
+    for (const r of world) {
+      try { const res = await yc.screener(localThresholds(r, fx), { size: 250, sortField: 'intradaymarketcap', sortType: 'DESC' }); uni.push(...res.quotes.filter((q: any) => q.price)); scannedRegions.add(r); }
+      catch (e: any) { errors.push({ etape: 'screener', regions: [r], message: e.message }); }
+    }
+  }
   // Présélection (photographie) puis analyse approfondie des meilleurs candidats + positions détenues
   const chg = uni.map((q) => q.chg52Pct ?? -1e9).sort((a, b) => a - b);
   const rank = (v: number | null) => { const x = v ?? -1e9; let lo = 0, hi = chg.length; while (lo < hi) { const m = (lo + hi) >> 1; if (chg[m] < x) lo = m + 1; else hi = m; } return chg.length ? lo / chg.length : 0; };
-  const cands = uni.map((q) => ({ q, ...snapshotScore(q, { now: nowMs(), chg52Rank: rank(q.chg52Pct) }) })).filter((x) => x.score >= 35).sort((a, b) => b.score - a.score).slice(0, 45);
+  const scored = uni.map((q) => ({ q, ...snapshotScore(q, { now: nowMs(), chg52Rank: rank(q.chg52Pct) }) })).filter((x) => x.score >= 20).sort((a, b) => b.score - a.score);
+  const cands = [...scored.filter((x) => x.q.region === 'us').slice(0, 70), ...scored.filter((x) => x.q.region !== 'us').slice(0, 40)];
   const heldRows = must(await admin.from('vigie_fills').select('user_id,symbol')) as any[];
   const heldSyms = [...new Set(heldRows.map((r) => r.symbol))];
   const quotes: Record<string, any> = Object.fromEntries(uni.map((q) => [q.symbol, q]));
@@ -150,7 +162,7 @@ async function scan({ forced = false } = {}) {
   const today = parisDay(nowMs());
   const opps: any[] = [];
   for (const x of cands) {
-    try { const o = analyzeBuy({ q: x.q, bars: series[x.q.symbol] || [], regime: x.q.region === 'us' ? regime.us : regime.eu, now: nowMs(), today, limits: DEFAULT_LIMITS, capital: null, minScore: 55 }); if (o) opps.push({ ...o, q: x.q }); }
+    try { const o = analyzeBuy({ q: x.q, bars: series[x.q.symbol] || [], regime: EUROPE.has(x.q.region) ? regime.eu : regime.us, now: nowMs(), today, limits: DEFAULT_LIMITS, capital: null, minScore: 0 }); if (o) opps.push({ ...o, q: x.q }); }
     catch (e: any) { errors.push({ etape: 'analyse', symbol: x.q.symbol, message: e.message }); }
   }
   // Opportunités du marché (publiques) : actives / disparues
@@ -174,18 +186,21 @@ async function scan({ forced = false } = {}) {
         if ((o.analysis?.kind ?? 'achat') === 'achat' && !activeSyms.has(o.symbol) && q && scannedRegions.has(q.region)) await expire(o.id, U.uid, 'Opportunité disparue : les conditions d\'achat ne sont plus réunies');
       }
       if (!U.settings.paused) {
-        const openBuys = (U.open as any[]).filter((o) => (o.analysis?.kind ?? 'achat') === 'achat' && activeSyms.has(o.symbol)).length;
-        let room = Math.max(0, U.prefs.maxOpen - openBuys);
-        for (const o of opps.filter((x) => x.score >= U.prefs.minScore).sort((a, b) => b.score - a.score)) {
-          if (room <= 0) break;
-          if (openBy.has(o.symbol) || U.pos[o.symbol]?.qty > 0 || cooldown.has(o.symbol)) continue;
-          const q = o.q; const rate = fx[q.currency] ?? null; if (!rate) continue;
-          const reg = q.region === 'us' ? regime.us : regime.eu;
-          const size = sizeEUR({ capital: U.capital, cash: U.cash, entry: o.niveaux.limite, stop: o.niveaux.stop, fx: rate, limits: U.limits, exposure: reg.exposure });
-          if (size.qty < 1) continue;
-          newsCache[q.symbol] ??= await yc.news(q.symbol, 3);
-          await insertProposal(U.uid, o, q, rate, size.qty, { size, sizeText: sizeText(size), news: newsCache[q.symbol] });
-          proposals++; room--;
+        // Quotas : nbUS propositions d'achat sur les actions américaines, nbMonde sur le reste du monde (complétées à chaque balayage)
+        const openActive = (U.open as any[]).filter((o) => (o.analysis?.kind ?? 'achat') === 'achat' && activeSyms.has(o.symbol));
+        for (const zone of ['us', 'monde']) {
+          let room = Math.max(0, (zone === 'us' ? U.prefs.nbUS : U.prefs.nbMonde) - openActive.filter((o) => zoneOf(quotes[o.symbol]?.region ?? o.analysis?.region) === zone).length);
+          for (const o of opps.filter((x) => zoneOf(x.q.region) === zone && x.score >= U.prefs.minScore).sort((a, b) => b.score - a.score)) {
+            if (room <= 0) break;
+            if (openBy.has(o.symbol) || U.pos[o.symbol]?.qty > 0 || cooldown.has(o.symbol)) continue;
+            const q = o.q; const rate = fx[q.currency] ?? null; if (!rate) continue;
+            const reg = EUROPE.has(q.region) ? regime.eu : regime.us;
+            const size = sizeEUR({ capital: U.capital, cash: U.cash, entry: o.niveaux.limite, stop: o.niveaux.stop, fx: rate, limits: U.limits, exposure: reg.exposure });
+            if (size.qty < 1) continue;
+            newsCache[q.symbol] ??= await yc.news(q.symbol, 3);
+            await insertProposal(U.uid, o, q, rate, size.qty, { size, sizeText: sizeText(size), news: newsCache[q.symbol] });
+            proposals++; room--;
+          }
         }
       }
       // ventes : chaque position détenue est réévaluée à chaque balayage
@@ -297,9 +312,9 @@ async function handle(uid: string, b: any) {
         for (const k of Object.keys(DEFAULT_LIMITS)) if (b.limits?.[k] != null && b.limits[k] !== '') next[k] = num(b.limits[k], k);
         if (b.prefs) {
           const p = { ...prefsOf(s) };
-          for (const k of ['minScore', 'capitalRef', 'maxOpen']) if (b.prefs[k] != null && b.prefs[k] !== '') p[k] = num(b.prefs[k], k);
-          if (Array.isArray(b.prefs.regions)) { const ok = b.prefs.regions.filter((r: string) => ['us', 'fr', 'de', 'nl', 'gb', 'ch', 'it', 'es', 'be', 'se', 'dk', 'fi'].includes(r)); if (!ok.length) throw new E('REGIONS', 'Choisissez au moins une région', 400); p.regions = ok; }
-          p.minScore = Math.min(95, Math.max(40, p.minScore)); p.maxOpen = Math.min(30, Math.max(1, p.maxOpen));
+          for (const k of ['minScore', 'capitalRef', 'nbUS', 'nbMonde']) if (b.prefs[k] != null && b.prefs[k] !== '') p[k] = num(b.prefs[k], k);
+          if (Array.isArray(b.prefs.regions)) { const ok = b.prefs.regions.filter((r: string) => r in REGION_CCY); if (!ok.length) throw new E('REGIONS', 'Choisissez au moins une région', 400); p.regions = ok; }
+          p.minScore = Math.min(95, Math.max(0, p.minScore)); p.nbUS = Math.min(40, Math.max(0, Math.round(p.nbUS))); p.nbMonde = Math.min(20, Math.max(0, Math.round(p.nbMonde))); delete p.maxOpen;
           next.prefs = p;
         }
         patch.limits = next;

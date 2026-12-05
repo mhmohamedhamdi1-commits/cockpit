@@ -7,10 +7,27 @@ export const YH_SOURCE = Object.freeze({ id: 'yahoo', nom: 'Yahoo Finance (API p
 export const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36', Accept: 'application/json,text/plain,*/*' };
 
 // Univers balayé automatiquement (aucune liste à constituer) : US en priorité + grandes places européennes.
-export const REGIONS = { us: 'États-Unis', fr: 'France', de: 'Allemagne', nl: 'Pays-Bas', gb: 'Royaume-Uni', ch: 'Suisse', it: 'Italie', es: 'Espagne', be: 'Belgique', se: 'Suède', dk: 'Danemark', fi: 'Finlande' };
-export const DEFAULT_SCAN = Object.freeze({ regions: ['us', 'fr', 'de', 'nl', 'gb', 'ch', 'it', 'es'], minMarketCap: 2e9, minAvgVolume: 300000, minPrice: 5 });
+export const REGIONS = { us: 'États-Unis', fr: 'France', de: 'Allemagne', nl: 'Pays-Bas', gb: 'Royaume-Uni', ch: 'Suisse', it: 'Italie', es: 'Espagne', be: 'Belgique', se: 'Suède', dk: 'Danemark', fi: 'Finlande', ca: 'Canada', jp: 'Japon', au: 'Australie', hk: 'Hong Kong' };
+// Devise de cotation par région : les seuils du screener (capitalisation, prix) sont exprimés en devise locale (pence à Londres).
+export const REGION_CCY = { us: 'USD', fr: 'EUR', de: 'EUR', nl: 'EUR', it: 'EUR', es: 'EUR', be: 'EUR', fi: 'EUR', gb: 'GBp', ch: 'CHF', se: 'SEK', dk: 'DKK', ca: 'CAD', jp: 'JPY', au: 'AUD', hk: 'HKD' };
+/** Seuils locaux d'une région à partir de seuils en euros (fx = euros pour 1 unité de devise). */
+export function localThresholds(region, fx, { minCapEUR = 2e9, minPriceEUR = 2, minAvgVolume = 100000 } = {}) {
+  const ccy = REGION_CCY[region] ?? 'USD';
+  const perEUR = ccy === 'GBp' ? 100 / (fx.GBP || 1.2) : 1 / (fx[ccy] || 1);
+  return { regions: [region], minMarketCap: Math.round(minCapEUR * perEUR), minPrice: Math.round(minPriceEUR * perEUR * 100) / 100, minAvgVolume };
+}
+export const DEFAULT_SCAN = Object.freeze({ regions: ['us', 'fr', 'de', 'nl', 'gb', 'ch', 'it', 'es', 'ca', 'jp', 'au', 'hk'], minMarketCap: 2e9, minAvgVolume: 300000, minPrice: 5 });
 export const INDEXES = { spx: '^GSPC', vix: '^VIX', eu: '^STOXX50E', ndx: '^NDX' };
-export const FX_PAIRS = { USD: 'EURUSD=X', GBP: 'EURGBP=X', CHF: 'EURCHF=X', SEK: 'EURSEK=X', DKK: 'EURDKK=X', NOK: 'EURNOK=X', CAD: 'EURCAD=X', JPY: 'EURJPY=X' };
+export const FX_PAIRS = { USD: 'EURUSD=X', GBP: 'EURGBP=X', CHF: 'EURCHF=X', SEK: 'EURSEK=X', DKK: 'EURDKK=X', NOK: 'EURNOK=X', CAD: 'EURCAD=X', JPY: 'EURJPY=X', HKD: 'EURHKD=X', AUD: 'EURAUD=X' };
+
+// Région d'un titre d'après le suffixe Yahoo (le champ « region » renvoyé suit la requête, pas le titre).
+const SUFFIX = { PA: 'fr', DE: 'de', F: 'de', AS: 'nl', L: 'gb', SW: 'ch', MI: 'it', MC: 'es', BR: 'be', ST: 'se', CO: 'dk', HE: 'fi', TO: 'ca', V: 'ca', T: 'jp', AX: 'au', HK: 'hk' };
+export function regionOf(symbol) {
+  const s = String(symbol || '');
+  if (s.startsWith('^') || s.endsWith('=X')) return null;
+  const m = s.match(/\.([A-Z]{1,3})$/);
+  return m ? SUFFIX[m[1]] ?? 'autre' : 'us';
+}
 
 /** Note analystes « 2.2 - Buy » → { note: 2.2, libelle: 'Achat' } (1 = achat fort … 5 = vente). */
 export function parseRating(s) {
@@ -28,7 +45,7 @@ export function normQuote(q) {
   const px = (v) => (v == null || Number.isNaN(Number(v)) ? null : Number(v) * k);
   const src = String(q.quoteSourceName || '');
   return {
-    symbol: q.symbol, name: q.longName || q.shortName || q.symbol, exchange: q.fullExchangeName || q.exchange || '', region: q.region || null,
+    symbol: q.symbol, name: q.longName || q.shortName || q.symbol, exchange: q.fullExchangeName || q.exchange || '', region: regionOf(q.symbol),
     currency: pence ? 'GBP' : String(q.currency || 'USD').toUpperCase(), type: q.quoteType === 'ETF' ? 'etf' : 'action',
     price: px(q.regularMarketPrice), change: px(q.regularMarketChange), changePct: q.regularMarketChangePercent ?? null,
     open: px(q.regularMarketOpen), high: px(q.regularMarketDayHigh), low: px(q.regularMarketDayLow), prevClose: px(q.regularMarketPreviousClose),

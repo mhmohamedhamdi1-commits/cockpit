@@ -28,20 +28,22 @@ const confirm = async (p, label) => { await p.waitForSelector(`button:has-text("
   const { ctx, p, db } = await open({ viewport: { width: 1280, height: 900 } });
   ok((await txt(p, '.top h1')).startsWith('Vigie'), 'titre « Vigie »');
   const intro = await txt(p, '.vg-intro');
-  ok(/analyse tout le marché \(US \+ Europe\) toutes les 5 minutes/.test(intro) && /2800 actions analysées/.test(intro) && /Marché US : favorable/.test(intro), 'bandeau : balayage automatique, univers, contexte de marché', intro.slice(0, 160));
+  ok(/analyse tout le marché mondial toutes les 5 minutes/.test(intro) && /2800 actions/.test(intro) && /Marché US : favorable/.test(intro), 'bandeau : balayage automatique, univers, contexte de marché', intro.slice(0, 160));
   ok(!/Mettre à jour les cours|liste de suivi/i.test(await txt(p, '.page')), 'aucune liste de suivi ni bouton de mise à jour à actionner');
   const page = await txt(p, '.page');
-  ok(/VENDRE LVMH/.test(page) && page.indexOf('VENDRE') < page.indexOf('ACHETER'), 'opportunité de vente affichée en premier');
-  ok(/ACHETER NVIDIA Corporation/.test(page) && /score 82\/100/.test(page), 'opportunité d’achat avec score');
-  ok(/Pourquoi/.test(page) && /George & Hwang \(2004\)/.test(page) && /6 cas, 83 % gagnants/.test(page), 'explication : signal, méthode citée, statistique sur le titre');
-  ok(/Stop \(sortie\)/.test(page) && /Objectifs/.test(page) && /Taille suggérée/.test(page) && /Actualités récentes/.test(page), 'plan, taille suggérée, actualités');
-  await p.waitForFunction(() => document.querySelector('[data-live="NVDA"]')?.textContent.includes('Temps réel'), null, { timeout: 8000 }).catch(() => {});
-  ok(/Temps réel \(Nasdaq Real Time Price\)/.test(await txt(p, '[data-live="NVDA"]')), 'cours en direct avec son statut (temps réel)', await txt(p, '[data-live="NVDA"]'));
+  ok(/À vendre ou alléger \(1\)/.test(page) && /Actions américaines \(1\)/.test(page) && /Reste du monde \(1\)/.test(page) && page.indexOf('À vendre') < page.indexOf('Actions américaines') && page.indexOf('Actions américaines') < page.indexOf('Reste du monde'), 'sections : à vendre, actions américaines, reste du monde');
+  ok(/82\s*\/100 · Élevée/.test(page) && /58\s*\/100 · Moyenne/.test(page) && /pas une probabilité de gain/.test(page), 'indice de confiance /100 + libellé sur chaque proposition');
+  ok(/Franchit son plus haut annuel avec du volume, tendance haussière confirmée\./.test(page) && /réussite passée 83 % \(6 cas\)/.test(page), 'explication courte + facteurs de confiance');
+  ok(/Entrée 140,00 \$ · stop 131,00 \$/.test(page) && /7 titre\(s\) ≈/.test(page), 'plan sur une ligne');
+  ok(!/George & Hwang/.test(page), 'détails (méthodes, statistiques) repliés par défaut');
+  await p.click('.vg-order:has-text("NVIDIA") summary'); await p.waitForTimeout(500);
+  ok(/George & Hwang \(2004\)/.test(await txt(p, '.vg-order:has-text("NVIDIA")')) && await p.$('.vg-order:has-text("NVIDIA") .vg-chart svg') !== null, 'détails dépliés : méthode citée, statistique, graphique');
+  await p.waitForFunction(() => document.querySelector('[data-live="NVDA"]')?.textContent.includes('140,14'), null, { timeout: 8000 }).catch(() => {});
+  ok(/140,14 \$.*Temps réel/.test(await txt(p, '[data-live="NVDA"]')), 'cours en direct avec son statut (temps réel)', await txt(p, '[data-live="NVDA"]'));
   for (let k = 0; k < 20 && !(db.vigieCalls || []).includes('cours'); k++) await p.waitForTimeout(250);
   ok((db.vigieCalls || []).includes('cours'), 'cours rafraîchis automatiquement (sans clic)');
-  ok((await p.$$('.vg-validate input')).length >= 6 && /Valider l'achat/.test(page) && /Valider la vente/.test(page) && /Rejeter/.test(page), 'chaque opportunité : quantité, prix, frais + Valider / Rejeter');
   // Valider l'achat de NVDA avec une quantité choisie
-  const card = await p.$('.vg-order:has-text("ACHETER")');
+  const card = await p.$('.vg-order:has-text("NVIDIA")');
   const ins = await card.$$('.vg-validate input');
   await ins[0].fill('5'); await ins[1].fill('139.5');
   await (await card.$('button:has-text("Valider l\'achat")')).click(); await confirm(p, 'Valider l\'achat');
@@ -50,6 +52,7 @@ const confirm = async (p, label) => { await p.waitForSelector(`button:has-text("
   // Rejeter la vente
   await (await p.$('.vg-order:has-text("VENDRE") button:has-text("Rejeter")')).click(); await p.waitForTimeout(900);
   ok(db.vigie_orders.find((o) => o.id === 'o-sell').status === 'refuse', 'vente rejetée');
+  await (await p.$('.vg-order:has-text("Bunzl") button:has-text("Rejeter")')).click(); await p.waitForTimeout(900);
   ok(/Aucune opportunité en attente/.test(await txt(p, '.page')), 'plus rien en attente');
   // Positions + saisie d'un titre détenu (symbole libre)
   await tab(p, 'Positions');
@@ -67,7 +70,7 @@ const confirm = async (p, label) => { await p.waitForSelector(`button:has-text("
   const mk = await txt(p, '.page');
   ok(/Contexte de marché/.test(mk) && /Jegadeesh & Titman/.test(mk) && /Bernard & Thomas/.test(mk) && /Balayages récents/.test(mk), 'marché : contexte, méthodes sourcées, balayages');
   await tab(p, 'Réglages');
-  ok(/Score minimum/.test(await txt(p, '.page')) && /Marchés balayés/.test(await txt(p, '.page')), 'réglages : score minimum, marchés balayés');
+  ok(/actions américaines/.test(await txt(p, '.page')) && /reste du monde/.test(await txt(p, '.page')) && /Japon/.test(await txt(p, '.page')), 'réglages : quotas US / reste du monde, marchés balayés');
   await p.screenshot({ path: '/tmp/vigie-d.png', fullPage: true });
   ok(!p.errs.length, 'aucune erreur JS', p.errs.join(' | '));
   await ctx.close();

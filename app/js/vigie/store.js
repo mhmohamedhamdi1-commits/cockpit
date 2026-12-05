@@ -53,7 +53,12 @@ export async function load({ init = false } = {}) {
   V.loading = false; emit();
 }
 
-export const prefsOf = (s) => ({ minScore: 65, capitalRef: 10000, maxOpen: 12, regions: ['us', 'fr', 'de', 'nl', 'gb', 'ch', 'it', 'es'], ...((s?.limits || {}).prefs || {}) });
+export const DEFAULT_REGIONS = ['us', 'fr', 'de', 'nl', 'gb', 'ch', 'it', 'es', 'ca', 'jp', 'au', 'hk'];
+export const prefsOf = (s) => {
+  const saved = (s?.limits || {}).prefs; const p = { minScore: 0, capitalRef: 10000, nbUS: 15, nbMonde: 5, regions: DEFAULT_REGIONS, ...(saved || {}) };
+  if (saved && saved.nbUS == null) { p.minScore = 0; p.regions = DEFAULT_REGIONS; }
+  return p;
+};
 
 /** Cours affiché : direct si disponible, sinon dernière photographie du balayage. */
 export function quoteOf(sym) {

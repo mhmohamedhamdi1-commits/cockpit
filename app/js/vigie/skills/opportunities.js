@@ -53,7 +53,7 @@ export function series(bars) {
 const ret = (S, i, k) => (i - k >= 0 ? S.c[i] / S.c[i - k] - 1 : null);
 export const DETECTORS = {
   tendance: {
-    nom: 'Tendance de fond haussière', poids: 22, horizon: 40, ref: 'Moskowitz, Ooi & Pedersen (2012) — momentum temporel',
+    nom: 'Tendance de fond haussière', court: 'tendance haussière confirmée', poids: 22, horizon: 40, ref: 'Moskowitz, Ooi & Pedersen (2012) — momentum temporel',
     test(S, i) {
       const c = S.c[i], a = S.ma50[i], b = S.ma150[i], d = S.ma200[i], d20 = S.ma200[i - 20];
       if (!a || !b || !d || !d20 || !S.lo252[i] || !S.hi252[i]) return null;
@@ -63,7 +63,7 @@ export const DETECTORS = {
     explain: (S, i) => `Cours au-dessus des moyennes 50, 150 et 200 jours, elles-mêmes alignées et en hausse (MM200 +${round2((S.ma200[i] / S.ma200[i - 20] - 1) * 100)} % en 20 séances) ; ${round2((S.c[i] / S.lo252[i] - 1) * 100)} % au-dessus du plus bas annuel.`,
   },
   cassure52: {
-    nom: 'Cassure du plus haut de 52 semaines', poids: 26, horizon: 40, ref: 'George & Hwang (2004) — proximité du plus haut 52 semaines',
+    nom: 'Cassure du plus haut de 52 semaines', court: 'franchit son plus haut annuel avec du volume', poids: 26, horizon: 40, ref: 'George & Hwang (2004) — proximité du plus haut 52 semaines',
     test(S, i, ctx) {
       const hi = S.hi252[i]; if (!hi || !S.ma50[i] || !S.vol50[i]) return null;
       const rv = (S.v[i] / S.vol50[i]) / (ctx?.frac ?? 1);
@@ -73,7 +73,7 @@ export const DETECTORS = {
     explain: (S, i, ctx) => `Le cours (${round2(S.c[i])}) franchit le plus haut des 12 derniers mois (${round2(S.hi252[i])}) avec un volume ${round2((S.v[i] / S.vol50[i]) / (ctx?.frac ?? 1))}× la moyenne : aucun vendeur « piégé » au-dessus, les investisseurs réagissent souvent avec retard à ce niveau.`,
   },
   momentum: {
-    nom: 'Momentum 12 mois (hors dernier mois) supérieur au marché', poids: 18, horizon: 60, ref: 'Jegadeesh & Titman (1993) ; Asness, Moskowitz & Pedersen (2013)',
+    nom: 'Momentum 12 mois (hors dernier mois) supérieur au marché', court: 'parmi les plus fortes hausses sur 12 mois', poids: 18, horizon: 60, ref: 'Jegadeesh & Titman (1993) ; Asness, Moskowitz & Pedersen (2013)',
     test(S, i, ctx) {
       if (i < 252) return null;
       const r = S.c[i - 21] / S.c[i - 252] - 1, m = ctx?.mktRet12_1 ?? 0;
@@ -83,7 +83,7 @@ export const DETECTORS = {
     explain: (S, i, ctx) => `Hausse de ${round2((S.c[i - 21] / S.c[i - 252] - 1) * 100)} % de il y a 12 mois à il y a 1 mois, contre ${round2((ctx?.mktRet12_1 ?? 0) * 100)} % pour l'indice : les titres les plus forts ont historiquement tendance à le rester quelques mois.`,
   },
   volume: {
-    nom: 'Achats massifs (volume anormal en hausse)', poids: 16, horizon: 20, ref: 'Gervais, Kaniel & Mingelgrin (2001) — prime de volume élevé',
+    nom: 'Achats massifs (volume anormal en hausse)', court: 'achats massifs aujourd\'hui', poids: 16, horizon: 20, ref: 'Gervais, Kaniel & Mingelgrin (2001) — prime de volume élevé',
     test(S, i, ctx) {
       if (!S.vol50[i] || !S.ma50[i] || i < 1) return null;
       const rv = (S.v[i] / S.vol50[i]) / (ctx?.frac ?? 1), ch = S.c[i] / S.c[i - 1] - 1, rng = S.h[i] - S.l[i];
@@ -94,7 +94,7 @@ export const DETECTORS = {
     explain: (S, i, ctx) => `Volume ${round2((S.v[i] / S.vol50[i]) / (ctx?.frac ?? 1))}× la normale avec une hausse de ${round2((S.c[i] / S.c[i - 1] - 1) * 100)} %, clôture dans le haut de la séance : signe d'achats d'investisseurs importants.`,
   },
   repli: {
-    nom: 'Repli à court terme dans une tendance haussière', poids: 20, horizon: 7, ref: 'Connors & Alvarez (2009) — RSI(2) ; Lehmann (1990) — retournement court terme',
+    nom: 'Repli à court terme dans une tendance haussière', court: 'repli passager dans une tendance haussière', poids: 20, horizon: 7, ref: 'Connors & Alvarez (2009) — RSI(2) ; Lehmann (1990) — retournement court terme',
     test(S, i) {
       if (!S.ma200[i] || S.rsi2[i] == null || !S.ma50[i]) return null;
       if (!(S.c[i] > S.ma200[i] && S.ma50[i] > S.ma200[i] && S.rsi2[i] < 10)) return null;
@@ -103,7 +103,7 @@ export const DETECTORS = {
     explain: (S, i) => `RSI(2) à ${round2(S.rsi2[i])} (forte survente sur 2 séances) alors que la tendance de fond reste haussière (cours au-dessus de la MM200) : ces replis se résorbent souvent en quelques séances.`,
   },
   compression: {
-    nom: 'Sortie d\'une phase de compression de volatilité', poids: 14, horizon: 20, ref: 'Bollinger (2001) — resserrement des bandes',
+    nom: 'Sortie d\'une phase de compression de volatilité', court: 'sort d\'une phase calme par le haut', poids: 14, horizon: 20, ref: 'Bollinger (2001) — resserrement des bandes',
     test(S, i) {
       if (i < 125 || S.bbw[i] == null || !S.ma50[i]) return null;
       const past = S.bbw.slice(i - 120, i - 1).filter((x) => x != null).sort((a, b) => a - b);
@@ -176,6 +176,9 @@ export function sizeEUR({ capital, cash, entry, stop, fx, limits, exposure = 1, 
 const money = (v, cur) => `${Number(v).toLocaleString('fr-FR', { maximumFractionDigits: v >= 100 ? 2 : 3 })} ${cur === 'EUR' ? '€' : cur === 'USD' ? '$' : cur}`;
 const dfr = (t) => new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' });
 
+/** Libellé de l'indice de confiance (force et concordance des signaux — pas une probabilité de gain). */
+export const confLabel = (s) => (s >= 75 ? 'Élevée' : s >= 60 ? 'Bonne' : s >= 45 ? 'Moyenne' : 'Faible');
+
 /** Phrase de taille suggérée (ajoutée par utilisateur, selon son capital). */
 export const sizeText = (size) => `Taille suggérée : ${size.qty} titre(s) ≈ ${size.amount.toLocaleString('fr-FR')} € (perte ≈ ${size.risk.toLocaleString('fr-FR')} € si le stop est touché).`;
 
@@ -189,7 +192,7 @@ export function analyzeBuy({ q, bars, regime, now = Date.now(), today, limits, c
   const hits = [];
   for (const [id, D] of Object.entries(DETECTORS)) {
     const r = D.test(S, i, ctx);
-    if (r) hits.push({ id, nom: D.nom, force: round2(r.force), poids: D.poids, explication: D.explain(S, i, ctx), reference: D.ref, horizon: D.horizon, historique: historicalEdge(S, id, () => ({ frac: 1, mktRet12_1: ctx.mktRet12_1 })) });
+    if (r) hits.push({ id, nom: D.nom, court: D.court, force: round2(r.force), poids: D.poids, explication: D.explain(S, i, ctx), reference: D.ref, horizon: D.horizon, historique: historicalEdge(S, id, () => ({ frac: 1, mktRet12_1: ctx.mktRet12_1 })) });
   }
   // Dérive post-résultats : publication dans les 10 derniers jours, saut ≥ 4 % le jour de la réaction, cours qui tient.
   if (q.earningsTs && q.earningsTs < now && now - q.earningsTs < 14 * 86400e3) {
@@ -197,7 +200,7 @@ export function analyzeBuy({ q, bars, regime, now = Date.now(), today, limits, c
     const k = B.findIndex((b) => b.day >= eDay);
     if (k > 0) {
       const react = Math.max(B[k].c / B[k - 1].c - 1, k + 1 < B.length ? B[k + 1].c / B[k - 1].c - 1 : -1);
-      if (react >= 0.04 && S.c[i] >= B[k - 1].c * 1.02) hits.push({ id: 'resultats', nom: 'Dérive après des résultats bien accueillis', force: round2(Math.min(1, 0.5 + react * 5)), poids: 20, horizon: 40, reference: 'Bernard & Thomas (1989) — dérive post-résultats',
+      if (react >= 0.04 && S.c[i] >= B[k - 1].c * 1.02) hits.push({ id: 'resultats', nom: 'Dérive après des résultats bien accueillis', court: 'résultats bien accueillis par le marché', force: round2(Math.min(1, 0.5 + react * 5)), poids: 20, horizon: 40, reference: 'Bernard & Thomas (1989) — dérive post-résultats',
         explication: `Résultats publiés le ${dfr(q.earningsTs)} : le cours a réagi de +${round2(react * 100)} % et tient ce gain ; les surprises positives continuent souvent d'être intégrées pendant plusieurs semaines.`, historique: { n: 0 } });
     }
   }
@@ -237,11 +240,22 @@ export function analyzeBuy({ q, bars, regime, now = Date.now(), today, limits, c
   const size = capital ? sizeEUR({ capital, cash, entry: levels.limite, stop, fx, limits, exposure: regime?.exposure ?? 1, heldValue }) : null;
   if (size && size.qty < 1) return null;
   const changerait = [`Clôture sous ${money(stop, q.currency)} (stop) : le scénario est invalidé`, nextEarn ? `Publication des résultats le ${dfr(nextEarn)}` : null, regime?.state !== 'défavorable' ? 'Passage du marché en régime défavorable (indice sous sa MM200 et VIX > 25)' : null].filter(Boolean);
-  const confiance = score >= 80 ? 'élevée' : score >= 68 ? 'moyenne' : 'modérée';
+  const confiance = confLabel(score).toLowerCase();
   const synthese = `Achat proposé — ${q.name} (${q.symbol}, ${q.exchange}). Score ${score}/100, confiance ${confiance}. `
     + `Signaux : ${hits.map((x) => x.nom.toLowerCase()).join(' ; ')}. Plan : entrée vers ${money(levels.entree, q.currency)} (limite ${money(levels.limite, q.currency)}), stop ${money(stop, q.currency)} (${levels.stopPct} %), `
     + `objectifs ${money(levels.objectif1, q.currency)} puis ${money(levels.objectif2, q.currency)}, horizon ≈ ${horizon} séances.` + (size ? ' ' + sizeText(size) : '');
-  return { side: 'achat', symbol: q.symbol, score, confiance, signaux: hits, pour, contre, risques, changerait, niveaux: levels, horizonSeances: horizon, taille: size, synthese,
+  // Indice de confiance (= score) et ses raisons en quelques mots, lisibles d'un coup d'œil
+  const best = hits.map((x) => x.historique).filter((hs) => hs?.n >= 3).sort((x, y) => y.winPct - x.winPct)[0];
+  const facteurs = [hits.length > 1 ? `${hits.length} signaux concordants` : '1 signal'];
+  if (best) facteurs.push(`réussite passée ${Math.round(best.winPct)} % (${best.n} cas)`);
+  if (regime) facteurs.push(`marché ${regime.state}`);
+  if (nextEarn && nextEarn - now < 4 * 86400e3) facteurs.push('résultats imminents');
+  if (ext > 0.25) facteurs.push('entrée tardive');
+  if (q.rating?.note >= 3.5) facteurs.push('analystes négatifs'); else if (q.rating?.note && q.rating.note <= 2) facteurs.push('analystes positifs');
+  const sorted = [...hits].sort((x, y) => y.poids * y.force - x.poids * x.force);
+  const phrase = sorted.slice(0, 3).map((x) => x.court).join(', ');
+  const resume = phrase.charAt(0).toUpperCase() + phrase.slice(1) + '.';
+  return { side: 'achat', symbol: q.symbol, score, confiance, confianceLabel: confLabel(score), facteurs, resume, signaux: hits, pour, contre, risques, changerait, niveaux: levels, horizonSeances: horizon, taille: size, synthese,
     faits: { analystes: q.rating, perCourant: q.trailingPE, perEstime: q.forwardPE, capitalisation: q.marketCap, plusHaut52: q.high52, var52Pct: q.chg52Pct, prochainsResultats: nextEarn } };
 }
 
@@ -268,7 +282,8 @@ export function analyzeExit({ q, bars, regime, now = Date.now(), today, position
   else if (regime?.state === 'défavorable' && gain < 0 && S.c[i] < (S.ma50[i] ?? Infinity)) { kind = 'vendre'; qty = position.qty; reasons.push(`Marché défavorable (${regime.reasons.join(', ')}) et position en perte sous sa MM50`); }
   if (!kind || qty < 1) return null;
   const synthese = `${kind === 'vendre' ? 'Vente proposée' : 'Allègement proposé'} — ${q.name} (${q.symbol}) : ${qty} titre(s) sur ${position.qty}. ${reasons.join(' ; ')}. Cours ${money(q.price, q.currency)}, prix de revient ${money(avg, q.currency)} (${gain >= 0 ? '+' : ''}${round2(gain * 100)} %).`;
-  return { side: 'vente', kind, symbol: q.symbol, qty, score: kind === 'vendre' ? 90 : 70, synthese, pour: reasons, contre: [kind === 'vendre' ? 'Vendre cristallise le résultat ; un rebond reste possible' : 'La tendance peut se prolonger : on ne vend qu\'une partie'],
+  const resume = reasons[0].split(' : ')[0] + '.';
+  return { side: 'vente', kind, symbol: q.symbol, qty, score: kind === 'vendre' ? 90 : 70, confianceLabel: confLabel(kind === 'vendre' ? 90 : 70), facteurs: [kind === 'vendre' ? 'règle de sortie déclenchée' : 'règle d\'allègement déclenchée', `${gain >= 0 ? '+' : ''}${round2(gain * 100)} % sur prix de revient`], resume, synthese, pour: reasons, contre: [kind === 'vendre' ? 'Vendre cristallise le résultat ; un rebond reste possible' : 'La tendance peut se prolonger : on ne vend qu\'une partie'],
     risques: [], changerait: [`Retour du cours au-dessus de ${money(stop, q.currency)}`], niveaux: { cours: q.price, stopSuiveur: round4(chandelier), stopInitial: round4(initial), prixRevient: round4(avg), gainPct: round2(gain * 100) } };
 }
 

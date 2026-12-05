@@ -59,11 +59,12 @@ function liveLine(sym) {
 }
 function liveText(q) {
   if (!q?.price) return 'cours indisponible';
-  return `${mc(q.price, q.currency)}  ${pc(q.changePct)}  ·  ${q.label || (q.realtime ? 'temps réel' : 'différé')}`;
+  const lab = (q.label || (q.realtime ? 'Temps réel' : 'Différé')).replace(/\s*\([^)]*\)/, '');
+  return `${mc(q.price, q.currency)}  ${pc(q.changePct)}  ·  ${lab}`;
 }
 function paintLive() {
   document.querySelectorAll('[data-live]').forEach((el) => { const q = quoteOf(el.dataset.live); el.textContent = liveText(q); el.classList.toggle('vg-pos', (q?.changePct ?? 0) > 0); el.classList.toggle('vg-neg', (q?.changePct ?? 0) < 0); });
-  const st = document.querySelector('.vg-livestamp'); if (st) st.textContent = `cours actualisés à ${tm(V.liveAt)}`;
+  const st = document.querySelector('.vg-livestamp'); if (st) st.textContent = `cours à ${tm(V.liveAt)}`;
 }
 
 // ---------- rendu principal ----------
@@ -85,24 +86,37 @@ function intro() {
   const rg = sc?.regime;
   const chip = (r, label) => (r ? h('span', { class: 'pill ' + (r.state === 'favorable' ? 'good' : r.state === 'défavorable' ? 'bad' : 'warn'), title: (r.reasons || []).join(' · ') }, `${label} : ${r.state}`) : null);
   return h('div', { class: 'vg-intro' },
-    h('div', null, icon('target', 16), h('strong', null, ' Vigie analyse tout le marché (US + Europe) toutes les 5 minutes'), ' et vous propose des opportunités d\'achat et de vente argumentées. Vous validez avec la quantité réellement achetée ou vendue, ou vous rejetez. Aucun ordre n\'est transmis.'),
+    h('div', null, icon('target', 16), h('strong', null, ' Vigie analyse tout le marché mondial toutes les 5 minutes.'), ' Validez (avec la quantité) ou rejetez.'),
     h('div', { class: 'vg-row vg-introbar' },
-      sc ? h('span', { class: 'vg-muted' }, `Dernier balayage ${ago(sc.at)} : ${sc.universe ?? 0} actions analysées, ${sc.opportunities ?? 0} opportunités`) : h('span', { class: 'vg-muted' }, 'Premier balayage en attente (marchés ouverts : toutes les 5 min)'),
+      sc ? h('span', { class: 'vg-muted' }, `Balayage ${ago(sc.at)} · ${sc.universe ?? 0} actions · ${sc.opportunities ?? 0} opportunités`) : h('span', { class: 'vg-muted' }, 'Premier balayage en attente (marchés ouverts : toutes les 5 min)'),
       chip(rg?.us, 'Marché US'), chip(rg?.eu, 'Marché européen'),
-      h('span', { class: 'vg-muted vg-livestamp' }, V.liveAt ? `cours actualisés à ${tm(V.liveAt)}` : 'cours en cours de chargement…')));
+      h('span', { class: 'vg-muted vg-livestamp' }, V.liveAt ? `cours à ${tm(V.liveAt)}` : '…')));
 }
 
 // ---------- Opportunités ----------
+const zoneOf = (o) => ((o.analysis?.region ?? regionOfSym(o.symbol)) === 'us' ? 'us' : 'monde');
+const regionOfSym = (s) => (/\.[A-Z]{1,3}$/.test(s || '') ? 'monde' : 'us');
+const confClass = (s) => (s >= 75 ? 'vg-c-high' : s >= 60 ? 'vg-c-good' : s >= 45 ? 'vg-c-mid' : 'vg-c-low');
+const confLbl = (s) => (s >= 75 ? 'Élevée' : s >= 60 ? 'Bonne' : s >= 45 ? 'Moyenne' : 'Faible');
+
 function opps() {
-  const list = [...V.d.open].sort((a, b) => ((b.payload?.side === 'vente') - (a.payload?.side === 'vente')) || ((b.analysis?.score ?? 0) - (a.analysis?.score ?? 0)));
-  if (!list.length) {
+  const open = V.d.open;
+  if (!open.length) {
     const sc = V.rows.scans?.[0];
     return card('Aucune opportunité en attente', null,
-      h('p', { class: 'vg-muted' }, 'Vigie ne propose que les situations qui réunissent des signaux solides (score minimum réglable). Marchés fermés, contexte défavorable ou absence de signal : « ne rien faire » est souvent la meilleure décision.'),
+      h('p', { class: 'vg-muted' }, 'Les propositions apparaissent au prochain balayage (toutes les 5 minutes quand une Bourse est ouverte).'),
       sc?.errors?.length ? h('p', { class: 'vg-neg' }, `Dernier balayage : ${sc.errors.length} incident(s) — ${sc.errors[0].message}`) : null,
       h('button', { class: 'btn', disabled: V.busy, onClick: () => run('analyser', {}, (r) => (r.deja ? 'Balayage déjà effectué il y a moins de 2 minutes' : `Balayage terminé : ${r.universe} actions, ${r.opportunities} opportunités, ${r.proposals + r.exits} proposition(s)`)) }, 'Lancer un balayage maintenant'));
   }
-  return list.map(oppCard);
+  const byScore = (a, b) => (b.analysis?.score ?? 0) - (a.analysis?.score ?? 0);
+  const sells = open.filter((o) => o.payload?.side === 'vente').sort(byScore);
+  const buys = open.filter((o) => o.payload?.side !== 'vente');
+  const us = buys.filter((o) => zoneOf(o) === 'us').sort(byScore), world = buys.filter((o) => zoneOf(o) === 'monde').sort(byScore);
+  const section = (title, list) => (list.length ? [h('h3', { class: 'vg-h3' }, `${title} (${list.length})`), ...list.map(oppCard)] : []);
+  return [
+    h('p', { class: 'vg-muted vg-legend-conf' }, 'Confiance /100 = force des signaux, réussite passée, contexte et risques (pas une probabilité de gain).'),
+    ...section('À vendre ou alléger', sells), ...section('Actions américaines', us), ...section('Reste du monde', world),
+  ];
 }
 
 function oppCard(o) {
@@ -112,50 +126,49 @@ function oppCard(o) {
   const q = quoteOf(p.symbol);
   const F = (V.form[o.id] ??= { qty: p.qty, price: q?.price ? Number(q.price.toFixed(4)) : p.limitPrice, fees: '' });
   const fx = fxOf(p.currency) ?? p.fx ?? 1;
-  const list = (t, xs, c = '') => (xs?.length ? h('div', { class: c }, h('strong', null, t), h('ul', { class: 'vg-ul' }, xs.map((x) => h('li', null, x)))) : null);
   const L = a.niveaux || {};
-  const qty = h('input', { type: 'number', min: 1, step: 1, value: F.qty, class: 'vg-in vg-sm', onInput: (e) => { F.qty = e.target.value; } });
-  const price = h('input', { type: 'number', min: 0, step: '0.0001', value: F.price, class: 'vg-in vg-sm', onInput: (e) => { F.price = e.target.value; } });
-  const fees = h('input', { type: 'number', min: 0, step: '0.01', value: F.fees, placeholder: n(simFee((Number(F.qty) || 0) * (Number(F.price) || 0) * fx)), class: 'vg-in vg-sm', onInput: (e) => { F.fees = e.target.value; } });
-  const day = h('input', { type: 'date', value: today(), class: 'vg-in' });
+  const score = a.score ?? 0;
+  const list = (t, xs) => (xs?.length ? h('div', null, h('strong', null, t), h('ul', { class: 'vg-ul' }, xs.map((x) => h('li', null, x)))) : null);
+  const resume = a.resume || (R.synthese || '').split('. ').slice(0, 2).join('. ');
+  const keyRisk = (R.risques || [])[0];
+  const plan = sell
+    ? `${p.qty} titre(s) sur la position · prix de revient ${mc(L.prixRevient, p.currency)} (${pc(L.gainPct)})`
+    : `Entrée ${mc(L.entree, p.currency)} · stop ${mc(L.stop, p.currency)} (${pc(L.stopPct)}) · objectif ${mc(L.objectif1, p.currency)} · ≈ ${a.horizon ?? '?'} séances${a.taille ? ` · ${a.taille.qty} titre(s) ≈ ${m(a.taille.amount)}` : ''}`;
+  const qty = h('input', { type: 'number', min: 1, step: 1, value: F.qty, class: 'vg-in vg-sm', 'aria-label': 'Quantité', onInput: (e) => { F.qty = e.target.value; } });
+  const price = h('input', { type: 'number', min: 0, step: '0.0001', value: F.price, class: 'vg-in vg-sm', 'aria-label': 'Prix unitaire', onInput: (e) => { F.price = e.target.value; } });
   const chartBox = h('div', { class: 'vg-chartbox' });
-  const det = h('details', { class: 'vg-details', open: !!V.open[o.id + 'c'], onToggle: async (e) => { V.open[o.id + 'c'] = e.target.open; if (e.target.open && !chartBox.firstChild) drawChart(chartBox, p.symbol, L); } }, h('summary', null, 'Graphique (2 ans, moyennes 50 et 200 jours)'), chartBox);
-  if (V.open[o.id + 'c']) later(() => drawChart(chartBox, p.symbol, L));
-  return h('section', { class: 'card vg-card vg-order' + (sell ? ' vg-sell' : '') },
-    h('div', { class: 'vg-orderhead' },
-      h('span', { class: 'vg-big' }, h('span', { class: 'vg-' + p.side }, sell ? (a.kind === 'alleger' ? 'ALLÉGER' : 'VENDRE') : 'ACHETER'), ` ${p.name}`),
-      h('span', null, h('span', { class: 'pill info' }, `${p.symbol} · ${p.exchange || ''}`), ' ', a.score != null ? h('span', { class: 'pill ' + (a.score >= 80 ? 'good' : 'warn') }, `score ${a.score}/100${a.confiance ? ' · confiance ' + a.confiance : ''}`) : null)),
-    h('div', { class: 'vg-liveline' }, liveLine(p.symbol), h('span', { class: 'vg-muted' }, ` · à la proposition : ${mc(p.refPrice, p.currency)} (${dt(o.created_at)})`)),
-    h('p', { class: 'vg-synth' }, R.synthese || ''),
-    a.signaux?.length ? h('div', { class: 'vg-signals' }, h('strong', null, 'Pourquoi'), a.signaux.map((s) => h('div', { class: 'vg-signal' },
-      h('div', null, h('strong', null, s.nom), h('span', { class: 'vg-muted' }, ` — force ${Math.round(s.force * 100)} %`)), h('div', null, s.explication),
-      h('div', { class: 'vg-muted' }, `Méthode : ${s.reference}`, s.historique?.n ? ` · Sur ce titre (2 ans) : ${s.historique.n} cas, ${s.historique.winPct} % gagnants, médiane ${pc(s.historique.medianPct)} à ${s.historique.horizon} séances (indicatif)` : '')))) : null,
-    !sell && L.entree ? h('div', { class: 'infobox vg-info' }, h('strong', null, 'Plan'), h('dl', { class: 'vg-kv' },
-      h('dt', null, 'Entrée'), h('dd', null, `${mc(L.entree, p.currency)} (limite conseillée ${mc(L.limite, p.currency)})`),
-      h('dt', null, 'Stop (sortie)'), h('dd', null, `${mc(L.stop, p.currency)} (${pc(L.stopPct)}) — Vigie vous proposera de vendre s'il est touché`),
-      h('dt', null, 'Objectifs'), h('dd', null, `${mc(L.objectif1, p.currency)} puis ${mc(L.objectif2, p.currency)} (2 et 3 fois le risque)`),
-      h('dt', null, 'Horizon'), h('dd', null, `≈ ${a.horizon ?? '?'} séances`),
-      a.taille ? [h('dt', null, 'Taille suggérée'), h('dd', null, `${a.taille.qty} titre(s) ≈ ${m(a.taille.amount)} — perte ≈ ${m(a.taille.risk)} si le stop est touché`)] : null)) : null,
-    sell && L.cours ? h('div', { class: 'infobox vg-info' }, h('strong', null, 'Position'), h('dl', { class: 'vg-kv' },
-      h('dt', null, 'Prix de revient'), h('dd', null, mc(L.prixRevient, p.currency)), h('dt', null, 'Résultat latent'), h('dd', { class: cls(L.gainPct) }, pc(L.gainPct)),
-      h('dt', null, 'Stop suiveur'), h('dd', null, mc(L.stopSuiveur, p.currency)), h('dt', null, 'Quantité proposée'), h('dd', null, `${p.qty} titre(s)`))) : null,
-    a.faits ? h('div', { class: 'vg-facts vg-muted' }, [a.faits.analystes ? `Analystes : ${a.faits.analystes.libelle} (${a.faits.analystes.note}/5)` : null, a.faits.perCourant ? `PER ${n(a.faits.perCourant, 1)}${a.faits.perEstime ? ' → ' + n(a.faits.perEstime, 1) : ''}` : null,
-      a.faits.var52Pct != null ? `${pc(a.faits.var52Pct)} sur 1 an` : null, a.faits.prochainsResultats ? `résultats le ${new Date(a.faits.prochainsResultats).toLocaleDateString('fr-FR')}` : null, a.faits.capitalisation ? `capitalisation ${n(a.faits.capitalisation / 1e9, 1)} Md ${p.currency}` : null].filter(Boolean).join(' · ')) : null,
+  const details = h('details', { class: 'vg-details', open: !!V.open[o.id], onToggle: (e) => { V.open[o.id] = e.target.open; if (e.target.open && !chartBox.firstChild) drawChart(chartBox, p.symbol, L); } },
+    h('summary', null, 'Détails, méthodes et graphique'),
+    a.signaux?.length ? h('div', { class: 'vg-signals' }, a.signaux.map((s) => h('div', { class: 'vg-signal' }, h('strong', null, s.nom), h('div', null, s.explication),
+      h('div', { class: 'vg-muted' }, `Méthode : ${s.reference}`, s.historique?.n ? ` · sur ce titre (2 ans) : ${s.historique.n} cas, ${Math.round(s.historique.winPct)} % gagnants, médiane ${pc(s.historique.medianPct)} à ${s.historique.horizon} séances` : '')))) : null,
+    !sell && L.objectif2 ? h('p', { class: 'vg-muted' }, `Objectif 2 : ${mc(L.objectif2, p.currency)} · limite conseillée ${mc(L.limite, p.currency)}${a.taille ? ` · perte si stop ≈ ${m(a.taille.risk)}` : ''}`) : null,
+    a.faits ? h('p', { class: 'vg-muted' }, [a.faits.analystes ? `Analystes : ${a.faits.analystes.libelle} (${a.faits.analystes.note}/5)` : null, a.faits.perCourant ? `PER ${n(a.faits.perCourant, 1)}${a.faits.perEstime ? ' → ' + n(a.faits.perEstime, 1) : ''}` : null,
+      a.faits.var52Pct != null ? `${pc(a.faits.var52Pct)} sur 1 an` : null, a.faits.prochainsResultats ? `résultats le ${new Date(a.faits.prochainsResultats).toLocaleDateString('fr-FR')}` : null].filter(Boolean).join(' · ')) : null,
     h('div', { class: 'row2e vg-grid2' }, list('Pour', R.pour), list('Contre', R.contre)), list('Risques', R.risques), list('Ce qui ferait changer la conclusion', R.changerait),
-    a.actualites?.length ? h('div', null, h('strong', null, 'Actualités récentes (faits rapportés, non vérifiés par Vigie)'), h('ul', { class: 'vg-ul' }, a.actualites.map((x) => h('li', null, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.titre) : x.titre, h('span', { class: 'vg-muted' }, ` — ${x.source}${x.publieLe ? ', ' + dt(x.publieLe) : ''}`))))) : null,
-    det,
-    h('div', { class: 'vg-validate' },
-      h('div', { class: 'vg-row' }, h('label', { class: 'vg-f' }, sell ? 'Quantité vendue' : 'Quantité achetée', qty), h('label', { class: 'vg-f' }, `Prix unitaire (${CUR[p.currency] ?? p.currency})`, price), h('label', { class: 'vg-f' }, 'Frais (€)', fees), h('label', { class: 'vg-f' }, 'Date', day)),
-      h('div', { class: 'vg-actions' },
-        h('button', { class: 'btn primary lg', disabled: V.busy, onClick: async () => {
-          const qn = Number(qty.value), pn = Number(price.value);
-          if (!(qn > 0) || !(pn > 0)) return toast('Indiquez la quantité et le prix', 'error');
-          const ok = await confirmBox(`${sell ? 'Vente' : 'Achat'} de ${qn} ${p.symbol} à ${mc(pn, p.currency)} (≈ ${m(qn * pn * fx)}).\n\nConfirmez-vous l'avoir passé chez votre courtier ? Vigie l'ajoute à votre portefeuille.`, { ok: sell ? 'Valider la vente' : 'Valider l\'achat', title: 'Valider l\'opportunité' });
-          if (!ok) return;
-          const r = await run('valider', { id: o.id, qty: qn, price: pn, fees: fees.value === '' ? simFee(qn * pn * fx) : Number(fees.value), day: day.value }, (x) => (x.warnings?.length ? x.warnings.join(' ') : `${sell ? 'Vente' : 'Achat'} validé : portefeuille mis à jour`));
-          if (r) delete V.form[o.id];
-        } }, sell ? 'Valider la vente' : 'Valider l\'achat'),
-        h('button', { class: 'btn danger lg', disabled: V.busy, onClick: () => run('rejeter', { id: o.id }, 'Opportunité rejetée') }, 'Rejeter'))));
+    a.actualites?.length ? h('div', null, h('strong', null, 'Actualités (faits rapportés)'), h('ul', { class: 'vg-ul' }, a.actualites.map((x) => h('li', null, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.titre) : x.titre, h('span', { class: 'vg-muted' }, ` — ${x.source}`))))) : null,
+    chartBox);
+  if (V.open[o.id]) later(() => drawChart(chartBox, p.symbol, L));
+  return h('section', { class: 'card vg-card vg-order vg-compact' + (sell ? ' vg-sell' : '') },
+    h('div', { class: 'vg-orderhead' },
+      h('div', { class: 'vg-title' }, h('span', { class: 'vg-' + p.side }, sell ? (a.kind === 'alleger' ? 'ALLÉGER' : 'VENDRE') : 'ACHETER'), ' ', h('strong', null, p.name), h('span', { class: 'vg-muted' }, ` ${p.symbol}`)),
+      h('div', { class: 'vg-conf ' + confClass(score), title: 'Indice de confiance (pas une probabilité de gain)' }, h('b', null, String(score)), h('span', null, `/100 · ${a.confianceLabel ?? confLbl(score)}`))),
+    h('div', { class: 'vg-liveline' }, liveLine(p.symbol)),
+    h('p', { class: 'vg-resume' }, resume),
+    a.facteurs?.length ? h('div', { class: 'vg-chips' }, a.facteurs.map((f) => h('span', { class: 'vg-chip' }, f))) : null,
+    h('p', { class: 'vg-plan' }, plan),
+    keyRisk ? h('p', { class: 'vg-risk' }, '⚠ ', keyRisk) : null,
+    h('div', { class: 'vg-validate vg-row' },
+      h('label', { class: 'vg-f' }, sell ? 'Qté vendue' : 'Qté achetée', qty), h('label', { class: 'vg-f' }, `Prix (${CUR[p.currency] ?? p.currency})`, price),
+      h('button', { class: 'btn primary', disabled: V.busy, onClick: async () => {
+        const qn = Number(qty.value), pn = Number(price.value);
+        if (!(qn > 0) || !(pn > 0)) return toast('Indiquez la quantité et le prix', 'error');
+        const ok = await confirmBox(`${sell ? 'Vente' : 'Achat'} de ${qn} ${p.symbol} à ${mc(pn, p.currency)} (≈ ${m(qn * pn * fx)}, frais estimés ${m(simFee(qn * pn * fx))}).\n\nConfirmez-vous l'avoir passé chez votre courtier ?`, { ok: sell ? 'Valider la vente' : 'Valider l\'achat', title: 'Valider' });
+        if (!ok) return;
+        const r = await run('valider', { id: o.id, qty: qn, price: pn, fees: simFee(qn * pn * fx), day: today() }, (x) => (x.warnings?.length ? x.warnings.join(' ') : `${sell ? 'Vente' : 'Achat'} validé : portefeuille mis à jour`));
+        if (r) delete V.form[o.id];
+      } }, sell ? 'Valider la vente' : 'Valider l\'achat'),
+      h('button', { class: 'btn danger', disabled: V.busy, onClick: () => run('rejeter', { id: o.id }, 'Opportunité rejetée') }, 'Rejeter')),
+    details);
 }
 
 async function drawChart(box, sym, L = {}) {
@@ -281,18 +294,18 @@ function marche() {
 
 // ---------- Réglages ----------
 const LBL = { maxPositionPct: 'Poids max par ligne (%)', riskPerTradePct: 'Risque par opportunité (% du capital)', maxOrderValue: 'Montant max par achat (€)', minCashReserve: 'Réserve de liquidités (€)', maxInvestedPct: 'Exposition max (%)' };
-const REG = { us: 'États-Unis', fr: 'France', de: 'Allemagne', nl: 'Pays-Bas', gb: 'Royaume-Uni', ch: 'Suisse', it: 'Italie', es: 'Espagne', be: 'Belgique', se: 'Suède', dk: 'Danemark', fi: 'Finlande' };
+const REG = { us: 'États-Unis', fr: 'France', de: 'Allemagne', nl: 'Pays-Bas', gb: 'Royaume-Uni', ch: 'Suisse', it: 'Italie', es: 'Espagne', ca: 'Canada', jp: 'Japon', au: 'Australie', hk: 'Hong Kong' };
 function reglages() {
   const L = V.d.limits, P = prefsOf(V.rows.settings), F = getFeeModel(), paused = !!V.rows.settings?.paused;
-  const pin = { minScore: h('input', { type: 'number', min: 40, max: 95, value: P.minScore, class: 'vg-in' }), capitalRef: h('input', { type: 'number', min: 100, step: 100, value: P.capitalRef, class: 'vg-in' }), maxOpen: h('input', { type: 'number', min: 1, max: 30, value: P.maxOpen, class: 'vg-in' }) };
+  const pin = { nbUS: h('input', { type: 'number', min: 0, max: 40, value: P.nbUS, class: 'vg-in' }), nbMonde: h('input', { type: 'number', min: 0, max: 20, value: P.nbMonde, class: 'vg-in' }), minScore: h('input', { type: 'number', min: 0, max: 95, value: P.minScore, class: 'vg-in' }), capitalRef: h('input', { type: 'number', min: 100, step: 100, value: P.capitalRef, class: 'vg-in' }) };
   const regs = Object.fromEntries(Object.keys(REG).map((r) => [r, h('input', { type: 'checkbox', checked: P.regions.includes(r) })]));
   const lin = Object.fromEntries(Object.keys(LBL).map((k) => [k, h('input', { type: 'number', step: 'any', value: L[k] ?? DEFAULT_LIMITS[k], class: 'vg-in' })]));
   const fx = { fixed: h('input', { type: 'number', step: '0.01', value: F.fixed, class: 'vg-in' }), pct: h('input', { type: 'number', step: '0.001', value: F.pct, class: 'vg-in' }), min: h('input', { type: 'number', step: '0.01', value: F.min, class: 'vg-in' }) };
   return [
-    card('Opportunités', 'Ce que Vigie vous propose',
-      h('div', { class: 'vg-form' }, h('label', { class: 'vg-f' }, 'Score minimum (40 à 95)', pin.minScore), h('label', { class: 'vg-f' }, 'Capital de référence (€) si portefeuille vide', pin.capitalRef), h('label', { class: 'vg-f' }, 'Propositions d\'achat ouvertes au maximum', pin.maxOpen)),
+    card('Opportunités', 'Vigie complète ces quotas à chaque balayage avec les meilleures opportunités (classées par confiance)',
+      h('div', { class: 'vg-form' }, h('label', { class: 'vg-f' }, 'Propositions d\'achat — actions américaines', pin.nbUS), h('label', { class: 'vg-f' }, 'Propositions d\'achat — reste du monde', pin.nbMonde), h('label', { class: 'vg-f' }, 'Confiance minimale (0 = aucune)', pin.minScore), h('label', { class: 'vg-f' }, 'Capital de référence (€) si portefeuille vide', pin.capitalRef)),
       h('div', { class: 'vg-regs' }, h('strong', null, 'Marchés balayés : '), Object.entries(REG).map(([r, t]) => h('label', { class: 'vg-chk' }, regs[r], ' ', t))),
-      h('button', { class: 'btn primary', disabled: V.busy, onClick: () => run('reglages', { prefs: { minScore: pin.minScore.value, capitalRef: pin.capitalRef.value, maxOpen: pin.maxOpen.value, regions: Object.entries(regs).filter(([, i]) => i.checked).map(([r]) => r) } }, 'Réglages enregistrés') }, 'Enregistrer')),
+      h('button', { class: 'btn primary', disabled: V.busy, onClick: () => run('reglages', { prefs: { nbUS: pin.nbUS.value, nbMonde: pin.nbMonde.value, minScore: pin.minScore.value, capitalRef: pin.capitalRef.value, regions: Object.entries(regs).filter(([, i]) => i.checked).map(([r]) => r) } }, 'Réglages enregistrés') }, 'Enregistrer')),
     card('Limites de risque', 'Appliquées à la taille suggérée de chaque opportunité',
       h('div', { class: 'vg-form' }, Object.keys(LBL).map((k) => h('label', { class: 'vg-f' }, LBL[k], lin[k]))),
       h('button', { class: 'btn primary', disabled: V.busy, onClick: () => run('reglages', { limits: Object.fromEntries(Object.entries(lin).map(([k, i]) => [k, i.value])) }, 'Limites enregistrées') }, 'Enregistrer')),

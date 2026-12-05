@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMarket, quoteFromBar, expectedCloseDay, lastBusinessDay } from '../app/js/vigie/market.js';
-import { normQuote, parseRating, chartToBars, screenerBody, fxTable, freshnessLabel, DEFAULT_SCAN } from '../app/js/vigie/yahoo.js';
+import { normQuote, parseRating, chartToBars, screenerBody, fxTable, freshnessLabel, DEFAULT_SCAN, regionOf, localThresholds } from '../app/js/vigie/yahoo.js';
 import { DETECTORS, series, historicalEdge, marketRegime, snapshotScore, analyzeBuy, analyzeExit, sizeEUR, withLive } from '../app/js/vigie/skills/opportunities.js';
 import { computePortfolio, valuationSeries, periodPerformance } from '../app/js/vigie/ledger.js';
 import { DEFAULT_LIMITS } from '../app/js/vigie/config.js';
@@ -266,4 +266,20 @@ test('validation d\'une opportunité : quantité, vente ≤ détenu, avertisseme
   const pf = computePortfolio({ movements: [{ type: 'depot', amount: 5000, day: '2026-10-01' }], fills: fe, prices: { AAPL: 230 * 0.95 } });
   assert.equal(pf.positions[0].qty, 6);
   assert.equal(pf.realized, Math.round((4 * 220 * 0.92 - 1 - 4 * (1801 / 10)) * 100) / 100);   // résultat réalisé en euros, effet de change compris
+});
+
+test('reste du monde : région d\'après le suffixe, seuils du screener convertis en devise locale', () => {
+  assert.deepEqual(['AAPL', 'MC.PA', 'BNZL.L', '8766.T', 'PMZ-UN.TO', '0700.HK', 'BHP.AX', '^GSPC'].map(regionOf), ['us', 'fr', 'gb', 'jp', 'ca', 'hk', 'au', null]);
+  const fx = { GBP: 1.2, JPY: 1 / 173, HKD: 1 / 8.5 };
+  assert.equal(localThresholds('jp', fx).minMarketCap, 346e9);
+  assert.equal(localThresholds('gb', fx).minMarketCap, Math.round(2e9 * 100 / 1.2));   // capitalisations londoniennes en pence
+  assert.equal(localThresholds('fr', fx).minMarketCap, 2e9);
+});
+
+test('proposition : indice de confiance + libellé + facteurs, explication courte (≤ 3 signaux)', () => {
+  const bars = trendBars({ end: 'breakout' });
+  const o = analyzeBuy({ q: qOf(bars), bars, regime: { state: 'favorable', reasons: [], exposure: 1, ret12_1: 0.1 }, today: '2026-12-04', limits: L, capital: null, minScore: 0 });
+  assert.ok(['Élevée', 'Bonne', 'Moyenne', 'Faible'].includes(o.confianceLabel));
+  assert.match(o.facteurs[0], /signa/); assert.ok(o.facteurs.includes('marché favorable'));
+  assert.ok(o.resume.length < 160 && /^[A-ZÉ]/.test(o.resume) && o.resume.endsWith('.'), o.resume);
 });

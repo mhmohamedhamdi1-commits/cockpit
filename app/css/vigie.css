@@ -59,3 +59,20 @@
 .vg-idx { gap: 16px; } .vg-idxitem { font-size: 13px; }
 .vg-regs { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 6px 0 12px; font-size: 13.5px; align-items: center; }
 .vg-chk { display: inline-flex; align-items: center; gap: 4px; }
+/* cartes compactes + confiance */
+.vg-legend-conf { margin: 0 2px 8px; }
+.vg-compact .vg-orderhead { align-items: flex-start; }
+.vg-title { font-size: 16px; line-height: 1.3; } .vg-title .vg-achat, .vg-title .vg-vente { font-weight: 800; font-size: 13px; letter-spacing: .03em; }
+.vg-conf { display: flex; align-items: baseline; gap: 4px; padding: 4px 10px; border-radius: 12px; white-space: nowrap; font-size: 12px; }
+.vg-conf b { font-size: 22px; line-height: 1; }
+.vg-c-high { background: #e3f6e3; color: #0a6b0a; } .vg-c-good { background: #e6f0fb; color: #1c5cab; } .vg-c-mid { background: #fdf3dc; color: #8a5a00; } .vg-c-low { background: #f2f1ed; color: #6b6a66; }
+[data-theme=dark] .vg-c-high { background: #12301a; color: #5fd35f; } [data-theme=dark] .vg-c-good { background: #13263d; color: #86b6ef; } [data-theme=dark] .vg-c-mid { background: #33290f; color: #f0c160; } [data-theme=dark] .vg-c-low { background: #2a2a28; color: #b5b4ad; }
+.vg-resume { font-size: 14px; margin: 6px 0 4px; line-height: 1.4; }
+.vg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; } .vg-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--line-2, #f2f1ed); color: var(--ink-2); }
+.vg-plan { font-size: 13px; margin: 6px 0; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.vg-risk { font-size: 12.5px; margin: 4px 0; color: #8a5a00; }
+.vg-compact .vg-validate { align-items: flex-end; margin-top: 8px; padding-top: 8px; }
+.vg-compact .vg-validate .btn { flex: 1 1 140px; justify-content: center; }
+.vg-compact .vg-validate { flex-wrap: wrap; }
+.vg-compact .vg-validate .vg-f { flex: 1 1 calc(50% - 8px); min-width: 0; }
+.vg-compact .vg-validate .vg-in { width: 100%; padding: 6px 10px; }
