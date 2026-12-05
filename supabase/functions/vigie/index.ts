@@ -331,7 +331,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body.action === 'cron') {
       if (!CRON_SECRET || req.headers.get('x-cron-secret') !== CRON_SECRET) return json({ error: 'Interdit' }, 403);
-      return json(await scan({ forced: false }));
+      return json(await scan({ forced: body.forced === true }));   // forced : balayage hors séance (mise en service, contrôle)
     }
     const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!jwt) return json({ error: 'Authentification requise' }, 401);

@@ -45,6 +45,7 @@ function startLive() {
   if (timer) return;
   const tick = async () => {
     if (!location.hash.startsWith('#/vigie') || document.hidden) return;
+    if (!V.loaded) { setTimeout(tick, 500); return; }   // premiers cours dès que les positions et propositions sont connues
     const before = V.d ? V.d.open.map((o) => o.id).join() : '';
     if (++reloadTick % 6 === 0) await load();   // nouvelles opportunités : relecture toutes les 3 min
     if (await refreshLive()) paintLive();

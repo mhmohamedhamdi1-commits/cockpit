@@ -37,6 +37,7 @@ const confirm = async (p, label) => { await p.waitForSelector(`button:has-text("
   ok(/Stop \(sortie\)/.test(page) && /Objectifs/.test(page) && /Taille suggérée/.test(page) && /Actualités récentes/.test(page), 'plan, taille suggérée, actualités');
   await p.waitForFunction(() => document.querySelector('[data-live="NVDA"]')?.textContent.includes('Temps réel'), null, { timeout: 8000 }).catch(() => {});
   ok(/Temps réel \(Nasdaq Real Time Price\)/.test(await txt(p, '[data-live="NVDA"]')), 'cours en direct avec son statut (temps réel)', await txt(p, '[data-live="NVDA"]'));
+  for (let k = 0; k < 20 && !(db.vigieCalls || []).includes('cours'); k++) await p.waitForTimeout(250);
   ok((db.vigieCalls || []).includes('cours'), 'cours rafraîchis automatiquement (sans clic)');
   ok((await p.$$('.vg-validate input')).length >= 6 && /Valider l'achat/.test(page) && /Valider la vente/.test(page) && /Rejeter/.test(page), 'chaque opportunité : quantité, prix, frais + Valider / Rejeter');
   // Valider l'achat de NVDA avec une quantité choisie
