@@ -79,7 +79,7 @@ async function deploySupabase() {
   fs.mkdirSync(shared, { recursive: true });
   for (const old of fs.readdirSync(shared)) fs.rmSync(path.join(shared, old), { force: true, recursive: true });   // copie propre : plus de modules supprimés de l'application
   for (const f of ['core.js', 'util.js', 'schema.js', 'roles.js']) fs.copyFileSync(path.join(ROOT, 'app/js', f), path.join(shared, f));
-  fs.cpSync(path.join(ROOT, 'app/js/vigie'), path.join(shared, 'vigie'), { recursive: true, filter: (src) => !/(store|chart)\.js$/.test(src) });   // modules purs de Vigie (sans l'interface)
+  fs.cpSync(path.join(ROOT, 'app/js/vigie'), path.join(shared, 'vigie'), { recursive: true, filter: (src) => !/[\\/]vigie[\\/](store|chart)\.js$/.test(src) });   // modules purs de Vigie (sans l'interface)
   for (const fn of ['rappels', 'bourse', 'vigie']) {
     run('npx', ['supabase', 'functions', 'deploy', fn, '--project-ref', REF, '--no-verify-jwt', '--use-api', '--yes'], { SUPABASE_ACCESS_TOKEN: env.SUPABASE_ACCESS_TOKEN });
     log(`Fonction « ${fn} » déployée`);
