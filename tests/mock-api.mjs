@@ -1,6 +1,7 @@
 // Fausse API Supabase pour les tests d'interface (navigateur headless) : lecture des tables, apply_ops en mémoire,
 // auth MFA simulée, fonctions de bourse. AUCUNE base réelle n'est touchée.
 //   import { installMockApi, makeSession, buildDist, serveDist } from './mock-api.mjs'
+import { vigieFunction } from './vigie-mock.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -78,6 +79,10 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
       if (body.action === 'quotes') return json({ quotes: MOCK_QUOTES.filter((q) => (body.symbols || []).includes(q.symbole)) });
       if (body.action === 'search') return json({ results: [{ symbole: 'CW8.PA', nom: 'Amundi MSCI World', place: 'Paris', type: 'ETF', secteur: '' }, { symbole: 'MSFT', nom: 'Microsoft Corporation', place: 'NASDAQ', type: 'Action', secteur: 'Technologie' }] });
       return json({ ok: true });
+    }
+    if (u.pathname === '/functions/v1/vigie') {
+      const r = vigieFunction(JSON.parse(req.postData() || '{}'), db);
+      const { __status, ...rest } = r; return json(rest, __status || 200);
     }
     if (u.pathname.startsWith('/functions/')) return json({ ok: true, sent: 0 });
     if (u.pathname.startsWith('/rest/v1/rpc/')) {

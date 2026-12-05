@@ -1,0 +1,48 @@
+/* Vigie — brique indépendante (préfixe .vg-) ; s'appuie sur les jetons de style.css */
+.vg-intro { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.45; }
+.vg-intro svg { vertical-align: -3px; color: var(--accent); }
+.vg-muted { color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
+.vg-pos { color: var(--good-ink, #0a7d0a); } .vg-neg { color: var(--crit-ink, #c0392b); }
+.vg-tabs { margin-bottom: 12px; flex-wrap: wrap; }
+.vg-card { margin-bottom: 14px; }
+.vg-card > header { margin-bottom: 8px; }
+.vg-h3 { font-size: 15px; margin: 16px 2px 8px; }
+.vg-h4 { font-size: 13.5px; margin: 12px 0 4px; }
+.vg-kpis { margin-bottom: 14px; }
+@media (max-width: 760px) { .vg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vg-grid2 { grid-template-columns: minmax(0, 1fr); } }
+.vg-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0; font-size: 13.5px; }
+.vg-kv dt { color: var(--ink-3); } .vg-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.vg-ul { margin: 4px 0 8px; padding-inline-start: 18px; font-size: 13.5px; } .vg-ul li { margin: 2px 0; }
+.vg-order .vg-orderhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vg-big { font-size: 18px; font-weight: 700; }
+.vg-achat { color: var(--accent); } .vg-vente { color: #eb6834; }
+.vg-info { margin: 10px 0; } .vg-warnbox { margin: 8px 0; border-inline-start: 3px solid var(--warn, #fab219); }
+.vg-todo { margin: 10px 0; padding: 10px 12px; border: 2px solid var(--good, #0ca30c); border-radius: 12px; background: var(--surface-2, transparent); }
+.vg-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; } .vg-actions .btn { flex: 1 1 200px; justify-content: center; }
+.vg-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
+.vg-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.vg-f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); }
+.vg-in { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); min-width: 0; }
+.vg-sm { width: 100px; } .vg-wide { flex: 1 1 240px; }
+.vg-scroll { overflow-x: auto; }
+.vg-details summary { cursor: pointer; color: var(--ink-3); font-size: 13px; margin: 8px 0; }
+.vg-mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.vg-pick { justify-content: space-between; }
+.vg-res { justify-content: space-between; border-bottom: 1px solid var(--line-2); padding: 4px 0; margin: 0; }
+/* graphiques */
+.vg-chartbox { min-height: 120px; }
+.vg-chart { position: relative; }
+.vg-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.vg-chart .vg-grid { stroke: var(--line-2, #e1e0d9); stroke-width: 1; }
+.vg-chart .vg-axis { stroke: var(--line, #c3c2b7); stroke-width: 1; }
+.vg-chart text { fill: var(--ink-3, #898781); font-size: 11px; font-variant-numeric: tabular-nums; }
+.vg-chart .vg-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vg-chart .vg-cross { stroke: var(--ink-3, #898781); stroke-width: 1; stroke-dasharray: 3 3; }
+.vg-tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.15); white-space: nowrap; z-index: 5; }
+.vg-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3); margin: 2px 0 6px; }
+.vg-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-inline-end: 5px; }
+.vg-legend i.dash { border-top-style: dashed; }
+.vg-barrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.vg-barrow > span:first-child { width: 92px; font-size: 13px; } .vg-barrow > span:last-child { width: 62px; text-align: end; font-size: 13px; font-variant-numeric: tabular-nums; }
+.vg-track { flex: 1; background: var(--line-2, #f2f1ed); border-radius: 4px; }
+.vg-bar { height: 12px; border-radius: 4px; background: var(--accent); min-width: 2px; } .vg-bar.cash { background: var(--line, #c3c2b7); }

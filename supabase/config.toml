@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.bourse]
 verify_jwt = false
+
+[functions.vigie]
+verify_jwt = false

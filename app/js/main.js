@@ -17,6 +17,7 @@ import * as wealth from './views/wealth.js';
 import * as recurring from './views/recurring.js';
 import * as settings from './views/settings.js';
 import * as bourse from './views/bourse.js';
+import * as vigie from './views/vigie.js';
 import * as imports from './views/imports.js';
 import * as reportView from './views/report.js';
 import * as home from './views/home.js';
@@ -34,6 +35,7 @@ const ALL_ROUTES = {
   loyers: { label: 'Loyers', ic: 'key', v: immo },   // Finance Immo : l'écran de gestion complet (grille des loyers, locataires, associés, capital, lots)
   wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
   bourse: { label: 'Bourse', ic: 'trend', v: bourse },
+  vigie: { label: 'Vigie', ic: 'target', v: vigie },   // brique indépendante : aide à la décision bourse (exécution manuelle)
   recurring: { label: 'Automatismes', ic: 'repeat', v: recurring },
   settings: { label: 'Paramètres', ic: 'sliders', v: settings },
 };

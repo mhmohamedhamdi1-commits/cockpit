@@ -38,7 +38,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok((await txt(p, '.side .brand')).trim() === 'Finance', 'menu : marque « Finance »');
   ok(fs.readFileSync(dir + '/config.js', 'utf8').includes('"allowSignup": false'), 'inscriptions fermées par défaut dans la configuration publiée');
   const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Importer un relevé, Patrimoine, Bourse, Automatismes, Paramètres', nav.join(', '));
+  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Reporting', 'Opérations', 'Importer un relevé', 'Patrimoine', 'Bourse', 'Vigie', 'Automatismes', 'Paramètres']), 'menu : Accueil, Reporting, Opérations, Importer un relevé, Patrimoine, Bourse, Vigie, Automatismes, Paramètres', nav.join(', '));
   ok(await p.$('.navmore') === null, 'menu : pas de « Plus » (tout est visible)');
   ok((await p.$eval('html', (e) => e.dataset.ui)) === 'simple', 'affichage simple par défaut');
   ok(await vis(p, '.top .seg') === 0, 'pas de bouton de répartition par activité (Perso uniquement)');

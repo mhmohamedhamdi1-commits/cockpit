@@ -1,5 +1,6 @@
 // Éditions de l'application : un seul code, deux applications publiées (même compte, mêmes données) :
 //   • perso : Finance — suivi perso : revenus, dépenses, résultat, cashflow, patrimoine (bourse en lecture, page Bourse dédiée)
+//             + brique indépendante « Vigie » (aide à la décision bourse, tables vigie_*, aucune donnée Finance partagée)
 //   • immo  : Finance Immo — immobilier uniquement : projets, loyers, locataires, associés, reporting immobilier
 // L'édition est fixée au build (variable EDITION de Cloudflare Pages → config.js) ; sans valeur valide : perso.
 import { CONFIG } from '../config.js';
@@ -9,7 +10,7 @@ export const isPerso = EDITION === 'perso', isImmo = EDITION === 'immo';
 
 const DEF = {
   perso: { name: 'Finance', glyph: 'wallet', defaultUi: 'simple', activities: ['Perso'], home: 'dashboard',
-    routes: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'recurring', 'settings'], main: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'recurring', 'settings'], tabs: ['dashboard', 'report', '+', 'ops', 'more'] },
+    routes: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'vigie', 'recurring', 'settings'], main: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'vigie', 'recurring', 'settings'], tabs: ['dashboard', 'report', '+', 'ops', 'more'] },
   immo: { name: 'Finance Immo', glyph: 'building', defaultUi: 'complet', activities: ['Immobilier'], home: 'immo',
     routes: ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'], main: ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'], tabs: ['immo', 'loyers', '+', 'ops', 'more'] },
 };

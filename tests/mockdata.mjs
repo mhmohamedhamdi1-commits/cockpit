@@ -1,3 +1,4 @@
+import { vigieMockRows } from './vigie-mock.mjs';
 // Jeu de données de démonstration pour les tests d'interface (aucune base réelle).
 //   • Immobilier (immeuble fictif de 8 lots), Perso, comptes, bourse : données fictives déterministes.
 // Format : lignes « base de données » (colonnes snake_case) prêtes à servir par une fausse API Supabase.
@@ -90,6 +91,7 @@ export function buildMockDb({ withBackup = true } = {}) {
     row({ date: '2026-06-01', symbole: 'ANTHROPIC', nom: 'Anthropic, PBC', type: 'Action', compte: 'CTO', sens: 'Achat', quantite: 1, prix: 900, frais: 0, devise: 'EUR', note: '', secteur: 'Technologie' }),
   ];
   db.import_lignes = [];
+  Object.assign(db, vigieMockRows());   // brique Vigie (tables vigie_*, fictives)
   return db;
 }
 

@@ -6,6 +6,7 @@
 //   node tools/cloud/deploy.mjs auth       réglages d'authentification seuls (adresses autorisées, MFA, inscriptions)
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import * as webpush from 'web-push';
 import { execSync } from 'node:child_process';
@@ -63,21 +64,37 @@ async function deploySupabase() {
   log('Migration 0003_platform.sql (temps réel, tâches planifiées)');
   // 0012 passe EN DERNIER : les anciennes migrations (rejouées à chaque déploiement) recréent des objets que 0012 supprime à nouveau
   for (const f of ['0012_two_apps.sql', '0013_category_codes.sql']) { await sql(env, read('supabase/migrations/' + f)); log('Migration', f); }
+  // Vigie : brique indépendante (tables vigie_*, tâche planifiée après la clôture de Paris)
+  await sql(env, read('supabase/migrations/0014_vigie.sql').replace('__VIGIE_URL__', `${SB_URL}/functions/v1/vigie`));
+  log('Migration 0014_vigie.sql (brique Vigie)');
   await mgmt(env, 'POST', `/v1/projects/${REF}/secrets`, [
     { name: 'VAPID_PUBLIC_KEY', value: env.VAPID_PUBLIC_KEY }, { name: 'VAPID_PRIVATE_KEY', value: env.VAPID_PRIVATE_KEY },
     { name: 'CRON_SECRET', value: env.CRON_SECRET }, { name: 'CK_SERVICE_KEY', value: keys.service },
     { name: 'APP_URL', value: APP_ORIGINS[0] }, { name: 'APP_ORIGINS', value: APP_ORIGINS.join(',') }, { name: 'VAPID_CONTACT', value: env.COCKPIT_CONTACT || 'cockpit@example.com' },
+    ...(vigieKey() ? [{ name: 'VIGIE_AV_KEY', value: vigieKey() }] : []),
   ]);
+  if (!vigieKey()) log('⚠️  Clé Alpha Vantage absente : la brique Vigie ne pourra pas mettre les cours à jour');
   log('Secrets de la fonction enregistrés');
   const shared = path.join(ROOT, 'supabase/functions/_shared');
   fs.mkdirSync(shared, { recursive: true });
-  for (const old of fs.readdirSync(shared)) fs.rmSync(path.join(shared, old), { force: true });   // copie propre : plus de modules supprimés de l'application
+  for (const old of fs.readdirSync(shared)) fs.rmSync(path.join(shared, old), { force: true, recursive: true });   // copie propre : plus de modules supprimés de l'application
   for (const f of ['core.js', 'util.js', 'schema.js', 'roles.js']) fs.copyFileSync(path.join(ROOT, 'app/js', f), path.join(shared, f));
-  for (const fn of ['rappels', 'bourse']) {
+  fs.cpSync(path.join(ROOT, 'app/js/vigie'), path.join(shared, 'vigie'), { recursive: true, filter: (src) => !/(store|chart)\.js$/.test(src) });   // modules purs de Vigie (sans l'interface)
+  for (const fn of ['rappels', 'bourse', 'vigie']) {
     run('npx', ['supabase', 'functions', 'deploy', fn, '--project-ref', REF, '--no-verify-jwt', '--use-api', '--yes'], { SUPABASE_ACCESS_TOKEN: env.SUPABASE_ACCESS_TOKEN });
     log(`Fonction « ${fn} » déployée`);
   }
   await authConfig(signupLocked());
+}
+
+// Clé Alpha Vantage de la brique Vigie : variable d'environnement, sinon fichier de secrets local de Vigie (droits 600)
+function vigieKey() {
+  if (process.env.VIGIE_AV_KEY) return process.env.VIGIE_AV_KEY;
+  try {
+    const f = path.join(os.homedir(), '.config/vigie/secrets.json');
+    if (fs.statSync(f).mode & 0o077) return '';
+    return JSON.parse(fs.readFileSync(f, 'utf8')).ALPHAVANTAGE_API_KEY || '';
+  } catch { return ''; }
 }
 
 async function authConfig(lock) {
