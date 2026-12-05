@@ -145,3 +145,61 @@ begin
     alter publication supabase_realtime add table public.documents;
   end if;
 end $$;
+
+
+-- ---------- Normalisation des champs de location, quel que soit le chemin d'écriture (apply_ops, restauration, import) ----------
+-- Une sauvegarde antérieure à 0016 ne contient pas ces colonnes : ck_write les remplit à vide ('' / 0) → valeurs par défaut.
+create or replace function public.ck_tenant_norm() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  new.email := coalesce(new.email, '');
+  if coalesce(btrim(new.type), '') = '' then new.type := 'Habitation'; end if;
+  if new.periodicite is null or new.periodicite not in ('Mensuel', 'Trimestriel') then new.periodicite := 'Mensuel'; end if;
+  if new.jour_paiement is not null and (new.jour_paiement < 1 or new.jour_paiement > 28) then new.jour_paiement := null; end if;
+  if new.lignes is null or jsonb_typeof(new.lignes) <> 'array' then new.lignes := '[]'::jsonb; end if;
+  if new.revision is null or jsonb_typeof(new.revision) <> 'object' then new.revision := '{}'::jsonb; end if;
+  if new.meta is null or jsonb_typeof(new.meta) <> 'object' then new.meta := '{}'::jsonb; end if;
+  if new.statut is null or new.statut not in ('active', 'terminee', 'archivee') then
+    new.statut := case when new.sortie is not null and new.sortie < current_date then 'terminee' else 'active' end;
+  end if;
+  if tg_op = 'INSERT' and new.statut = 'active' and new.sortie is not null and new.sortie < current_date then new.statut := 'terminee'; end if;
+  return new;
+end $$;
+drop trigger if exists ck_tenant_norm on public.tenants;
+create trigger ck_tenant_norm before insert or update on public.tenants for each row execute function public.ck_tenant_norm();
+
+-- ---------- Restauration : documents inclus (une sauvegarde sans « documents » les laisse intacts) ----------
+create or replace function public.ck_restore(p_uid uuid, p_data jsonb, p_label text) returns jsonb
+language plpgsql set search_path = public, pg_temp as $$
+declare t text; r jsonb; v_id uuid; keep uuid[]; cnt jsonb := '{}'::jsonb; n int; owner uuid; ex boolean;
+begin
+  perform public.ck_snapshot(p_uid, coalesce(p_label, 'Avant restauration'));
+  perform set_config('cockpit.device', 'restauration', true);
+  p_data := public.ck_legacy(p_data);
+  foreach t in array array['projets','tx','categories','lots','tenants','recurring','accounts','snapshots','params','rappels','ordres','import_lignes','documents'] loop
+    continue when jsonb_typeof(p_data -> t) is distinct from 'array';
+    keep := '{}'; n := 0;
+    for r in select * from jsonb_array_elements(p_data -> t) loop
+      v_id := public.ck_uuid(r ->> 'id');
+      if v_id is null and t = 'params' then
+        select id into v_id from public.params where user_id = p_uid and cle = r ->> 'cle';
+      elsif v_id is null and t = 'categories' then
+        select id into v_id from public.categories where user_id = p_uid
+           and ((nullif(r ->> 'code', '') is not null and code = r ->> 'code') or (activite = r ->> 'activite' and sens = r ->> 'sens' and categorie = r ->> 'categorie'))
+         order by (code = nullif(r ->> 'code', '')) desc nulls last limit 1;
+      end if;
+      owner := null;
+      if v_id is not null then execute format('select user_id from public.%I where id = $1', t) into owner using v_id; end if;
+      if owner is not null and owner <> p_uid then v_id := null; owner := null; end if;   -- jamais toucher les lignes d'un autre
+      ex := owner is not null;
+      r := (r - 'id' - 'user_id' - 'seq' - 'created_at' - 'updated_at' - 'version' - 'deleted_at')
+           || case when v_id is not null then jsonb_build_object('id', v_id) else '{}'::jsonb end;
+      v_id := public.ck_write(p_uid, t, r, ex);
+      if ex then execute format('update public.%I set deleted_at = null where id = $1 and user_id = $2 and deleted_at is not null', t) using v_id, p_uid; end if;
+      keep := keep || v_id; n := n + 1;
+    end loop;
+    execute format('update public.%I set deleted_at = now() where user_id = $1 and deleted_at is null and not (id = any($2))', t) using p_uid, keep;
+    cnt := cnt || jsonb_build_object(t, n);
+  end loop;
+  return jsonb_build_object('ok', true, 'counts', cnt);
+end $$;

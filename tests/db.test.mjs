@@ -419,6 +419,17 @@ test('gestion locative : champs du bail, documents numérotés par le serveur, p
   await db.exec('reset role');
   const [{ x }] = await q(`select public.ck_export($1) as x`, [O]);
   assert.equal(x.documents.length, 2);
+  // restauration d'une sauvegarde ANTÉRIEURE à la gestion locative (locataires sans les nouvelles colonnes) + documents conservés
+  const old = JSON.parse(JSON.stringify(x));
+  old.tenants = old.tenants.map(({ email, type, periodicite, jour_paiement, lignes, revision, statut, meta, ...rest }) => ({ ...rest, nom: 'Sara (ancienne)' }));
+  old.tenants.push({ lot: '01. Studio', nom: 'Ancien', loyer: 1000, charges: 0, entree: '2020-01-01', sortie: '2021-01-01', caution: 0 });
+  await q(`select public.ck_restore($1, $2::jsonb, 'test')`, [O, JSON.stringify(old)]);
+  const rt = await q(`select nom, type, periodicite, jour_paiement, statut, lignes from tenants where user_id = $1 and deleted_at is null order by nom`, [O]);
+  assert.deepEqual(rt.map((r) => [r.nom, r.type, r.periodicite, r.jour_paiement, r.statut]), [['Ancien', 'Habitation', 'Mensuel', null, 'terminee'], ['Sara (ancienne)', 'Meublé', 'Trimestriel', null, 'active']], JSON.stringify(rt));   // ligne existante : champs absents de la sauvegarde conservés
+  assert.deepEqual((await q(`select numero from documents where user_id = $1 and deleted_at is null order by numero`, [O])).map((r) => r.numero), ['QU-2026-0001', 'QU-2026-0002'], 'numéros conservés à la restauration');
+  const noDocs = { ...old }; delete noDocs.documents;
+  await q(`select public.ck_restore($1, $2::jsonb, 'test')`, [O, JSON.stringify(noDocs)]);
+  assert.equal((await q(`select count(*)::int n from documents where user_id = $1 and deleted_at is null`, [O]))[0].n, 2, 'sauvegarde sans documents : documents intacts');
   // partage : la sœur voit les documents du projet, sans pouvoir en créer
   await as(O);
   const [{ r: inv }] = await q('select public.invite_to_projet($1, $2, $3) as r', [p, 'Sœur', 0.5]);
