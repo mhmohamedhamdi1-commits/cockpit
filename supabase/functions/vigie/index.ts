@@ -151,7 +151,7 @@ async function scan({ forced = false } = {}) {
   const chg = uni.map((q) => q.chg52Pct ?? -1e9).sort((a, b) => a - b);
   const rank = (v: number | null) => { const x = v ?? -1e9; let lo = 0, hi = chg.length; while (lo < hi) { const m = (lo + hi) >> 1; if (chg[m] < x) lo = m + 1; else hi = m; } return chg.length ? lo / chg.length : 0; };
   const scored = uni.map((q) => ({ q, ...snapshotScore(q, { now: nowMs(), chg52Rank: rank(q.chg52Pct) }) })).filter((x) => x.score >= 20).sort((a, b) => b.score - a.score);
-  const cands = [...scored.filter((x) => x.q.region === 'us').slice(0, 70), ...scored.filter((x) => x.q.region !== 'us').slice(0, 40)];
+  const cands = [...scored.filter((x) => x.q.region === 'us').slice(0, 50), ...scored.filter((x) => x.q.region !== 'us').slice(0, 30)];
   const heldRows = must(await admin.from('vigie_fills').select('user_id,symbol')) as any[];
   const heldSyms = [...new Set(heldRows.map((r) => r.symbol))];
   const quotes: Record<string, any> = Object.fromEntries(uni.map((q) => [q.symbol, q]));
@@ -160,9 +160,18 @@ async function scan({ forced = false } = {}) {
   await saveInstruments([...cands.map((x) => x.q), ...heldSyms.map((s) => quotes[s]).filter(Boolean), ...idx]);
   const series = await ensureSeries(yc, [...new Set([...cands.map((x) => x.q.symbol), ...heldSyms])]);
   const today = parisDay(nowMs());
-  const opps: any[] = [];
+  // Deux passes (limite de calcul des fonctions) : score rapide pour tous, puis statistique historique pour les meilleurs
+  const regOf = (q: any) => (EUROPE.has(q.region) ? regime.eu : regime.us);
+  const pre: any[] = [];
   for (const x of cands) {
-    try { const o = analyzeBuy({ q: x.q, bars: series[x.q.symbol] || [], regime: EUROPE.has(x.q.region) ? regime.eu : regime.us, now: nowMs(), today, limits: DEFAULT_LIMITS, capital: null, minScore: 0 }); if (o) opps.push({ ...o, q: x.q }); }
+    try { const o = analyzeBuy({ q: x.q, bars: series[x.q.symbol] || [], regime: regOf(x.q), now: nowMs(), today, limits: DEFAULT_LIMITS, capital: null, minScore: 0, edges: false }); if (o) pre.push({ x, score: o.score }); }
+    catch (e: any) { errors.push({ etape: 'analyse', symbol: x.q.symbol, message: e.message }); }
+  }
+  const maxUS = Math.max(...users.map((u) => prefsOf(u).nbUS), 15) + 8, maxW = Math.max(...users.map((u) => prefsOf(u).nbMonde), 5) + 5;
+  const keep = [...pre.filter((p) => p.x.q.region === 'us').sort((a, b) => b.score - a.score).slice(0, maxUS), ...pre.filter((p) => p.x.q.region !== 'us').sort((a, b) => b.score - a.score).slice(0, maxW)];
+  const opps: any[] = [];
+  for (const { x } of keep) {
+    try { const o = analyzeBuy({ q: x.q, bars: series[x.q.symbol] || [], regime: regOf(x.q), now: nowMs(), today, limits: DEFAULT_LIMITS, capital: null, minScore: 0 }); if (o) opps.push({ ...o, q: x.q }); }
     catch (e: any) { errors.push({ etape: 'analyse', symbol: x.q.symbol, message: e.message }); }
   }
   // Opportunités du marché (publiques) : actives / disparues

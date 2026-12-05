@@ -37,12 +37,24 @@ export function sessionFraction(region, now = Date.now()) {
   return Math.min(1, Math.max(0.08, (mins - open) / len));
 }
 
+/** Extrême glissant des w valeurs PRÉCÉDENTES (file monotone, O(n)) ; null avant 20 séances. */
+function rollingPrev(arr, w, cmp) {
+  const out = new Array(arr.length).fill(null); const dq = []; let head = 0;
+  for (let i = 0; i < arr.length; i++) {
+    while (head < dq.length && dq[head] < i - w) head++;
+    if (i >= 20 && head < dq.length) out[i] = arr[dq[head]];
+    while (dq.length > head && cmp(arr[dq[dq.length - 1]], arr[i]) <= 0) dq.pop();
+    dq.push(i);
+  }
+  return out;
+}
+
 /** Séries d'indicateurs calculées une fois (utilisées pour le signal du jour ET pour la statistique historique). */
 export function series(bars) {
   const c = bars.map((b) => b.c), h = bars.map((b) => b.h), l = bars.map((b) => b.l), v = bars.map((b) => b.v);
   const n = c.length;
-  const hi252 = c.map((_, i) => (i < 20 ? null : Math.max(...h.slice(Math.max(0, i - 252), i))));   // plus haut des 252 séances PRÉCÉDENTES
-  const lo252 = c.map((_, i) => (i < 20 ? null : Math.min(...l.slice(Math.max(0, i - 252), i))));
+  const hi252 = rollingPrev(h, 252, (a, b) => a - b);   // plus haut des 252 séances PRÉCÉDENTES
+  const lo252 = rollingPrev(l, 252, (a, b) => b - a);
   const m20 = sma(c, 20);
   const sd20 = c.map((_, i) => { if (i < 19) return null; const w = c.slice(i - 19, i + 1); const m = mean(w); return Math.sqrt(w.reduce((s, x) => s + (x - m) ** 2, 0) / 20); });
   const bbw = c.map((_, i) => (m20[i] && sd20[i] != null ? (4 * sd20[i]) / m20[i] : null));
@@ -183,7 +195,7 @@ export const confLabel = (s) => (s >= 75 ? 'Élevée' : s >= 60 ? 'Bonne' : s >=
 export const sizeText = (size) => `Taille suggérée : ${size.qty} titre(s) ≈ ${size.amount.toLocaleString('fr-FR')} € (perte ≈ ${size.risk.toLocaleString('fr-FR')} € si le stop est touché).`;
 
 /** Analyse approfondie d'un titre → opportunité d'ACHAT (ou null) avec explication complète. */
-export function analyzeBuy({ q, bars, regime, now = Date.now(), today, limits, capital, cash, fx = 1, heldValue = 0, minScore = 60 }) {
+export function analyzeBuy({ q, bars, regime, now = Date.now(), today, limits, capital, cash, fx = 1, heldValue = 0, minScore = 60, edges = true }) {
   const B = withLive(bars, q, today);
   if (B.length < 210 || !q?.price) return null;
   const S = series(B); const i = S.n - 1;
@@ -192,7 +204,7 @@ export function analyzeBuy({ q, bars, regime, now = Date.now(), today, limits, c
   const hits = [];
   for (const [id, D] of Object.entries(DETECTORS)) {
     const r = D.test(S, i, ctx);
-    if (r) hits.push({ id, nom: D.nom, court: D.court, force: round2(r.force), poids: D.poids, explication: D.explain(S, i, ctx), reference: D.ref, horizon: D.horizon, historique: historicalEdge(S, id, () => ({ frac: 1, mktRet12_1: ctx.mktRet12_1 })) });
+    if (r) hits.push({ id, nom: D.nom, court: D.court, force: round2(r.force), poids: D.poids, explication: D.explain(S, i, ctx), reference: D.ref, horizon: D.horizon, historique: edges ? historicalEdge(S, id, () => ({ frac: 1, mktRet12_1: ctx.mktRet12_1 })) : { n: 0 } });   // statistique coûteuse : 2e passe seulement
   }
   // Dérive post-résultats : publication dans les 10 derniers jours, saut ≥ 4 % le jour de la réaction, cours qui tient.
   if (q.earningsTs && q.earningsTs < now && now - q.earningsTs < 14 * 86400e3) {
