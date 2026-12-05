@@ -1,5 +1,5 @@
 // Bout en bout de la brique Vigie sur la VRAIE base DEV, avec un compte de test jetable (supprimé à la fin).
-// N'utilise PAS Alpha Vantage (instrument de test fictif « E2ETEST.PAR » inséré puis supprimé) : aucun budget consommé.
+// Interroge la vraie source de cotations depuis le serveur (balayage complet forcé une fois).
 //   COCKPIT_ENV=dev node tests/e2e-vigie.mjs
 //   node tests/e2e-vigie.mjs --prod-readonly   (prod : vérifie seulement que la fonction répond et refuse sans session — aucune écriture)
 import crypto from 'node:crypto';
@@ -25,7 +25,8 @@ if (RO) {
     assert.equal(r.status, 403);
   });
   await step('site : la brique Vigie est publiée (module et style)', async () => {
-    for (const f of ['/js/views/vigie.js', '/css/vigie.css', '/js/vigie/orders-core.js']) { const r = await fetch(SITE + f); assert.equal(r.status, 200, f); }
+    for (const f of ['/js/views/vigie.js', '/css/vigie.css', '/js/vigie/orders-core.js', '/js/vigie/skills/opportunities.js']) { const r = await fetch(SITE + f); assert.equal(r.status, 200, f); }
+    assert.match(await (await fetch(SITE + '/js/views/vigie.js')).text(), /analyse tout le marché/);
     assert.match(await (await fetch(SITE + '/js/edition.js')).text(), /'vigie'/);
   });
   console.log(`\n${ok}/${ok + ko} contrôles réussis (prod, lecture seule)`); process.exit(ko ? 1 : 0);
@@ -55,15 +56,9 @@ const call = async (action, body = {}, cl = client) => {
   if (error) { let j = {}; try { j = await error.context.json(); } catch { /* */ } const e = new Error(j.error || error.message); e.code = j.code; e.status = error.context?.status; throw e; }
   return data;
 };
-const SYM = 'E2ETEST.PAR';
-let orderId, hash;
+let orderId;
 try {
-  await step('état : initialisation (liste de suivi par défaut) et clé Alpha Vantage configurée côté serveur', async () => {
-    const r = await call('etat');
-    assert.ok(r.ok && r.cleConfiguree, JSON.stringify(r));
-    const { data } = await client.from('vigie_watchlist').select('symbol');
-    assert.ok(data.length >= 9 && data.some((w) => w.symbol === 'CW8.PAR'));
-  });
+  await step('état : initialisation du compte Vigie', async () => { const r = await call('etat'); assert.ok(r.ok, JSON.stringify(r)); });
   await step('sans double authentification (aal1) : appel refusé (403)', async () => {
     const c2 = createClient(SB_URL, keys.publishable, { auth: { persistSession: false } });
     await c2.auth.signInWithPassword({ email, password });
@@ -73,54 +68,66 @@ try {
     const { error } = await client.from('vigie_cash').insert({ user_id: uid, type: 'depot', amount: 1, day: '2026-12-01' });
     assert.ok(error, 'insertion directe acceptée !');
   });
-  // Instrument fictif + 120 séances (aucun appel Alpha Vantage)
-  const days = []; for (let t = Date.now() - 86400000; days.length < 120; t -= 86400000) { const d = new Date(t); if (d.getUTCDay() % 6) days.unshift(d.toISOString().slice(0, 10)); }
-  await admin.from('vigie_instruments').upsert({ symbol: SYM, name: 'Instrument de test E2E', type: 'action', exchange: 'Test', last_fetch_at: new Date().toISOString() });
-  await admin.from('vigie_bars').upsert(days.map((d, i) => { const c = 50 + i * 0.05 + Math.sin(i / 4); return { symbol: SYM, day: d, o: c, h: c * 1.01, l: c * 0.99, c, v: 2e6 }; }));
-  await admin.from('vigie_watchlist').upsert({ user_id: uid, symbol: SYM });
-  await step('versement déclaré', async () => { await call('versement', { type: 'depot', amount: 10000 }); const { data } = await client.from('vigie_cash').select('amount'); assert.equal(Number(data[0].amount), 10000); });
-  await step('proposition demandée : version figée + empreinte, statut « propose »', async () => {
-    const r = await call('proposer', { symbol: SYM }); orderId = r.id;
-    const { data: o } = await client.from('vigie_orders').select('*').eq('id', orderId).single();
-    const { data: v } = await client.from('vigie_order_versions').select('*').eq('order_id', orderId).single();
-    hash = v.hash; assert.equal(o.status, 'propose'); assert.equal(v.payload.symbol, SYM); assert.match(v.payload.refQuoteLabel, /Clôture/);
+  let quotes;
+  await step('cours en direct depuis le serveur (sans clé) : AAPL, MC.PA, indices, taux de change', async () => {
+    const r = await call('cours', { symbols: ['AAPL', 'MC.PA', '^GSPC'] }); quotes = Object.fromEntries(r.cours.map((q) => [q.symbol, q]));
+    assert.ok(quotes.AAPL?.price > 0 && quotes['MC.PA']?.price > 0 && quotes['^GSPC']?.price > 0, JSON.stringify(Object.keys(quotes)));
+    assert.match(quotes.AAPL.label, /Temps réel|Marché fermé|Différé/); assert.ok(r.fx.USD > 0.5 && r.fx.USD < 1.5);
   });
-  await step('acceptation : refusée si l\'empreinte ne correspond pas', async () => { await assert.rejects(call('accepter', { id: orderId, versionHash: 'faux' }), (e) => e.code === 'VERSION'); });
-  await step('acceptation : un double envoi ne produit qu\'une acceptation', async () => {
-    const rs = await Promise.allSettled([call('accepter', { id: orderId, versionHash: hash }), call('accepter', { id: orderId, versionHash: hash })]);
-    assert.equal(rs.filter((x) => x.status === 'fulfilled').length, 1, JSON.stringify(rs.map((x) => x.reason?.code)));
-    const { data: a } = await client.from('vigie_approvals').select('*').eq('order_id', orderId); assert.equal(a.length, 1);
+  await step('balayage complet du marché depuis le serveur : univers US + Europe, analyse, journal', async () => {
+    const r = await call('analyser');
+    if (r.deja) return;   // un balayage vient d'avoir lieu
+    assert.ok(r.universe > 1000, `univers ${r.universe}`); assert.ok(r.candidates > 0);
+    console.log(`   → ${r.universe} actions, ${r.candidates} candidats, ${r.opportunities} opportunités, ${r.proposals} proposition(s), ${Math.round(r.duration_ms / 1000)} s, ${r.errors.length} incident(s)`);
+    const { data } = await client.from('vigie_scans').select('*').order('at', { ascending: false }).limit(1); assert.ok(data.length === 1);
   });
-  await step('exécution saisie : partielle puis totale', async () => {
+  await step('versement déclaré', async () => { await call('versement', { type: 'depot', amount: 10000 }); });
+  // proposition à valider : une vraie si le balayage en a créé, sinon une proposition de test (AAPL)
+  let { data: props } = await client.from('vigie_orders').select('id,symbol').eq('status', 'propose');
+  if (!props.length) {
+    const { data: o } = await admin.from('vigie_orders').insert({ user_id: uid, status: 'propose', version: 1, origin: 'proposition', symbol: 'AAPL', reasons: { synthese: 'Test e2e' }, analysis: { kind: 'achat', score: 70 }, expires_at: new Date(Date.now() + 3600e3).toISOString() }).select('id').single();
+    await admin.from('vigie_order_versions').insert({ order_id: o.id, user_id: uid, version: 1, hash: 'e2e', payload: { symbol: 'AAPL', name: 'Apple', currency: 'USD', side: 'achat', qty: 2, type: 'limite', limitPrice: quotes.AAPL.price, refPrice: quotes.AAPL.price, fx: 0.9 } });
+    props = [{ id: o.id, symbol: 'AAPL' }];
+  }
+  orderId = props[0].id;
+  await step('validation d\'une opportunité avec la quantité réellement achetée (devise + taux enregistrés)', async () => {
     const { data: v } = await client.from('vigie_order_versions').select('payload').eq('order_id', orderId).single();
-    const q = v.payload.qty; const px = v.payload.limitPrice;
-    if (q > 1) assert.equal((await call('execution', { id: orderId, qty: 1, price: px, fees: 1 })).status, 'partiel');
-    assert.equal((await call('execution', { id: orderId, qty: q > 1 ? q - 1 : 1, price: px, fees: 0 })).status, 'execute');
-    const { data: o } = await client.from('vigie_orders').select('filled_qty').eq('id', orderId).single(); assert.equal(Number(o.filled_qty), q);
+    const r = await call('valider', { id: orderId, qty: 2, price: v.payload.refPrice, fees: 1 }); assert.equal(r.status, 'execute');
+    const { data: f } = await client.from('vigie_fills').select('*').eq('order_id', orderId).single();
+    assert.equal(Number(f.qty), 2); assert.equal(f.currency, v.payload.currency); assert.ok(Number(f.fx) > 0);
+    await assert.rejects(call('valider', { id: orderId, qty: 2, price: 1 }), (e) => /statut|traitée/.test(e.message));
   });
-  await step('saisie directe : vente supérieure à la position refusée, vente valide acceptée', async () => {
-    await assert.rejects(call('saisie', { symbol: SYM, side: 'vente', qty: 100000, price: 50 }), (e) => e.code === 'QTY');
-    const r = await call('saisie', { symbol: SYM, side: 'vente', qty: 1, price: 55, fees: 0.5, confirm: true }); assert.equal(r.status, 'execute');
+  await step('rejet d\'une opportunité', async () => {
+    const { data: o } = await admin.from('vigie_orders').insert({ user_id: uid, status: 'propose', version: 1, origin: 'proposition', symbol: 'MSFT', reasons: {}, analysis: { kind: 'achat' }, expires_at: new Date(Date.now() + 3600e3).toISOString() }).select('id').single();
+    await admin.from('vigie_order_versions').insert({ order_id: o.id, user_id: uid, version: 1, hash: 'e2e2', payload: { symbol: 'MSFT', side: 'achat', qty: 1, currency: 'USD', refPrice: 1 } });
+    assert.equal((await call('rejeter', { id: o.id })).status, 'refuse');
   });
-  await step('comparaison avec un relevé : écart de liquidités détecté', async () => { const r = await call('releve', { cash: 1 }); assert.equal(r.ecarts[0].type, 'liquidités'); });
+  await step('saisie d\'un titre déjà détenu par son symbole (NVDA, taux de change du jour de l\'achat)', async () => {
+    const d = new Date(Date.now() - 7 * 86400e3).toISOString().slice(0, 10);
+    const r = await call('saisie', { symbol: 'NVDA', side: 'achat', qty: 1, price: 100, fees: 1, day: d, confirm: true }); assert.equal(r.currency, 'USD'); assert.ok(r.fx > 0.5 && r.fx < 1.5);
+    await assert.rejects(call('saisie', { symbol: 'ZZZZZZQ', side: 'achat', qty: 1, price: 1 }), (e) => e.code === 'SYMBOL');
+    await assert.rejects(call('saisie', { symbol: 'NVDA', side: 'vente', qty: 50, price: 100 }), (e) => e.code === 'QTY');
+  });
+  await step('comparaison avec un relevé : écart détecté', async () => { const r = await call('releve', { cash: 1 }); assert.equal(r.ecarts[0].type, 'liquidités'); });
   await step('données isolées : aucune donnée Finance créée pour ce compte', async () => { const { count } = await admin.from('tx').select('id', { count: 'exact', head: true }).eq('user_id', uid); assert.equal(count, 0); });
-  await step('interface publiée (finance-mh-dev) : brique Vigie affichée après connexion, sans erreur', async () => {
+  await step('interface publiée : brique Vigie (opportunités, cours en direct) après connexion, sans erreur', async () => {
     const b = await launch(); const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } }); const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(SITE + '/'); await p.waitForSelector('input[type=email]', { timeout: 30000 });
     await p.fill('input[type=email]', email); await p.fill('input[type=password]', password); await p.click('button[type=submit]');
     await p.waitForSelector('input.otp'); await p.fill('input.otp', await fresh()); await p.waitForSelector('.page .card', { timeout: 30000 });
-    await p.goto(SITE + '/#/vigie'); await p.waitForSelector('.vg-tabs', { timeout: 30000 }); await p.waitForTimeout(1500);
+    await p.goto(SITE + '/#/vigie'); await p.waitForSelector('.vg-tabs', { timeout: 30000 }); await p.waitForTimeout(6000);
     const t = await p.$eval('.page', (e) => e.innerText);
+    await p.click('.vg-tabs button:has-text("Positions")'); await p.waitForTimeout(2500);
+    const pos = await p.$eval('.page', (e) => e.innerText);
     await p.screenshot({ path: '/tmp/e2e-vigie.png', fullPage: true });
     await b.close();
-    assert.match(t, /Vigie propose, vous décidez/); assert.ok(!errs.length, errs.join(' | '));
+    assert.match(t, /analyse tout le marché/); assert.match(pos, /NVDA/); assert.match(t, /cours actualisés à/); assert.ok(!errs.length, errs.join(' | '));
   });
 } finally {
   await admin.auth.admin.deleteUser(uid).catch(() => {});
-  await admin.from('vigie_instruments').delete().eq('symbol', SYM);
   const { count } = await admin.from('vigie_orders').select('id', { count: 'exact', head: true }).eq('user_id', uid);
-  console.log(`Nettoyage : compte supprimé, instrument de test supprimé, ordres restants pour ce compte : ${count}`);
+  console.log(`Nettoyage : compte supprimé, ordres restants pour ce compte : ${count}`);
 }
 console.log(`\n${ok}/${ok + ko} contrôles réussis`);
 process.exit(ko ? 1 : 0);

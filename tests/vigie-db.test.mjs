@@ -28,15 +28,20 @@ before(async () => {
   db = new PGlite();
   await db.exec(STUB);
   const sql = readFileSync(new URL('../supabase/migrations/0014_vigie.sql', import.meta.url), 'utf8');
-  await db.exec(sql);
-  await db.exec(sql);   // rejouable (chaque déploiement réexécute la migration)
+  const live = readFileSync(new URL('../supabase/migrations/0015_vigie_live.sql', import.meta.url), 'utf8');
+  for (let k = 0; k < 2; k++) { await db.exec(sql); await db.exec(live); }   // rejouables (chaque déploiement réexécute les migrations)
   await as('service');
   await db.exec(`insert into vigie_instruments(symbol, name, type) values ('TTE.PAR', 'TotalEnergies', 'action');
     insert into vigie_bars(symbol, day, c) values ('TTE.PAR', '2026-12-03', 80.5);
     insert into vigie_usage values ('2026-12-04', 3);
     insert into vigie_watchlist(user_id, symbol) values ('${A}', 'TTE.PAR'), ('${B}', 'TTE.PAR');
     insert into vigie_cash(user_id, type, amount, day) values ('${A}', 'depot', 1000, '2026-12-01'), ('${B}', 'depot', 50, '2026-12-01');
-    insert into vigie_orders(id, user_id, status, origin, symbol, expires_at) values ('aaaaaaaa-0000-4000-8000-000000000001', '${A}', 'propose', 'proposition', 'TTE.PAR', now());`);
+    insert into vigie_orders(id, user_id, status, origin, symbol, expires_at) values ('aaaaaaaa-0000-4000-8000-000000000001', '${A}', 'propose', 'proposition', 'TTE.PAR', now());
+    insert into vigie_instruments(symbol, name, type) values ('^GSPC', 'S&P 500', 'indice'), ('EURUSD=X', 'EUR/USD', 'devise');
+    insert into vigie_series(symbol, bars, fetched_on) values ('TTE.PAR', '{"d":[]}', '2026-12-04');
+    insert into vigie_opportunities(symbol, status, score, analysis) values ('TTE.PAR', 'active', 80, '{}');
+    insert into vigie_scans(universe) values (2800);
+    insert into vigie_kv(key, value) values ('yahoo', '{"crumb":"secret"}');`);
 });
 
 test('lecture : ses propres lignes seulement ; données de marché lisibles par tous les connectés', async () => {
@@ -72,4 +77,23 @@ test('contraintes : statut, montant, quantité', async () => {
   await denied(q(`insert into vigie_cash(user_id, type, amount, day) values ('${A}', 'depot', -5, '2026-12-01')`));
   await denied(q(`insert into vigie_orders(user_id, status, origin, symbol, expires_at) values ('${A}', 'envoye', 'proposition', 'TTE.PAR', now())`));
   await denied(q(`insert into vigie_instruments(symbol, name, type) values ('BAD', 'Obligation', 'obligation')`));
+});
+
+test('marché en direct : opportunités, historiques, balayages lisibles (aal2) ; jeton de session de la source invisible', async () => {
+  await as(A);
+  assert.equal((await q('select * from vigie_opportunities')).length, 1);
+  assert.equal((await q('select * from vigie_series')).length, 1);
+  assert.equal((await q('select * from vigie_scans')).length, 1);
+  await denied(q('select * from vigie_kv'));
+  await denied(q(`insert into vigie_opportunities(symbol, status, score, analysis) values ('X', 'active', 1, '{}')`));
+  await as(A, 'aal1');
+  assert.equal((await q('select * from vigie_opportunities')).length, 0);
+});
+
+test('exécutions multi-devises : devise et taux enregistrés, taux strictement positif', async () => {
+  await as('service');
+  await db.exec(`insert into vigie_fills(user_id, order_id, symbol, side, qty, price, fees, day, currency, fx) values ('${A}', 'aaaaaaaa-0000-4000-8000-000000000001', 'AAPL', 'achat', 2, 200, 1, '2026-12-04', 'USD', 0.92)`);
+  await denied(q(`insert into vigie_fills(user_id, order_id, symbol, side, qty, price, day, currency, fx) values ('${A}', 'aaaaaaaa-0000-4000-8000-000000000001', 'AAPL', 'achat', 2, 200, '2026-12-04', 'USD', 0)`));
+  await as(A);
+  assert.equal(Number((await q(`select fx from vigie_fills where symbol = 'AAPL'`))[0].fx), 0.92);
 });

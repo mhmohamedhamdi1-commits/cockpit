@@ -151,3 +151,33 @@ export function reconcileDiffs(pf, { cash, positions = {} }) {
   }
   return ecarts;
 }
+
+// ---------- Marché en direct : validation en un geste, positions multi-devises ----------
+
+/** Validation d'une proposition par l'utilisateur : il indique la quantité réellement achetée/vendue (et le prix). */
+export function validateValidation({ order, payload, held, qty, price, fees = 0, day, today }) {
+  if (order.status !== 'propose') throw new VigieError('STATE', `Validation impossible au statut « ${order.status} »`);
+  qty = Number(qty); price = Number(price); fees = Number(fees ?? 0);
+  if (!Number.isInteger(qty) || qty <= 0) throw new VigieError('QTY', 'Quantité entière positive requise', 400);
+  if (!(price > 0) || !(fees >= 0)) throw new VigieError('PRICE', 'Prix ou frais invalides', 400);
+  const d = checkDay(day, today, null);
+  if (payload.side === 'vente' && qty > held) throw new VigieError('QTY', `Vous ne détenez que ${held} titre(s)`, 400);
+  const warnings = [];
+  if (payload.refPrice && Math.abs(price / payload.refPrice - 1) > 0.05) warnings.push(`Prix saisi à ${round2((price / payload.refPrice - 1) * 100)} % du cours de la proposition : vérifiez votre saisie`);
+  return { qty, price: round4(price), fees: round2(fees), day: d, warnings };
+}
+
+/** Exécutions → euros (prix × taux du jour de l'opération) pour le registre. */
+export const fillsEUR = (fills) => fills.map((f) => ({ ...f, priceCcy: Number(f.price), price: Number(f.price) * Number(f.fx || 1), qty: Number(f.qty), fees: Number(f.fees) }));
+
+/** Positions dans la devise du titre : quantité et prix de revient moyen (hors frais), pour les seuils de vente. */
+export function positionsCcy(fills) {
+  const P = new Map();
+  for (const f of [...fills].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))) {
+    const p = P.get(f.symbol) ?? { symbol: f.symbol, currency: f.currency || 'EUR', qty: 0, cost: 0 };
+    const q = Number(f.qty), px = Number(f.priceCcy ?? f.price);
+    if (f.side === 'achat') { p.cost += q * px; p.qty += q; } else { const avg = p.qty ? p.cost / p.qty : 0; p.cost -= avg * q; p.qty -= q; if (p.qty < 1e-9) { p.qty = 0; p.cost = 0; } }
+    P.set(f.symbol, p);
+  }
+  return Object.fromEntries([...P.values()].map((p) => [p.symbol, { ...p, avgCostCcy: p.qty ? round4(p.cost / p.qty) : null }]));
+}

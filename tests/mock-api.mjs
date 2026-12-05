@@ -140,7 +140,7 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
     for (const [k, v] of u.searchParams) {
       if (k === 'updated_at' && v.startsWith('gt.')) out = out.filter((r) => r.updated_at > v.slice(3));
       else if (k === 'deleted_at' && v === 'is.null') out = out.filter((r) => !r.deleted_at);
-      else if (['id', 'projet_id', 'symbole', 'compte', 'pair'].includes(k) && v.startsWith('eq.')) out = out.filter((r) => String(r[k]) === v.slice(3));
+      else if (['id', 'projet_id', 'symbole', 'symbol', 'compte', 'pair'].includes(k) && v.startsWith('eq.')) out = out.filter((r) => String(r[k]) === v.slice(3));
     }
     return json(out);
   });

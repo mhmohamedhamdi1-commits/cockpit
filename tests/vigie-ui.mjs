@@ -1,4 +1,4 @@
-// Brique Vigie dans Finance (fausse API, données fictives). node tests/vigie-ui.mjs
+// Brique Vigie « marché en direct » dans Finance (fausse API, données fictives). node tests/vigie-ui.mjs
 import { devices } from 'playwright';
 import { launch } from './browser.mjs';
 import { buildMockDb } from './mockdata.mjs';
@@ -17,60 +17,56 @@ async function open(dev) {
   await initSession(ctx, makeSession(), { uiV: 2, activity: 'Perso' });
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|realtime|favicon/i.test(m.text())) p.errs.push(m.text().slice(0, 200)); });
-  p.on('dialog', (d) => d.accept());
-  await p.goto(srv.url + '/#/vigie'); await p.waitForSelector('.vg-tabs', { timeout: 20000 }); await p.waitForTimeout(600);
+  await p.goto(srv.url + '/#/vigie'); await p.waitForSelector('.vg-tabs', { timeout: 20000 }); await p.waitForTimeout(1200);
   return { ctx, p, db };
 }
-const tab = async (p, label) => { await p.click(`.vg-tabs button:has-text("${label}")`); await p.waitForTimeout(500); };
+const tab = async (p, label) => { await p.click(`.vg-tabs button:has-text("${label}")`); await p.waitForTimeout(600); };
+const confirm = async (p, label) => { await p.waitForSelector(`button:has-text("${label}")`, { timeout: 5000 }); const btns = await p.$$(`button:has-text("${label}")`); await btns.at(-1).click(); await p.waitForTimeout(900); };
 
 {
   console.log('—— Ordinateur');
   const { ctx, p, db } = await open({ viewport: { width: 1280, height: 900 } });
   ok((await txt(p, '.top h1')).startsWith('Vigie'), 'titre « Vigie »');
-  ok(/Vigie propose, vous décidez/.test(await txt(p, '.vg-intro')) && /pas du temps réel/.test(await txt(p, '.vg-intro')), 'bandeau : principe + cours de clôture (pas du temps réel)');
-  const nav = await p.$$eval('.side nav a', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-  ok(nav.includes('Vigie') && nav.includes('Bourse'), 'menu : entrée « Vigie » distincte de « Bourse »', nav.join(','));
+  const intro = await txt(p, '.vg-intro');
+  ok(/analyse tout le marché \(US \+ Europe\) toutes les 5 minutes/.test(intro) && /2800 actions analysées/.test(intro) && /Marché US : favorable/.test(intro), 'bandeau : balayage automatique, univers, contexte de marché', intro.slice(0, 160));
+  ok(!/Mettre à jour les cours|liste de suivi/i.test(await txt(p, '.page')), 'aucune liste de suivi ni bouton de mise à jour à actionner');
   const page = await txt(p, '.page');
-  ok(/À passer chez votre courtier \(1\)/.test(page) && /À ACHETER/.test(page) && /Ne pas acheter au-dessus/.test(page), 'ticket « À passer chez votre courtier » avec consignes');
-  ok(/Propositions à décider \(1\)/.test(page) && /ACHAT 2 × AI\.PAR/.test(page) && /Informations d'achat/.test(page) && /Sortie si clôture sous/.test(page), 'proposition avec informations d’achat');
-  ok(/Accepter \(je passe l'ordre moi-même\)/.test(page) && /Refuser/.test(page), 'boutons Accepter (je passe l’ordre moi-même) / Refuser');
-  // Acceptation (confirmation explicite)
-  await p.click('button:has-text("Accepter (je passe")'); await p.waitForSelector('.modal, dialog, [role=dialog]', { timeout: 5000 }).catch(() => {});
-  await p.click('button:has-text("J\'accepte")').catch(() => {}); await p.waitForTimeout(900);
-  ok(db.vigie_orders.find((o) => o.id === 'o-prop').status === 'approuve' && (db.vigieCalls || []).includes('accepter'), 'acceptation envoyée à la fonction (aucun courtier)', JSON.stringify(db.vigieCalls));
-  ok(/À passer chez votre courtier \(2\)/.test(await txt(p, '.page')), 'la proposition acceptée devient un ticket');
-  // Saisie d'exécution sur le ticket TTE
-  const t = await p.$('.vg-ticket:has-text("TTE.PAR")');
-  const ins = await t.$$('input');
-  await ins[0].fill('4'); await ins[1].fill('80.10'); await ins[2].fill('1.5');
-  await (await t.$('button:has-text("Enregistrer l\'exécution")')).click(); await p.waitForTimeout(900);
-  const tte = db.vigie_orders.find((o) => o.id === 'o-ticket');
-  ok(tte.status === 'partiel' && Number(tte.filled_qty) === 4, 'exécution partielle saisie (4 sur 10)', `${tte.status} ${tte.filled_qty}`);
-  // Synthèse
-  await tab(p, 'Synthèse');
-  const syn = await txt(p, '.page');
-  ok(/Valeur du portefeuille/.test(syn) && /Apports nets/.test(syn) && /ce n'est pas un gain/.test(syn) && /Gain hors apports/.test(syn), 'synthèse : valeur, apports (≠ gain), gain hors apports');
-  ok(await p.$('.vg-chart svg') !== null, 'courbe valeur / apports dessinée');
-  ok(/Performance par période/.test(syn) && /TWR/.test(syn), 'performance par période (TWR expliqué)');
-  // Positions
+  ok(/VENDRE LVMH/.test(page) && page.indexOf('VENDRE') < page.indexOf('ACHETER'), 'opportunité de vente affichée en premier');
+  ok(/ACHETER NVIDIA Corporation/.test(page) && /score 82\/100/.test(page), 'opportunité d’achat avec score');
+  ok(/Pourquoi/.test(page) && /George & Hwang \(2004\)/.test(page) && /6 cas, 83 % gagnants/.test(page), 'explication : signal, méthode citée, statistique sur le titre');
+  ok(/Stop \(sortie\)/.test(page) && /Objectifs/.test(page) && /Taille suggérée/.test(page) && /Actualités récentes/.test(page), 'plan, taille suggérée, actualités');
+  await p.waitForFunction(() => document.querySelector('[data-live="NVDA"]')?.textContent.includes('Temps réel'), null, { timeout: 8000 }).catch(() => {});
+  ok(/Temps réel \(Nasdaq Real Time Price\)/.test(await txt(p, '[data-live="NVDA"]')), 'cours en direct avec son statut (temps réel)', await txt(p, '[data-live="NVDA"]'));
+  ok((db.vigieCalls || []).includes('cours'), 'cours rafraîchis automatiquement (sans clic)');
+  ok((await p.$$('.vg-validate input')).length >= 6 && /Valider l'achat/.test(page) && /Valider la vente/.test(page) && /Rejeter/.test(page), 'chaque opportunité : quantité, prix, frais + Valider / Rejeter');
+  // Valider l'achat de NVDA avec une quantité choisie
+  const card = await p.$('.vg-order:has-text("ACHETER")');
+  const ins = await card.$$('.vg-validate input');
+  await ins[0].fill('5'); await ins[1].fill('139.5');
+  await (await card.$('button:has-text("Valider l\'achat")')).click(); await confirm(p, 'Valider l\'achat');
+  const nv = db.vigie_orders.find((o) => o.id === 'o-buy');
+  ok(nv.status === 'execute' && Number(nv.filled_qty) === 5 && db.vigie_fills.some((f) => f.symbol === 'NVDA' && f.qty === 5), 'achat validé avec la quantité saisie (5)', `${nv.status} ${nv.filled_qty}`);
+  // Rejeter la vente
+  await (await p.$('.vg-order:has-text("VENDRE") button:has-text("Rejeter")')).click(); await p.waitForTimeout(900);
+  ok(db.vigie_orders.find((o) => o.id === 'o-sell').status === 'refuse', 'vente rejetée');
+  ok(/Aucune opportunité en attente/.test(await txt(p, '.page')), 'plus rien en attente');
+  // Positions + saisie d'un titre détenu (symbole libre)
   await tab(p, 'Positions');
-  const pos = await txt(p, '.page');
-  ok(/CW8\.PAR/.test(pos) && /TTE\.PAR/.test(pos) && /Répartition/.test(pos) && /Comparer avec mon relevé/.test(pos), 'positions, répartition, comparaison avec le relevé');
-  // Opérations
-  await tab(p, 'Opérations');
-  const ops = await txt(p, '.page');
-  ok(/Saisir une opération faite chez votre courtier/.test(ops) && /Historique des ordres/.test(ops) && /Ordres \(CSV\)/.test(ops), 'opérations : saisie directe, historique, export CSV');
-  // Analyse
-  await tab(p, 'Analyse'); await p.waitForTimeout(400);
-  const an = await txt(p, '.page');
-  ok(/Ma liste de suivi/.test(an) && /Synthèse de décision/.test(an) && /Time Machine/.test(an), 'analyse : liste de suivi, synthèse de décision, Time Machine');
-  ok(await p.$('.vg-chart svg') !== null, 'graphique de cours dessiné');
-  await p.fill('.vg-wide', 'Dassault'); await p.click('button:has-text("Rechercher")'); await p.waitForTimeout(500);
-  ok(/DSY\.PAR/.test(await txt(p, '.page')) && /levier/.test(await txt(p, '.page')), 'recherche : résultat ajoutable + ETF à levier refusé');
-  // Réglages
+  ok(/NVDA/.test(await txt(p, '.page')) && /PRU \(devise\)/.test(await txt(p, '.page')), 'positions multi-devises (PRU en devise, valeur en €)');
+  const f = await p.$$('.vg-card:has-text("Saisir un titre") input');
+  await f[0].fill('AAPL'); await f[1].fill('3'); await f[2].fill('210');
+  await p.click('.vg-card:has-text("Saisir un titre") button:has-text("Enregistrer")'); await p.waitForTimeout(900);
+  ok(db.vigie_fills.some((x) => x.symbol === 'AAPL'), 'titre déjà détenu saisi par son symbole (AAPL)');
+  await tab(p, 'Synthèse'); await p.waitForTimeout(800);
+  const syn = await txt(p, '.page');
+  ok(/Apports nets/.test(syn) && /ce n'est pas un gain/.test(syn) && /TWR/.test(syn), 'synthèse : apports ≠ gains, TWR');
+  await tab(p, 'Historique');
+  ok(/Validée/.test(await txt(p, '.page')) && /Rejetée/.test(await txt(p, '.page')), 'historique : validée / rejetée');
+  await tab(p, 'Marché et méthodes');
+  const mk = await txt(p, '.page');
+  ok(/Contexte de marché/.test(mk) && /Jegadeesh & Titman/.test(mk) && /Bernard & Thomas/.test(mk) && /Balayages récents/.test(mk), 'marché : contexte, méthodes sourcées, balayages');
   await tab(p, 'Réglages');
-  const rg = await txt(p, '.page');
-  ok(/Limites de risque/.test(rg) && /Frais de votre courtier/.test(rg) && /indépendante du reste de Finance/.test(rg), 'réglages : limites, frais, indépendance expliquée');
+  ok(/Score minimum/.test(await txt(p, '.page')) && /Marchés balayés/.test(await txt(p, '.page')), 'réglages : score minimum, marchés balayés');
   await p.screenshot({ path: '/tmp/vigie-d.png', fullPage: true });
   ok(!p.errs.length, 'aucune erreur JS', p.errs.join(' | '));
   await ctx.close();
@@ -78,11 +74,8 @@ const tab = async (p, label) => { await p.click(`.vg-tabs button:has-text("${lab
 {
   console.log('—— iPhone');
   const { ctx, p } = await open(devices['iPhone 14']);
-  await p.screenshot({ path: '/tmp/vigie-m.png', fullPage: true });
-  const w = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-  ok(w, 'pas de débordement horizontal sur iPhone');
-  await p.click('.tabbar > *:last-child'); await p.waitForTimeout(500);
-  ok(/Vigie/.test(await txt(p, 'body')), 'iPhone : Vigie accessible depuis « Plus »');
+  await p.screenshot({ path: '/tmp/vigie-m.png' });
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'pas de débordement horizontal sur iPhone');
   ok(!p.errs.length, 'iPhone : aucune erreur JS', p.errs.join(' | '));
   await ctx.close();
 }

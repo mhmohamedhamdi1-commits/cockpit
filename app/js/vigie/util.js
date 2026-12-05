@@ -66,3 +66,4 @@ export function percentile(sorted, p) {
   const i = (sorted.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
 }
+export const median = (a) => percentile([...a].sort((x, y) => x - y), 0.5);

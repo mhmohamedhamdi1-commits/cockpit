@@ -1,69 +1,64 @@
-// Données FICTIVES de la brique Vigie pour les tests d'interface (fausse API) + fausse Edge Function « vigie ».
+// Données FICTIVES de la brique Vigie (marché en direct) pour les tests d'interface + fausse Edge Function « vigie ».
 const U = '00000000-0000-4000-8000-0000000000aa';
 const iso = (t) => new Date(t).toISOString();
-
-function businessDays(n, endDay) {
-  const out = []; let t = Date.parse(endDay + 'T12:00:00Z');
-  while (out.length < n) { const d = new Date(t); if (d.getUTCDay() % 6) out.unshift(d.toISOString().slice(0, 10)); t -= 86400000; }
-  return out;
-}
-function lastClose() { let t = Date.now() - 86400000; for (;;) { const d = new Date(t); if (d.getUTCDay() % 6) return d.toISOString().slice(0, 10); t -= 86400000; } }
+function days(n) { const out = []; let t = Date.now() - 86400000; while (out.length < n) { const d = new Date(t); if (d.getUTCDay() % 6) out.unshift(d.toISOString().slice(0, 10)); t -= 86400000; } return out; }
+const quote = (symbol, name, price, currency = 'USD', extra = {}) => ({ symbol, name, exchange: currency === 'USD' ? 'NasdaqGS' : 'Paris', region: currency === 'USD' ? 'us' : 'fr', currency, price, changePct: 1.2, marketState: 'REGULAR', realtime: currency === 'USD', source: currency === 'USD' ? 'Nasdaq Real Time Price' : 'Delayed Quote', delayMin: 15, time: Date.now(), label: currency === 'USD' ? 'Temps réel (Nasdaq Real Time Price)' : 'Différé de 15 min', ...extra });
 
 export function vigieMockRows() {
-  const day = lastClose();
-  const days = businessDays(110, day);
-  const inst = [
-    { symbol: 'CW8.PAR', name: 'Amundi MSCI World UCITS ETF', type: 'etf', currency: 'EUR', exchange: 'Euronext Paris', isin: null, last_fetch_at: iso(Date.now()), last_error: null },
-    { symbol: 'TTE.PAR', name: 'TotalEnergies', type: 'action', currency: 'EUR', exchange: 'Euronext Paris', isin: null, last_fetch_at: iso(Date.now()), last_error: null },
-    { symbol: 'AI.PAR', name: 'Air Liquide', type: 'action', currency: 'EUR', exchange: 'Euronext Paris', isin: null, last_fetch_at: iso(Date.now()), last_error: null },
-  ];
-  const bars = [];
-  inst.forEach((i, k) => days.forEach((d, j) => { const c = [700, 80, 190][k] * (1 + j * 0.0012) + Math.sin(j / 4 + k) * [6, 1, 2][k]; bars.push({ symbol: i.symbol, day: d, o: c * 0.998, h: c * 1.01, l: c * 0.99, c: Math.round(c * 100) / 100, v: [9000, 3e6, 8e5][k] }); }));
-  const close = (s) => bars.filter((b) => b.symbol === s).at(-1).c;
+  const d = days(300);
+  const pack = (base) => { const c = d.map((_, i) => base * (1 + i * 0.002) + Math.sin(i / 5) * base * 0.02); return { d, o: c, h: c.map((x) => x * 1.01), l: c.map((x) => x * 0.99), c, v: c.map(() => 1e6) }; };
+  const nvda = quote('NVDA', 'NVIDIA Corporation', 140), mc = quote('MC.PA', 'LVMH', 600, 'EUR'), aapl = quote('AAPL', 'Apple Inc.', 230);
   const t0 = Date.now() - 20 * 86400000;
-  const oProp = { id: 'o-prop', user_id: U, status: 'propose', version: 1, origin: 'proposition', symbol: 'AI.PAR', expires_at: iso(Date.now() + 86400000), filled_qty: 0, avg_fill_price: null, fees: 0, status_reason: null, created_at: iso(Date.now() - 3600e3), updated_at: iso(Date.now() - 3600e3),
-    reasons: { synthese: 'Proposition d\'ACHAT — Air Liquide. Pour : Contexte : tendance haussière.', pour: ['Contexte : tendance haussière'], contre: ['RSI14 élevé (68)'], risques: ['Scénario d\'invalidation : clôture sous 180'], changerait: ['Clôture sous 180 avant l\'exécution'] },
-    analysis: { achatInfo: { zone: { bas: close('AI.PAR') * 0.99, haut: close('AI.PAR') * 1.003 }, prixLimite: close('AI.PAR') * 1.003, invalidation: 180, objectif: 205, horizonSeances: 20, risqueEnDevise: 30, rachat: false } } };
-  const oTicket = { ...oProp, id: 'o-ticket', status: 'approuve', symbol: 'TTE.PAR', origin: 'demande', status_reason: 'Acceptée : à passer vous-même chez votre courtier, puis à saisir ici', analysis: { achatInfo: { zone: { bas: 78, haut: close('TTE.PAR') * 1.002 }, prixLimite: close('TTE.PAR') * 1.002, invalidation: 75, objectif: 90, horizonSeances: 20, risqueEnDevise: 25 } } };
-  const oDone = { ...oProp, id: 'o-done', status: 'execute', symbol: 'CW8.PAR', origin: 'saisie', filled_qty: 3, avg_fill_price: 690, fees: 2, status_reason: 'Exécution saisie par vous', created_at: iso(t0), reasons: { synthese: 'Opération saisie directement (sans proposition)' }, analysis: null };
-  const pay = (o, side, qty, lim) => ({ order_id: o.id, user_id: U, version: 1, hash: 'h-' + o.id, created_at: o.created_at, payload: { symbol: o.symbol, isin: null, name: inst.find((i) => i.symbol === o.symbol).name, side, qty, type: 'limite', limitPrice: Math.round(lim * 100) / 100, tif: 'jour', refPrice: close(o.symbol), refQuoteTs: Date.now(), refQuoteLabel: `Clôture du ${day.split('-').reverse().join('/')} (Alpha Vantage)` } });
+  const sig = [{ id: 'cassure52', nom: 'Cassure du plus haut de 52 semaines', force: 0.8, poids: 26, explication: 'Le cours franchit le plus haut des 12 derniers mois avec un volume 2× la moyenne.', reference: 'George & Hwang (2004)', horizon: 40, historique: { n: 6, horizon: 40, medianPct: 9.4, winPct: 83 } },
+    { id: 'tendance', nom: 'Tendance de fond haussière', force: 0.9, poids: 22, explication: 'Cours au-dessus des moyennes 50, 150 et 200 jours alignées.', reference: 'Moskowitz, Ooi & Pedersen (2012)', horizon: 40, historique: { n: 0 } }];
+  const buy = { id: 'o-buy', user_id: U, status: 'propose', version: 1, origin: 'proposition', symbol: 'NVDA', expires_at: iso(Date.now() + 86400000), filled_qty: 0, avg_fill_price: null, fees: 0, status_reason: null, created_at: iso(Date.now() - 600e3), updated_at: iso(Date.now() - 600e3),
+    reasons: { synthese: 'Achat proposé — NVIDIA Corporation (NVDA, NasdaqGS). Score 82/100, confiance élevée.', pour: ['Marché favorable : S&P 500 au-dessus de sa MM200'], contre: ['Valorisation élevée (PER 55)'], risques: ['Prochains résultats le 19/02'], changerait: ['Clôture sous 131 $ (stop)'] },
+    analysis: { score: 82, confiance: 'élevée', kind: 'achat', signaux: sig, niveaux: { entree: 140, limite: 140.42, stop: 131, objectif1: 158, objectif2: 167, stopPct: -6.4 }, taille: { qty: 7, amount: 905, risk: 58 }, horizon: 40, faits: { analystes: { note: 1.7, libelle: 'Achat' }, perCourant: 55, perEstime: 38, var52Pct: 60, capitalisation: 3.4e12 }, actualites: [{ titre: 'Nvidia annonce une nouvelle puce', source: 'Reuters', url: 'https://example.com', publieLe: Date.now() - 3600e3 }], fx: 0.92 } };
+  const sell = { ...buy, id: 'o-sell', symbol: 'MC.PA', reasons: { synthese: 'Vente proposée — LVMH (MC.PA) : 5 titre(s) sur 5. Stop suiveur « chandelier » touché.', pour: ['Stop suiveur touché'], contre: ['Un rebond reste possible'], risques: [], changerait: ['Retour au-dessus de 610 €'] },
+    analysis: { score: 90, kind: 'vendre', niveaux: { cours: 600, stopSuiveur: 610, stopInitial: 560, prixRevient: 620, gainPct: -3.2 }, fx: 1 } };
+  const done = { ...buy, id: 'o-done', status: 'execute', symbol: 'MC.PA', origin: 'saisie', filled_qty: 5, avg_fill_price: 620, fees: 3, status_reason: 'Saisie directe', created_at: iso(t0), updated_at: iso(t0), reasons: { synthese: 'Saisie' }, analysis: { kind: 'achat' } };
+  const ver = (o, side, qty, cur, px) => ({ order_id: o.id, user_id: U, version: 1, hash: 'h-' + o.id, created_at: o.created_at, payload: { symbol: o.symbol, name: o.symbol === 'NVDA' ? 'NVIDIA Corporation' : 'LVMH', exchange: cur === 'USD' ? 'NasdaqGS' : 'Paris', currency: cur, side, qty, type: 'limite', limitPrice: px, refPrice: px, refQuoteTs: Date.now(), refQuoteLabel: 'Temps réel', fx: cur === 'USD' ? 0.92 : 1 } });
   return {
-    vigie_instruments: inst, vigie_bars: bars,
-    vigie_watchlist: inst.map((i, k) => ({ user_id: U, symbol: i.symbol, benchmark: k === 0, added_at: iso(t0) })),
-    vigie_settings: [{ user_id: U, limits: {}, fees: { fixed: 1, pct: 0.05, min: 1 }, paused: false }],
-    vigie_cash: [{ id: 'c1', user_id: U, type: 'depot', amount: 5000, day: days[days.length - 25], note: null, created_at: iso(t0 - 86400000) }],
-    vigie_fills: [{ id: 'f1', user_id: U, order_id: 'o-done', symbol: 'CW8.PAR', side: 'achat', qty: 3, price: 690, fees: 2, day: days[days.length - 20], created_at: iso(t0) }],
-    vigie_orders: [oProp, oTicket, oDone],
-    vigie_order_versions: [pay(oProp, 'achat', 2, close('AI.PAR') * 1.003), pay(oTicket, 'achat', 10, close('TTE.PAR') * 1.002), pay(oDone, 'achat', 3, 690)],
-    vigie_approvals: [], vigie_audit: [{ id: 1, user_id: U, at: iso(Date.now() - 3600e3), actor: 'système:surveillance', action: 'proposition', order_id: 'o-prop', details: null }],
+    vigie_settings: [{ user_id: U, limits: { prefs: { minScore: 65, capitalRef: 10000, maxOpen: 12, regions: ['us', 'fr'] } }, fees: { fixed: 1, pct: 0.05, min: 1 }, paused: false }],
+    vigie_cash: [{ id: 'c1', user_id: U, type: 'depot', amount: 10000, day: d[d.length - 30], note: null, created_at: iso(t0 - 86400000) }],
+    vigie_fills: [{ id: 'f1', user_id: U, order_id: 'o-done', symbol: 'MC.PA', side: 'achat', qty: 5, price: 620, fees: 3, day: d[d.length - 20], created_at: iso(t0), currency: 'EUR', fx: 1 }],
+    vigie_orders: [buy, sell, done],
+    vigie_order_versions: [ver(buy, 'achat', 7, 'USD', 140.42), ver(sell, 'vente', 5, 'EUR', 598.2), ver(done, 'achat', 5, 'EUR', 620)],
+    vigie_approvals: [], vigie_audit: [{ id: 1, user_id: U, at: iso(Date.now() - 600e3), actor: 'système:analyse', action: 'opportunite_achat', order_id: 'o-buy', details: { score: 82 } }],
+    vigie_instruments: [{ symbol: 'MC.PA', name: 'LVMH', currency: 'EUR', exchange: 'Paris', region: 'fr', quote: mc, quote_at: iso(Date.now()) }],
+    vigie_opportunities: [{ symbol: 'NVDA', score: 82, region: 'us', analysis: { signaux: sig }, quote: nvda, updated_at: iso(Date.now()) }, { symbol: 'AAPL', score: 71, region: 'us', analysis: { signaux: sig.slice(1) }, quote: aapl, updated_at: iso(Date.now()) }],
+    vigie_scans: [{ id: 1, at: iso(Date.now() - 120e3), forced: false, universe: 2800, candidates: 45, opportunities: 8, proposals: 1, exits: 1, duration_ms: 14200, errors: [], regime: { us: { state: 'favorable', reasons: ['S&P 500 au-dessus de sa MM200', 'VIX à 14 (calme)'], exposure: 1 }, eu: { state: 'neutre', reasons: ['Euro Stoxx 50 sous sa MM200'], exposure: 0.7 } } }],
+    vigie_series: [{ symbol: 'NVDA', bars: pack(90), fetched_on: d.at(-1) }, { symbol: 'MC.PA', bars: pack(560), fetched_on: d.at(-1) }],
+    __quotes: { NVDA: nvda, 'MC.PA': mc, AAPL: aapl, '^GSPC': quote('^GSPC', 'S&P 500', 6800), '^NDX': quote('^NDX', 'Nasdaq 100', 25000), '^STOXX50E': quote('^STOXX50E', 'Euro Stoxx 50', 5600, 'EUR'), '^VIX': quote('^VIX', 'VIX', 14) },
   };
 }
 
-/** Fausse Edge Function : reproduit les effets visibles des principales actions (aucune règle complète). */
+/** Fausse Edge Function : effets visibles des actions principales (aucune règle complète). */
 export function vigieFunction(b, db) {
+  db.vigieCalls = [...(db.vigieCalls || []), b.action];
   const o = (id) => db.vigie_orders.find((x) => x.id === id);
   const ver = (id) => db.vigie_order_versions.find((v) => v.order_id === id);
-  db.vigieCalls = [...(db.vigieCalls || []), b.action];
   switch (b.action) {
-    case 'etat': return { ok: true, usage: { utilisees: 3, budget: 25 }, aMettreAJour: [], cleConfiguree: true };
-    case 'rafraichir': return { misAJour: [], erreurs: [], arret: null, propositions: 0, budget: { utilisees: 3, budget: 25 } };
-    case 'analyser': return { propositions: 0 };
-    case 'accepter': {
+    case 'etat': return { ok: true, dernierBalayage: db.vigie_scans[0] };
+    case 'cours': return { cours: (b.symbols || []).map((s) => db.__quotes[s]).filter(Boolean).map((q) => ({ ...q, price: q.price * 1.001 })), fx: { EUR: 1, USD: 0.92 }, at: iso(Date.now()) };
+    case 'analyser': return { universe: 2800, opportunities: 8, proposals: 0, exits: 0 };
+    case 'valider': {
       const x = o(b.id); if (!x || x.status !== 'propose') return { __status: 409, error: 'Proposition déjà traitée', code: 'RACE' };
-      if (b.versionHash !== ver(b.id).hash) return { __status: 409, error: 'La proposition a changé', code: 'VERSION' };
-      Object.assign(x, { status: 'approuve', status_reason: 'Acceptée : à passer vous-même chez votre courtier, puis à saisir ici' }); return { id: x.id, status: 'approuve' };
+      const p = ver(b.id).payload;
+      db.vigie_fills.push({ id: 'f' + (db.vigie_fills.length + 1), user_id: U, order_id: x.id, symbol: p.symbol, side: p.side, qty: b.qty, price: b.price, fees: b.fees, day: b.day, created_at: iso(Date.now()), currency: p.currency, fx: p.fx });
+      Object.assign(x, { status: 'execute', filled_qty: b.qty, avg_fill_price: b.price, fees: b.fees, status_reason: p.side === 'achat' ? 'Achat validé par vous' : 'Vente validée par vous', updated_at: iso(Date.now()) });
+      return { id: x.id, status: 'execute', warnings: [] };
     }
-    case 'refuser': { const x = o(b.id); x.status = 'refuse'; return { id: x.id, status: 'refuse' }; }
-    case 'execution': {
-      const x = o(b.id); const p = ver(b.id).payload;
-      db.vigie_fills.push({ id: 'f' + db.vigie_fills.length + 1, user_id: U, order_id: x.id, symbol: p.symbol, side: p.side, qty: b.qty, price: b.price, fees: b.fees, day: b.day, created_at: iso(Date.now()) });
-      x.filled_qty = Number(x.filled_qty) + b.qty; x.avg_fill_price = b.price; x.fees = Number(x.fees) + b.fees; x.status = x.filled_qty >= p.qty ? 'execute' : 'partiel';
-      return { id: x.id, status: x.status, warnings: [] };
+    case 'rejeter': { const x = o(b.id); x.status = 'refuse'; x.updated_at = iso(Date.now()); return { id: x.id, status: 'refuse' }; }
+    case 'saisie': {
+      if (b.symbol !== 'AAPL') return { __status: 400, error: `Symbole « ${b.symbol} » introuvable`, code: 'SYMBOL' };
+      const id = 'o-s' + db.vigie_orders.length;
+      db.vigie_orders.push({ id, user_id: U, status: 'execute', version: 1, origin: 'saisie', symbol: 'AAPL', filled_qty: b.qty, avg_fill_price: b.price, fees: b.fees, status_reason: 'Saisie directe', created_at: iso(Date.now()), updated_at: iso(Date.now()), reasons: {}, analysis: { kind: b.side }, expires_at: iso(Date.now()) });
+      db.vigie_order_versions.push({ order_id: id, user_id: U, version: 1, hash: 'h', payload: { symbol: 'AAPL', name: 'Apple Inc.', currency: 'USD', side: b.side, qty: b.qty, fx: 0.92 } });
+      db.vigie_fills.push({ id: 'f' + (db.vigie_fills.length + 1), user_id: U, order_id: id, symbol: 'AAPL', side: b.side, qty: b.qty, price: b.price, fees: b.fees, day: b.day, created_at: iso(Date.now()), currency: 'USD', fx: 0.92 });
+      return { id, status: 'execute', name: 'Apple Inc.', currency: 'USD' };
     }
-    case 'non_execute': { const x = o(b.id); x.status = 'annule'; return { id: x.id, status: 'annule' }; }
     case 'versement': db.vigie_cash.push({ id: 'c' + (db.vigie_cash.length + 1), user_id: U, type: b.type, amount: b.amount, day: b.day, note: null, created_at: iso(Date.now()) }); return { ok: true };
-    case 'releve': return { ecarts: Number(b.cash) === 5000 ? [] : [{ type: 'liquidités', app: 0, releve: Number(b.cash), ecart: 1 }], at: iso(Date.now()) };
-    case 'recherche': return { resultats: [{ symbol: 'DSY.PAR', name: 'Dassault Systèmes', type: 'action', exchange: 'Paris', currency: 'EUR', horsPerimetre: null }, { symbol: 'LWLD.PAR', name: 'Amundi MSCI World (2x) Leveraged', type: 'etf', exchange: 'Paris', currency: 'EUR', horsPerimetre: 'Produit à levier ou inversé : hors périmètre' }] };
     default: return { ok: true };
   }
 }

@@ -131,19 +131,4 @@ begin
 end $$;
 grant usage on sequence public.vigie_audit_id_seq to service_role;
 
--- ---------- Tâche planifiée : après la clôture de Paris (lun-ven 17:25 UTC = 18:25 en hiver, 19:25 en été) ----------
--- Met à jour les cours, expire les propositions, crée les propositions du jour. N'émet JAMAIS d'ordre.
-do $$
-begin
-  if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.unschedule(jobid) from cron.job where jobname = 'vigie-cloture';
-    perform cron.schedule('vigie-cloture', '25 17 * * 1-5', $cron$
-      select net.http_post(
-        url := '__VIGIE_URL__',
-        headers := jsonb_build_object('Content-Type', 'application/json',
-          'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cockpit_cron_secret' limit 1)),
-        body := '{"action":"cron"}'::jsonb,
-        timeout_milliseconds := 120000);
-    $cron$);
-  end if;
-end $$;
+-- Tâche planifiée : voir 0015_vigie_live.sql (balayage du marché toutes les 5 minutes).
