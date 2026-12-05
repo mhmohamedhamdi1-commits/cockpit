@@ -12,6 +12,13 @@ Il n'y a ni liste de suivi à constituer, ni bouton à actionner, ni courtier, n
 
 **Indépendance.** Tables `vigie_*` séparées. Aucune lecture ni écriture des données de Finance. Seule l'Edge Function `vigie` écrit en base (le client ne fait que lire, en aal2).
 
+## Quotas, confiance, lisibilité (05/12/2026, à la demande de l'utilisateur)
+- **Au moins 20 propositions d'achat** maintenues ouvertes : 15 actions américaines et 5 du reste du monde. Ces quotas sont réglables. À chaque balayage, Vigie complète avec les meilleures opportunités, classées par confiance, sans seuil imposé.
+- **Reste du monde** : Europe (FR, DE, NL, GB, CH, IT, ES), Canada, Japon, Australie, Hong Kong. Pour chaque place, on retient les 250 plus grandes capitalisations, avec des seuils convertis en devise locale (les capitalisations londoniennes sont en pence). La région d'un titre se déduit du suffixe de son symbole.
+- **Indice de confiance /100** sur chaque proposition (Élevée ≥ 75, Bonne ≥ 60, Moyenne ≥ 45, Faible), avec ses facteurs : nombre de signaux concordants, réussite passée du signal sur le titre, contexte de marché, résultats imminents, entrée tardive, avis des analystes. Ce n'est pas une probabilité de gain.
+- **Cartes courtes** : une phrase de résumé (au plus 3 signaux), le plan sur une ligne, le risque principal, puis Valider (quantité et prix) ou Rejeter. Les méthodes, statistiques, avis pour et contre, actualités et le graphique sont repliés dans « Détails ».
+- Analyse en deux passes, pour tenir dans la limite de calcul des fonctions (2 s de CPU) : score rapide sur environ 80 candidats, puis statistique historique pour les meilleurs (quotas + marge).
+
 ## Données (sans clé ni compte)
 - Source : Yahoo Finance, API publique non officielle, vérifiée le 05/12/2026 depuis le serveur.
 - **Screener** : univers filtré (capitalisation > 2 Md, volume moyen > 300 000, cours > 5). Environ 1 700 actions US et 1 000 européennes ; 89 champs par titre : moyennes 50 et 200 jours, plus haut 52 semaines, résultats, consensus des analystes, PER…
