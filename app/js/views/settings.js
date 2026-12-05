@@ -1,5 +1,5 @@
 import { h, icon, eur, clear, pct, CURRENCIES } from '../util.js';
-import { notifVisible, isPerso } from '../edition.js';
+import { notifVisible, isPerso, isImmo } from '../edition.js';
 import { S, ops, upsert, del, setParam, action, savePrefs, flush, emit, isSimple } from '../state.js';
 import { modal, field, select, confirmBox, segmented, toast, empty } from '../ui.js';
 import { appearanceBlock } from '../theme.js';
@@ -74,6 +74,14 @@ function goalsCard() {
       field('Graphique de l’accueil', segmented([{ value: 'bar', label: 'Barres' }, { value: 'line', label: 'Courbes' }], S.chartType === 'line' ? 'line' : 'bar', (v) => { S.chartType = v; savePrefs(); emit(); }))));
 }
 
+// Finance Immo : coordonnées imprimées sur les avis d'échéance, quittances, factures et relances
+function bailleurCard() {
+  return h('div', { class: 'card' }, h('header', null, h('h2', null, 'Bailleur (documents)'), h('span', { class: 'sub' }, 'apparaît sur les avis d’échéance, quittances, factures et relances')),
+    h('div', { class: 'grid3' }, paramInput('Nom du bailleur', 'bailleur_nom', { type: 'text' }), paramInput('Téléphone', 'bailleur_tel', { type: 'text' }), paramInput('E-mail', 'bailleur_email', { type: 'email' })),
+    h('div', { class: 'grid3' }, paramInput('Adresse', 'bailleur_adresse', { type: 'text' }), paramInput('Ville (« Fait à … »)', 'bailleur_ville', { type: 'text' }), paramInput('Signature (texte)', 'bailleur_signature', { type: 'text', hint: 'ex. M. Hamdi' })),
+    paramInput('Jour limite de paiement par défaut', 'notif_loyer_jour', { step: 1, hint: 'Au-delà de ce jour du mois, une échéance non payée passe « en retard » (modifiable par location)' }));
+}
+
 export function render() {
   const general = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Général')),
     h('div', { class: 'grid3' }, paramInput('Prénom', 'nom', { type: 'text' }), paramInput('Taux de change : 1 MAD = … €', 'taux_mad_eur', { step: 0.0001, hint: 'Sert aux nouvelles opérations en MAD' }), paramInput('Part par défaut (opérations sans projet) (%)', 'part_immo', { pctMode: true, step: 1, hint: 'La part se règle par projet dans Immobilier' })),
@@ -103,9 +111,9 @@ export function render() {
   const appearance = h('div', { class: 'card' }, h('header', null, h('h2', null, 'Apparence'), h('span', { class: 'sub' }, 'mode et thème de couleur, propres à cet appareil')), appearanceBlock());
   if (isSimple()) {
     const adv = (el) => { if (el) el.classList.add('adv'); return el; };
-    return [isPerso ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), adv(general), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
+    return [isPerso ? goalsCard() : null, isImmo ? bailleurCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), installCard(), adv(dataCard()), adv(general), adv(h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme)))];
   }
-  return [isPerso ? goalsCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), general, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
+  return [isPerso ? goalsCard() : null, isImmo ? bailleurCard() : null, h('div', { class: 'row2e' }, accountCard(), notifCard()), appearance, securityCard(), dataCard(), installCard(), general, h('div', { class: 'row2e' }, catCard, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, lotCard, theme))];
 }
 
 // ---------- Compte et sécurité ----------

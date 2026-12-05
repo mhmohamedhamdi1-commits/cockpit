@@ -110,6 +110,14 @@ try {
     assert.ok(/Revenu locatif/.test(t) && /Trésorerie du projet/.test(t), 'reporting immobilier');
     assert.deepEqual(I.p.errors, []);
   });
+  await step('Finance Immo : gestion locative (barre latérale, écrans, table documents)', async () => {
+    const nav = await I.p.$$eval('.side nav > a', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
+    assert.deepEqual(nav, ['Bureau', 'Biens', 'Locations', 'Locataires', 'Finances', 'Documents', 'Outils', 'Paramètres']);
+    for (const r of ['biens', 'locations', 'locataires', 'finances', 'documents', 'outils']) { await I.p.goto(URLS.immo + '/#/' + r); await I.p.waitForSelector('.page .card'); await I.p.waitForTimeout(300); }
+    const { error } = await client.from('documents').select('id').limit(1);
+    assert.ok(!error, 'table documents accessible : ' + (error && error.message));
+    assert.deepEqual(I.p.errors, []);
+  });
   await step('Finance Immo : une saisie immobilière est enregistrée en dirhams', async () => {
     await I.p.goto(URLS.immo + '/#/ops'); await I.p.waitForSelector('.page .card');
     await I.p.click('.side .btn.primary'); await I.p.waitForSelector('.modal input.amount');

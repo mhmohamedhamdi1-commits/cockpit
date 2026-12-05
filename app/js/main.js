@@ -21,7 +21,13 @@ import * as vigie from './views/vigie.js';
 import * as imports from './views/imports.js';
 import * as reportView from './views/report.js';
 import * as home from './views/home.js';
-import * as immoHome from './views/immo-home.js';
+import * as immoBureau from './views/immo-bureau.js';
+import * as immoBiens from './views/immo-biens.js';
+import * as immoLocations from './views/immo-locations.js';
+import * as immoLocataires from './views/immo-locataires.js';
+import * as immoFinances from './views/immo-finances.js';
+import * as immoDocuments from './views/immo-documents.js';
+import * as immoOutils from './views/immo-outils.js';
 import { periodChoices } from './home-calc.js';
 import { ED, hasRoute, isPerso, isImmo, alertVisible } from './edition.js';
 
@@ -31,7 +37,13 @@ const ALL_ROUTES = {
   report: { label: 'Reporting', ic: 'sheet', v: reportView },
   ops: { label: 'Opérations', ic: 'list', v: opsView },
   imports: { label: isPerso ? 'Importer un relevé' : 'À valider', ic: 'inbox', v: imports },
-  immo: { label: 'Immobilier', ic: 'building', v: isImmo ? immoHome : immo },
+  immo: { label: 'Immobilier', ic: 'building', v: isImmo ? immoBureau : immo },
+  biens: { label: 'Biens', ic: 'building', v: immoBiens },
+  locations: { label: 'Locations', ic: 'key', v: immoLocations },
+  locataires: { label: 'Locataires', ic: 'user', v: immoLocataires },
+  finances: { label: 'Finances', ic: 'wallet', v: immoFinances },
+  documents: { label: 'Documents', ic: 'file', v: immoDocuments },
+  outils: { label: 'Outils', ic: 'sliders', v: immoOutils },
   loyers: { label: 'Loyers', ic: 'key', v: immo },   // Finance Immo : l'écran de gestion complet (grille des loyers, locataires, associés, capital, lots)
   wealth: { label: 'Patrimoine', ic: 'bank', v: wealth },
   bourse: { label: 'Bourse', ic: 'trend', v: bourse },
@@ -41,7 +53,8 @@ const ALL_ROUTES = {
 };
 // routes de l'application publiée (Finance ou Finance Immo) ; « main » = toujours visibles dans le menu
 const ROUTES = Object.fromEntries(Object.entries(ALL_ROUTES).filter(([k]) => hasRoute(k) && (k !== 'loyers' || isImmo)).map(([k, r]) => [k, { ...r, main: ED.main.includes(k) }]));
-if (isImmo && ROUTES.immo) ROUTES.immo = { ...ROUTES.immo, label: 'Accueil' };   // Finance Immo : l'écran Immobilier est l'accueil
+if (isImmo && ROUTES.immo) ROUTES.immo = { ...ROUTES.immo, label: 'Bureau', ic: 'dash' };
+if (isImmo && ROUTES.report) ROUTES.report = { ...ROUTES.report, label: 'Bilan' };   // Finance Immo : l'écran Immobilier est l'accueil
 
 // ---------- apparence : voir theme.js (mode, thèmes de couleur, mode présentation) ----------
 export const applyTheme = applyAppearance;
@@ -152,7 +165,7 @@ function renderTabbar() {
     }
     const r = ROUTES[k];
     const badge = r.v.badge ? r.v.badge() : 0;
-    refs.tabbar.append(h('a', { href: '#/' + k, class: S.route === k ? 'on' : '' }, icon(r.ic, 22), h('span', null, k === 'dashboard' || k === ED.home ? 'Accueil' : r.label), badge ? h('i', { class: 'dotn' }, badge) : null));
+    refs.tabbar.append(h('a', { href: '#/' + k, class: S.route === k ? 'on' : '' }, icon(r.ic, 22), h('span', null, k === 'dashboard' || k === ED.home ? (isImmo ? 'Bureau' : 'Accueil') : r.label), badge ? h('i', { class: 'dotn' }, badge) : null));
   }
 }
 
@@ -288,6 +301,7 @@ function route() {
   const [k0, qs0] = (location.hash || '#/' + ED.home).replace('#/', '').split('?');
   if (k0 === 'invitation') { const code = new URLSearchParams(qs0 || '').get('i'); if (code) { acceptInvitation(code); return; } }
   const [k, qs] = (location.hash || '#/' + ED.home).replace('#/', '').split('?');
+  if (isImmo && k === 'loyers') { location.replace('#/finances'); return; }   // ancien écran « Loyers »
   const from = S.route;
   S.route = ROUTES[k] ? k : ED.home;   // route inconnue ou supprimée (anciens liens, notifications) : retour à l'accueil
   { const order = Object.keys(ROUTES), a = order.indexOf(from), b = order.indexOf(S.route); pendingAnim = from === S.route ? '' : !started || a < 0 ? 'pg-up' : b > a ? 'pg-fwd' : 'pg-back'; started = true; }   // glissement façon iPhone : vers la droite si l'onglet est plus à droite

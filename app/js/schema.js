@@ -22,7 +22,9 @@ export const TABLES = [
     { k: 'lot', x: 'Lot', w: 30 }, { k: 'nom', x: 'Locataire', w: 26 }, { k: 'loyer', x: 'Loyer (MAD)', t: 'money', w: 12 },
     { k: 'charges', x: 'Charges forfait (MAD)', t: 'money', w: 20 }, { k: 'entree', x: 'Date entrée', t: 'date', w: 13 },
     { k: 'sortie', x: 'Date sortie', t: 'date', w: 13 }, { k: 'caution', x: 'Caution (MAD)', t: 'money', w: 14 },
-    { k: 'contact', x: 'Contact', w: 18 }, { k: 'metier', x: 'Métier', w: 24 }, { k: 'note', x: 'Note', w: 40 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }] },
+    { k: 'contact', x: 'Contact', w: 18 }, { k: 'metier', x: 'Métier', w: 24 }, { k: 'note', x: 'Note', w: 40 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 },
+    { k: 'email', x: 'E-mail', w: 26 }, { k: 'type', x: 'Type de location', w: 16 }, { k: 'periodicite', x: 'Périodicité', w: 12 }, { k: 'jourPaiement', db: 'jour_paiement', x: 'Jour de paiement', t: 'int', w: 14 },
+    { k: 'lignes', x: 'Autres montants (JSON)', t: 'json', w: 30 }, { k: 'revision', x: 'Révision (JSON)', t: 'json', w: 24 }, { k: 'statut', x: 'Statut', w: 10 }, { k: 'meta', x: 'Compléments (JSON)', t: 'json', w: 30 }] },
   { key: 'recurring', entity: 'recurring', sheet: 'Récurrents', tbl: 'tblRecurrents', id: true, cols: [
     { k: 'libelle', x: 'Libellé', w: 30 }, { k: 'activite', x: 'Activité', w: 12 }, { k: 'sens', x: 'Sens', w: 9 },
     { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'categorieCode', db: 'categorie_code', x: 'Code catégorie', w: 22 }, { k: 'montant', x: 'Montant', t: 'money', w: 12 }, { k: 'devise', x: 'Devise', w: 8 },
@@ -50,6 +52,11 @@ export const TABLES = [
     { k: 'source', x: 'Source', w: 12 }, { k: 'compte', x: 'Compte', w: 16 }, { k: 'statut', x: 'Statut', w: 10 }, { k: 'activite', x: 'Activité', w: 12 },
     { k: 'categorie', x: 'Catégorie', w: 24 }, { k: 'categorieCode', db: 'categorie_code', x: 'Code catégorie', w: 22 }, { k: 'detail', x: 'Détail', w: 18 }, { k: 'nature', x: 'Nature', w: 14 },
     { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 }, { k: 'hash', x: 'Empreinte', w: 30 }, { k: 'txRef', db: 'tx_ref', x: 'Réf. opération', w: 20 }, { k: 'note', x: 'Note', w: 30 }] },
+  { key: 'documents', entity: 'document', sheet: 'Documents', tbl: 'tblDocuments', id: true, cols: [
+    { k: 'kind', x: 'Type', w: 12 }, { k: 'numero', x: 'Numéro', w: 16 }, { k: 'date', x: 'Date', t: 'date', w: 12 }, { k: 'periode', x: 'Période', w: 10 },
+    { k: 'tenant', x: 'Locataire', w: 24 }, { k: 'lot', x: 'Lot', w: 24 }, { k: 'montant', x: 'Montant', t: 'money', w: 12 },
+    { k: 'tenantId', db: 'tenant_id', x: 'Location (ID)', t: 'uuid', w: 38 }, { k: 'projetId', db: 'projet_id', x: 'Projet (ID)', t: 'uuid', w: 38 },
+    { k: 'payload', x: 'Contenu (JSON)', t: 'json', w: 40 }, { k: 'envois', x: 'Envois (JSON)', t: 'json', w: 30 }] },
 ];
 
 export const BY_KEY = Object.fromEntries(TABLES.map((t) => [t.key, t]));

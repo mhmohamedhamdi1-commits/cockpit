@@ -1,0 +1,32 @@
+/* Finance Immo — gestion locative (préfixe .ig-) */
+.ig-scope { margin-bottom: 12px; }
+.ig-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ig-shortcuts .btn { flex: 1 1 120px; justify-content: center; }
+.ig-alerts { display: flex; flex-direction: column; gap: 8px; }
+.ig-alert { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; text-decoration: none; color: inherit; background: var(--surface-2, #f4f3ef); border: 0; font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+.ig-alert .sp { flex: 1; } .ig-alert.bad { background: var(--crit-bg); color: var(--crit-ink); } .ig-alert.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.ig-h3 { margin: 22px 2px 10px; font-size: 16px; }
+.ig-h4 { margin: 14px 0 6px; font-size: 14px; color: var(--ink-2); }
+.ig-tbl td { vertical-align: middle; }
+.ig-actions { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.ig-monthnav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.ig-monthnav b { min-width: 130px; text-align: center; } .ig-monthnav .sp { flex: 1; }
+.ig-sum { font-size: 13px; color: var(--ink-3); margin: 4px 0 10px; }
+.ig-bulk { margin: 6px 0 12px; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ig-tabs { margin-bottom: 12px; flex-wrap: wrap; }
+.ig-owners { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; font-size: 13px; }
+.ig-lines { display: flex; flex-direction: column; gap: 6px; }
+.ig-line { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; }
+.ig-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 8px; font-size: 14px; } .ig-kv dt { color: var(--ink-3); } .ig-kv dd { margin: 0; }
+.ig-msg { white-space: pre-wrap; background: var(--surface-2, #f4f3ef); padding: 10px; border-radius: 10px; font-size: 13px; font-family: inherit; }
+.ig-search { min-width: 220px; }
+.ig-cats { display: flex; flex-wrap: wrap; gap: 8px 14px; } .ig-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
+@media (max-width: 760px) { .ig-line { grid-template-columns: 1fr 90px auto; } .ig-actions .btn { padding: 5px 8px; } }
+@media (max-width: 760px) {
+  .ig-tbl.stack thead { display: none; }
+  .ig-tbl.stack tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line, #ecebe6); }
+  .ig-tbl.stack td { display: block; padding: 0; border: 0; text-align: start; }
+  .ig-tbl.stack td.r { text-align: end; }
+  .ig-tbl.stack td:last-child { grid-column: 1 / -1; margin-top: 6px; }
+  .ig-tbl.stack .ig-actions { justify-content: flex-start; }
+}

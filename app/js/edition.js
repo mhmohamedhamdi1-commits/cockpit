@@ -11,8 +11,10 @@ export const isPerso = EDITION === 'perso', isImmo = EDITION === 'immo';
 const DEF = {
   perso: { name: 'Finance', glyph: 'wallet', defaultUi: 'simple', activities: ['Perso'], home: 'dashboard',
     routes: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'vigie', 'recurring', 'settings'], main: ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'vigie', 'recurring', 'settings'], tabs: ['dashboard', 'report', '+', 'ops', 'more'] },
+  // Finance Immo : gestion locative complète (barre latérale Bureau → Outils), l'ancien écran « Loyers » redirige vers Finances
   immo: { name: 'Finance Immo', glyph: 'building', defaultUi: 'complet', activities: ['Immobilier'], home: 'immo',
-    routes: ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'], main: ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'], tabs: ['immo', 'loyers', '+', 'ops', 'more'] },
+    routes: ['immo', 'biens', 'locations', 'locataires', 'finances', 'documents', 'outils', 'report', 'ops', 'recurring', 'settings'],
+    main: ['immo', 'biens', 'locations', 'locataires', 'finances', 'documents', 'outils', 'settings'], tabs: ['immo', 'finances', '+', 'locations', 'more'] },
 };
 export const ED = DEF[EDITION];
 export const hasRoute = (k) => ED.routes.includes(k);
@@ -23,7 +25,7 @@ export const normActivity = () => (isImmo ? 'Immobilier' : 'Perso');
 
 // À quelle application appartient une alerte / une notification
 const PERSO_IDS = /^(imports|releve|saisie|budget|projection)/;
-const IMMO_IDS = /^(loyers|elec|occupation|associes)/;
+const IMMO_IDS = /^(loyers|elec|occupation|associes|revision|bail)/;
 const ALL_IDS = /^(recurrents|rappel)/;
 export function alertApp(id = '') { return PERSO_IDS.test(id) ? 'perso' : IMMO_IDS.test(id) ? 'immo' : ALL_IDS.test(id) ? 'all' : 'perso'; }
 export const alertVisible = (a) => alertApp(a.id) === 'all' || alertApp(a.id) === EDITION;

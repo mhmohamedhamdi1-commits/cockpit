@@ -66,8 +66,9 @@ async function deploySupabase() {
   // Vigie : brique indépendante (tables vigie_*, tâche planifiée après la clôture de Paris)
   await sql(env, read('supabase/migrations/0014_vigie.sql'));
   await sql(env, read('supabase/migrations/0015_vigie_live.sql').replace('__VIGIE_URL__', `${SB_URL}/functions/v1/vigie`));
+  await sql(env, read('supabase/migrations/0016_immo_gestion.sql'));
   await sql(env, "notify pgrst, 'reload schema'");
-  log('Migrations 0014_vigie.sql + 0015_vigie_live.sql (brique Vigie, marché en direct)');
+  log('Migrations 0014_vigie.sql + 0015_vigie_live.sql (brique Vigie) + 0016_immo_gestion.sql (gestion locative)');
   await mgmt(env, 'POST', `/v1/projects/${REF}/secrets`, [
     { name: 'VAPID_PUBLIC_KEY', value: env.VAPID_PUBLIC_KEY }, { name: 'VAPID_PRIVATE_KEY', value: env.VAPID_PRIVATE_KEY },
     { name: 'CRON_SECRET', value: env.CRON_SECRET }, { name: 'CK_SERVICE_KEY', value: keys.service },
@@ -77,7 +78,7 @@ async function deploySupabase() {
   const shared = path.join(ROOT, 'supabase/functions/_shared');
   fs.mkdirSync(shared, { recursive: true });
   for (const old of fs.readdirSync(shared)) fs.rmSync(path.join(shared, old), { force: true, recursive: true });   // copie propre : plus de modules supprimés de l'application
-  for (const f of ['core.js', 'util.js', 'schema.js', 'roles.js']) fs.copyFileSync(path.join(ROOT, 'app/js', f), path.join(shared, f));
+  for (const f of ['core.js', 'util.js', 'schema.js', 'roles.js', 'immo-rent.js']) fs.copyFileSync(path.join(ROOT, 'app/js', f), path.join(shared, f));
   fs.cpSync(path.join(ROOT, 'app/js/vigie'), path.join(shared, 'vigie'), { recursive: true, filter: (src) => !/[\\/]vigie[\\/](store|chart)\.js$/.test(src) });   // modules purs de Vigie (sans l'interface)
   for (const fn of ['rappels', 'bourse', 'vigie']) {
     run('npx', ['supabase', 'functions', 'deploy', fn, '--project-ref', REF, '--no-verify-jwt', '--use-api', '--yes'], { SUPABASE_ACCESS_TOKEN: env.SUPABASE_ACCESS_TOKEN });

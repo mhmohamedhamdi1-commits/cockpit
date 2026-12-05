@@ -67,7 +67,7 @@ const persist = debounce(() => {
   idbSet('data', { v: CACHE_V, rows: dump, watermark, user: S.user && S.user.id, memberships: S.memberships, sharedKnown }).catch(() => {});
 }, 400);
 // Version du cache local : à incrémenter quand le format des lignes change (force un rechargement complet depuis le serveur)
-const CACHE_V = 2;
+const CACHE_V = 3;   // 3 : locations enrichies (baux) + documents
 const persistOutbox = () => idbSet('outbox', outbox).catch(() => {});
 
 export async function loadCache(userId) {
@@ -102,7 +102,7 @@ async function fetchTable(def, since) {
   return out;
 }
 // Projets partagés : charge entièrement un projet nouvellement accessible, oublie ceux dont l'accès a été retiré
-const SHARED_TABLES = ['projets', 'lots', 'tenants', 'tx', 'recurring'];
+const SHARED_TABLES = ['projets', 'lots', 'tenants', 'tx', 'recurring', 'documents'];
 async function syncShared() {
   const { data, error } = await sb.from('projet_membres').select('id,projet_id,owner_id,owner_email,user_id,label,role,part,status,expires_at,created_at,accepted_at');
   if (error) throw error;

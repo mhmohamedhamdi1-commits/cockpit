@@ -1,4 +1,4 @@
-// Écran Immobilier : « Ma part » / « Total » dépend du projet (aucune part globale à 67 %).
+// Bureau de Finance Immo : « Ma part » / « Total » dépend du projet (aucune part globale à 67 %).
 // Données synthétiques (2 projets : 67 % et 50 %), fausse API Supabase, aucune base réelle.
 //   node tests/immo-part.mjs      (construit et sert l'édition Finance Immo avec une configuration factice)
 import { launch } from './browser.mjs';
@@ -49,29 +49,29 @@ await ctx.addInitScript(([s, m]) => {
 }, [session, month]);
 const p = await ctx.newPage();
 const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto(`${APP}/#/loyers`);
-await p.waitForSelector('.page .kpi', { timeout: 20000 });
+await p.goto(`${APP}/#/immo`);
+await p.waitForSelector('[data-kpi="iloy"]', { timeout: 20000 });
 
 const num = (s) => Number(String(s).replace(/[^\d,-]/g, '').replace(',', '.'));
 const read = () => p.evaluate(() => {
-  const k = (t) => { const c = [...document.querySelectorAll('.kpi')].find((x) => x.querySelector('.t').textContent.includes(t)); return c ? c.querySelector('.v').textContent : ''; };
+  const k = (id) => document.querySelector(`[data-kpi="${id}"] .kt-v`)?.textContent || '';
   const seg = [...document.querySelectorAll('.top .seg button, header .seg button, .seg button')].map((x) => x.textContent.trim());
-  return { loyers: k('Loyers encaissés'), res: k('Résultat'), seg };
+  return { loyers: k('iloy'), res: k('icash'), seg };
 });
 const setView = async (label) => { await p.locator('.seg button', { hasText: label }).first().click(); await p.waitForTimeout(300); };
 const setProjet = async (label) => { await p.locator('.pchip', { hasText: label }).first().click(); await p.waitForTimeout(300); };
 
 // Tous les projets
-await setProjet('Tous les projets');
+await setProjet('Tous les biens');
 let r = await read();
 check(r.seg.includes('Ma part') && !r.seg.some((x) => /67/.test(x)), 'Tous les projets : bouton « Ma part » sans pourcentage figé', r.seg.join(' | '));
 check(r.seg.includes('Total (100 %)'), 'bouton « Total (100 %) » présent', r.seg.join(' | '));
 await setView('Ma part'); r = await read();
 check(num(r.loyers) === 1670, 'Tous / Ma part : loyers = 1000×67 % + 2000×50 % = 1 670', r.loyers);
-check(num(r.res) === 1503, 'Tous / Ma part : résultat = 900×67 % + 1800×50 % = 1 503', r.res);
+check(num(r.res) === 1503, 'Tous / Ma part : cash-flow = 900×67 % + 1800×50 % = 1 503', r.res);
 await setView('Total'); r = await read();
 check(num(r.loyers) === 3000, 'Tous / Total : loyers = 3 000', r.loyers);
-check(num(r.res) === 2700, 'Tous / Total : résultat = 2 700', r.res);
+check(num(r.res) === 2700, 'Tous / Total : cash-flow = 2 700', r.res);
 // Projet Résidence Test (67 %)
 await setProjet('Résidence Test'); r = await read();
 check(r.seg.includes('Ma part (67 %)'), 'Résidence Test : bouton « Ma part (67 %) »', r.seg.join(' | '));
@@ -109,8 +109,8 @@ await ctx2.addInitScript(([s, m]) => {
 }, [session, month]);
 const p2 = await ctx2.newPage();
 const errs2 = []; p2.on('pageerror', (e) => errs2.push(e.message));
-await p2.goto(`${APP}/#/loyers`); await p2.waitForSelector('.page .kpi', { timeout: 20000 }); await p2.waitForTimeout(300);
-const k2 = await p2.evaluate(() => { const c = [...document.querySelectorAll('.kpi')].find((x) => x.querySelector('.t').textContent.includes('Loyers encaissés')); return { loyers: c ? c.querySelector('.v').textContent : '', chips: [...document.querySelectorAll('.pchip')].map((x) => x.textContent.trim()), occ: [...document.querySelectorAll('.kpi')].find((x) => x.querySelector('.t').textContent.includes('occupation'))?.querySelector('.d').textContent }; });
+await p2.goto(`${APP}/#/immo`); await p2.waitForSelector('[data-kpi="iloy"]', { timeout: 20000 }); await p2.waitForTimeout(300);
+const k2 = await p2.evaluate(() => ({ loyers: document.querySelector('[data-kpi="iloy"] .kt-v')?.textContent || '', chips: [...document.querySelectorAll('.pchip')].map((x) => x.textContent.trim()), occ: document.querySelector('[data-kpi="iocc"] .kt-s')?.textContent || '' }));
 check(num(k2.loyers) === 1000, 'projet Riad supprimé : loyers (Total) = 1 000, ceux de Riad ne comptent plus', k2.loyers);
 check(!k2.chips.some((c) => c.includes('Riad')), 'projet Riad supprimé : plus proposé', k2.chips.join(' | '));
 check(/\/\s*1(?!\d)/.test(k2.occ || ''), 'projet Riad supprimé : son lot ne compte plus (1 lot)', k2.occ);

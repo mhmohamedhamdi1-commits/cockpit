@@ -44,7 +44,7 @@ before(async () => {
   await db.exec(readFileSync(new URL('../supabase/migrations/0006_bourse.sql', import.meta.url), 'utf8'));
   await db.exec(readFileSync(new URL('../supabase/migrations/0007_v3.sql', import.meta.url), 'utf8'));
   await db.exec(readFileSync(new URL('../supabase/migrations/0008_actus.sql', import.meta.url), 'utf8'));
-  for (const f of ['0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
+  for (const f of ['0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql', '0016_immo_gestion.sql']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
   await as(A);
   await ops([
     { e: 'param', item: { cle: 'taux_mad_eur', valeur: '0.1' } },
@@ -385,4 +385,48 @@ test('bourse : ordres validés, privés, inclus dans l’export', async () => {
   await db.exec('reset role');
   const [{ e }] = await q(`select public.ck_export('${O}') as e`);
   assert.equal(e.ordres.length, 1);
+});
+
+test('gestion locative : champs du bail, documents numérotés par le serveur, partage en lecture seule, export', async () => {
+  await db.exec('reset role');
+  const O = crypto.randomUUID(), S = crypto.randomUUID();
+  await q(`insert into auth.users values ('${O}'), ('${S}')`);
+  await as(O);
+  const p = crypto.randomUUID(), ten = crypto.randomUUID();
+  await ops([
+    { e: 'projet', item: { id: p, _insert: true, nom: 'Immeuble G', part: 0.5 } },
+    { e: 'lot', item: { nom: '01. Studio', code: '01', loyer: 2500, projet_id: p } },
+    { e: 'tenant', item: { id: ten, _insert: true, lot: '01. Studio', nom: 'Sara', loyer: 2500, charges: 200, entree: '2026-01-01', email: ' sara@test.ma ', type: 'Meublé', periodicite: 'Trimestriel', jour_paiement: 40,
+      lignes: [{ libelle: 'Ménage', montant: 25 }], revision: { taux: 8, mois: 36 }, statut: 'bizarre', meta: { garant: 'Omar' } } },
+  ]);
+  const [t] = await q(`select * from tenants where id = $1`, [ten]);
+  assert.equal(t.projet_id, p); assert.equal(t.email, 'sara@test.ma'); assert.equal(t.type, 'Meublé'); assert.equal(t.periodicite, 'Trimestriel');
+  assert.equal(t.jour_paiement, null, 'jour hors 1-28 ignoré'); assert.equal(t.statut, 'active', 'statut inconnu → active');
+  assert.equal(t.lignes[0].libelle, 'Ménage'); assert.equal(t.revision.taux, 8); assert.equal(t.meta.garant, 'Omar');
+  const d1 = crypto.randomUUID(), d2 = crypto.randomUUID();
+  await ops([
+    { e: 'document', item: { id: d1, _insert: true, kind: 'quittance', numero: 'PIRATE-1', tenant_id: ten, tenant: 'Sara', lot: '01. Studio', periode: '2026-11', date: '2026-11-05', montant: 2725, payload: { titre: 'Quittance' } } },
+    { e: 'document', item: { id: d2, _insert: true, kind: 'quittance', tenant_id: ten, tenant: 'Sara', lot: '01. Studio', periode: '2026-12', date: '2026-12-05', montant: 2725, payload: {} } },
+  ]);
+  const docs = await q(`select id, numero, projet_id from documents order by numero`);
+  assert.deepEqual(docs.map((x) => x.numero), ['QU-2026-0001', 'QU-2026-0002'], 'numérotation serveur (le numéro fourni par le client est ignoré)');
+  assert.ok(docs.every((x) => x.projet_id === p), 'projet déduit du lot');
+  const [v] = await q(`select version from documents where id = $1`, [d1]);
+  await ops([{ e: 'document', item: { id: d1, version: v.version, numero: 'X', envois: [{ canal: 'WhatsApp', at: '2026-11-05' }] } }]);
+  assert.equal((await q(`select numero, envois from documents where id = $1`, [d1]))[0].numero, 'QU-2026-0001', 'numéro immuable');
+  await rejects(ops([{ e: 'document', item: { kind: 'n_importe_quoi', payload: {} } }]), 'CK422');
+  // export : documents inclus
+  await db.exec('reset role');
+  const [{ x }] = await q(`select public.ck_export($1) as x`, [O]);
+  assert.equal(x.documents.length, 2);
+  // partage : la sœur voit les documents du projet, sans pouvoir en créer
+  await as(O);
+  const [{ r: inv }] = await q('select public.invite_to_projet($1, $2, $3) as r', [p, 'Sœur', 0.5]);
+  await as(S);
+  await q('select public.accept_invitation($1)', [inv.code]);
+  assert.equal((await q('select count(*)::int n from documents'))[0].n, 2);
+  await rejects(ops([{ e: 'document', item: { kind: 'avis', lot: '01. Studio', projet_id: p, payload: {} } }]), 'CK422');
+  // sans double authentification : rien
+  await as(S, 'aal1');
+  assert.equal((await q('select count(*)::int n from documents'))[0].n, 0);
 });

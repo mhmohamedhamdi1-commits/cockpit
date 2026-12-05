@@ -32,7 +32,7 @@ try {
   // ---------- Finance Immo : carte agrandie (ni flou, ni voile orphelin après un rafraîchissement) ----------
   {
     const { ctx, p } = await session({ edition: 'immo' }, { uiMode: 'complet' });
-    await go(p, 'loyers', 900);
+    await go(p, 'biens', 900);
     await p.click('.card .maxbtn >> nth=0'); await p.waitForTimeout(300);
     ok(await p.$('.card.maxed'), '2. carte agrandie');
     ok(await p.evaluate(() => getComputedStyle(document.body, '::after').content === 'none' || getComputedStyle(document.body, '::after').content === 'normal'), '2. aucun voile flou sur la page');
@@ -88,40 +88,39 @@ try {
   // ---------- Finance Immo ----------
   {
     const { ctx, p, db } = await session({ edition: 'immo' }, { uiMode: 'complet' });
-    await go(p, 'loyers', 900);
-    const titles = await text(p, '.page > .card > header h2, .page > .row2 .card > header h2');
-    const iGrid = titles.findIndex((t) => /Suivi des loyers/.test(t)), iLots = titles.findIndex((t) => /^Lots$/.test(t.trim()));
-    ok(iLots > iGrid && iLots === titles.length - 1, '8. les lots sont en fin de page, plus au début', titles.join('|'));
-    ok(!(await p.$('.pbar ~ .pdetail .catgrid')) && !(await p.$('.pdetail .catgrid')), '8. plus de lots dans l\'en-tête du projet');
-    ok(titles.some((t) => /Comptes entre associés/.test(t)), '5. comptes entre associés affichés');
+    await go(p, 'biens', 900);
+    const titles = await text(p, '.page .card > header h2');
+    ok(titles.some((t) => /Comptes entre associés/.test(t)), '5. comptes entre associés affichés', titles.join('|'));
     const assoc = await p.$eval('.card:has(h2:text("Comptes entre associés"))', (e) => e.textContent);
     ok(/Alex/.test(assoc) && /Julie/.test(assoc) && /doit/.test(assoc) && /Peut retirer maintenant/.test(assoc), '5. qui doit quoi à qui + retrait maximum');
     ok(titles.some((t) => /Capital récupéré/.test(t)), '6. capital récupéré');
     const cap = await p.$eval('.card:has(h2:text("Capital récupéré"))', (e) => e.textContent);
     ok(/Retour complet/.test(cap) && /20(3|4)\d/.test(cap), '6. projection : année de retour du capital', cap.slice(0, 200));
     ok(titles.some((t) => /Analyses et recommandations/.test(t)), '11. analyses et recommandations');
+    await go(p, 'immo', 700);
     const kp = await p.$eval('.kpis', (e) => e.textContent);
-    ok(/Taux d’occupation/.test(kp) && /\d+,\d\s%/.test(kp), '12. taux d\'occupation sur la période', kp.slice(0, 160));
-    ok(!!(await p.$('button:has-text("Relancer")') || await p.$('button:has-text("Message")')), '9. bouton message / relance sur les locataires');
+    ok(/Occupation/.test(kp) && /\d+ %/.test(kp), '12. taux d\'occupation sur le bureau', kp.slice(0, 160));
     // message
-    const btn = (await p.$('.card:has(h2:text("Locataires")) button:has-text("Message")')) || (await p.$('.card:has(h2:text("Locataires")) button:has-text("Relancer")'));
-    await btn.click(); await p.waitForSelector('.modal textarea');
+    await go(p, 'locataires', 700);
+    ok(!!(await p.$('button:has-text("Message")')), '9. bouton message / relance sur les locataires');
+    await p.click('.page button:has-text("Message") >> nth=0'); await p.waitForSelector('.modal textarea');
     const mm = await p.$eval('.modal', (e) => e.textContent);
     ok(/WhatsApp/.test(mm) && /SMS/.test(mm) && /Type de message/.test(mm), '9. message WhatsApp / SMS avec modèles');
     await p.selectOption('.modal select', 'echeance'); await p.waitForTimeout(150);
     ok((await p.$eval('.modal textarea', (e) => e.value)).length > 20, '9. modèle de message chargé');
-    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    await go(p, 'biens', 700);
     // 19. lot : code incrémental
-    await p.click('.card:has(h2:text("Lots")) button:has-text("Ajouter un lot")'); await p.waitForSelector('.modal');
+    await p.click('.card.ig-bien button:has-text("Lot") >> nth=0'); await p.waitForSelector('.modal');
     const ph = await p.$eval('.modal input[placeholder^="automatique"]', (e) => e.placeholder);
     ok(/automatique \(\d+\)/.test(ph), '19. le code du prochain lot est annoncé', ph);
     await p.fill('.modal input[placeholder^="ex. 2"]', 'Studio terrasse'); await p.click('.modal button:has-text("Enregistrer")'); await p.waitForTimeout(900);
     const newLot = db.lots.find((l) => l.nom === 'Studio terrasse');
     ok(newLot && /^\d+$/.test(newLot.code), '19. lot créé avec un code automatique', JSON.stringify(newLot && newLot.code));
-    ok((await text(p, '.card:has(h2:text("Lots")) .cat')).some((t) => t.includes('Studio terrasse') && t.includes(newLot.code)), '19. le lot apparaît avec son code');
+    ok((await text(p, '.card.ig-bien tr')).some((t) => t.includes('Studio terrasse') && t.includes(newLot.code)), '19. le lot apparaît avec son code');
     // 7. suppression d'un projet : double confirmation
-    await p.click('.pchip.add'); await p.waitForSelector('.modal'); await p.fill('.modal input[placeholder^="ex. Immeuble"]', 'Projet test'); await p.click('.modal button:has-text("Enregistrer")'); await p.waitForTimeout(800);
-    await p.click('.pdetail button:has-text("Modifier")'); await p.waitForSelector('.modal');
+    await p.click('.page button:has-text("Nouveau bien")'); await p.waitForSelector('.modal'); await p.fill('.modal input[placeholder^="ex. Résidence"]', 'Projet test'); await p.click('.modal button:has-text("Enregistrer")'); await p.waitForTimeout(800);
+    await p.click('.card.ig-bien:has(h2:text("Projet test")) button:has-text("Modifier")'); await p.waitForSelector('.modal');
     await p.click('.modal button:has-text("Supprimer")'); await p.waitForSelector('.modal:has-text("Supprimer le projet")');
     await p.click('.modal:has-text("Supprimer le projet") button:has-text("Continuer")'); await p.waitForSelector('.modal:has-text("Dernière confirmation")');
     const del = await p.$('.modal:has-text("Dernière confirmation") button:has-text("Supprimer définitivement")');
@@ -156,7 +155,7 @@ try {
     ok(!p.errs.length, 'patrimoine : aucune erreur JS', p.errs.join('|')); await ctx.close();
   }
   // ---------- iPhone : chaque édition ----------
-  for (const [edition, routes] of [['perso', ['dashboard', 'report', 'wealth', 'bourse']], ['immo', ['immo', 'loyers', 'report']]]) {
+  for (const [edition, routes] of [['perso', ['dashboard', 'report', 'wealth', 'bourse']], ['immo', ['immo', 'biens', 'locations', 'locataires', 'finances', 'documents', 'outils', 'report']]]) {
     const { ctx, p } = await session({ device: devices['iPhone 14'], edition });
     for (const r of routes) { await go(p, r, 700); ok(!(await p.$('.page pre')), `iPhone ${edition} : ${r} s'affiche`); }
     ok(!p.errs.length, `iPhone ${edition} : aucune erreur JS`, p.errs.join('|')); await ctx.close();

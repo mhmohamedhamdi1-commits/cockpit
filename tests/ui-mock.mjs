@@ -17,7 +17,7 @@ const APP = srv.url;
 const session = makeSession();
 const b = await launch();
 let fail = 0;
-const routes = EDITION === 'immo' ? ['immo', 'loyers', 'report', 'ops', 'recurring', 'settings'] : ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'vigie', 'recurring', 'settings'];
+const routes = EDITION === 'immo' ? ['immo', 'biens', 'locations', 'locataires', 'finances', 'documents', 'outils', 'report', 'ops', 'recurring', 'settings'] : ['dashboard', 'report', 'ops', 'imports', 'wealth', 'bourse', 'vigie', 'recurring', 'settings'];
 const matrix = quick ? [['bureau', { viewport: { width: 1440, height: 900 } }, 'fr', 'EUR']]
   : [['bureau', { viewport: { width: 1440, height: 900 } }, 'fr', 'EUR'], ['bureau', { viewport: { width: 1440, height: 900 } }, 'en', 'MAD'], ['bureau', { viewport: { width: 1440, height: 900 } }, 'ar', 'USD'], ['iphone', devices['iPhone 14'], 'fr', 'GBP'], ['iphone', devices['iPhone 14'], 'en', 'CHF']];
 for (const [dev, opts, lang, cur] of matrix) {

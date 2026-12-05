@@ -113,10 +113,10 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
   ok(mf.short_name === 'Finance Immo' && mf.icons.every((i) => i.src.startsWith('/icons/immo-')) && fs.existsSync(dir + mf.icons[0].src), 'manifeste : nom « Finance Immo », icônes immeuble');
   ok((await txt(p, '.side .brand')).trim() === 'Finance Immo', 'menu : marque « Finance Immo »');
   const nav = await navLabels(p);
-  ok(JSON.stringify(nav) === JSON.stringify(['Accueil', 'Loyers', 'Reporting', 'Opérations', 'Automatismes', 'Paramètres']), 'menu : Accueil, Loyers, Reporting, Opérations, Automatismes, Paramètres', nav.join(', '));
+  ok(JSON.stringify(nav) === JSON.stringify(['Bureau', 'Biens', 'Locations', 'Locataires', 'Finances', 'Documents', 'Outils', 'Paramètres']), 'menu : Bureau, Biens, Locations, Locataires, Finances, Documents, Outils, Paramètres', nav.join(', '));
   ok(await vis(p, '[data-kpi="ipat"]') === 1 && await vis(p, '[data-kpi="icash"]') === 1 && await vis(p, '[data-kpi="irend"]') === 1 && await vis(p, '[data-kpi="iroi"]') === 1 && await vis(p, '[data-kpi="iocc"]') === 1 && (await p.url()).endsWith('/'), 'accueil = tuiles d’investisseur (valeur nette, cash-flow, rendement, ROI, occupation)');
   await p.goto(srv.url + '/#/loyers'); await p.waitForSelector('.page .card'); await p.waitForTimeout(400);
-  ok(/Suivi des loyers/.test(await txt(p, '.page')), 'Loyers & locataires : l’écran de gestion complet (grille des loyers)');
+  ok(p.url().endsWith('#/finances') && /Échéances/.test(await txt(p, '.page')), 'ancien écran Loyers → Finances › Échéances');
   await p.goto(srv.url + '/#/immo'); await p.waitForSelector('.kt');
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); await p.waitForTimeout(300);
   const labels = await p.$$eval('table.rp tbody th', (els) => els.map((e) => e.innerText.trim()));
@@ -151,7 +151,7 @@ const navLabels = (p) => p.$$eval('.nav > a', (els) => els.map((e) => e.textCont
 {
   const { ctx, p, srv } = await open('immo', 8827, devices['iPhone 14']);
   const tabs = await p.$$eval('.tabbar > *', (els) => els.map((e) => e.textContent.trim().replace(/\d+$/, '')));
-  ok(tabs.join('|') === 'Accueil|Loyers||Opérations|Plus', 'iPhone : barre Accueil, Loyers, +, Opérations, Plus', tabs.join('|'));
+  ok(tabs.join('|') === 'Bureau|Finances||Locations|Plus', 'iPhone : barre Bureau, Finances, +, Locations, Plus', tabs.join('|'));
   await p.screenshot({ path: '/tmp/ed-immo-m.png' });
   ok(!p.errs.length, 'iPhone : aucune erreur JS', p.errs.join(' | '));
   await ctx.close(); srv.close();

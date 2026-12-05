@@ -113,7 +113,7 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
             continue;
           }
           const def = BY_ENTITY[o.e]; if (!def) continue;
-          const table = db[def.key];
+          const table = (db[def.key] ||= []);
           if (o.op === 'delete') { const r = table.find((x) => x.id === o.id); if (r) { r.deleted_at = now; r.updated_at = now; r.version++; } continue; }
           const item = { ...o.item }; const ins = item._insert; delete item._insert;
           let cur = item.id && table.find((x) => x.id === item.id);
@@ -121,6 +121,7 @@ export async function installMockApi(ctx, db, { onRpc } = {}) {
           if (!cur) { cur = { id: item.id || crypto.randomUUID(), user_id: UID, seq: newSeq++, legacy_id: null, version: 0, created_at: now, deleted_at: null }; table.push(cur); }
           delete item.version;
           Object.assign(cur, item); normalize(db, def.key, cur, fx);
+          if (def.key === 'documents' && !cur.numero) { const pre = { avis: 'AV', recu: 'RE', quittance: 'QU', facture: 'FA', relance: 'RL', revision: 'RV' }[cur.kind] || 'RG'; cur.numero = `${pre}-2026-${String(table.filter((x) => (x.numero || '').startsWith(pre)).length + 1).padStart(4, '0')}`; }   // numérotation serveur simulée
           cur.updated_at = now; cur.version = (cur.version || 0) + 1;
         }
         return json({ ok: true, ids: [] });

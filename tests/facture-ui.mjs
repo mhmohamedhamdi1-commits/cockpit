@@ -12,7 +12,7 @@ async function open(dev, prefs = {}) {
   const ctx = await b.newContext({ ...dev, permissions: ['clipboard-read', 'clipboard-write'] }); await installMockApi(ctx, buildMockDb()); await initSession(ctx, makeSession(), { uiV: 2, ...prefs });
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|realtime|favicon/i.test(m.text())) p.errs.push(m.text().slice(0, 200)); });
-  await p.goto(srv.url + '/#/loyers'); await p.waitForSelector('[data-facture-btn]', { timeout: 20000 }); await p.waitForTimeout(400);
+  await p.goto(srv.url + '/#/finances'); await p.waitForSelector('[data-facture-btn]', { timeout: 20000 }); await p.waitForTimeout(400);
   return { ctx, p };
 }
 const val = (p, i) => p.$$eval('.modal input[type=number]', (els, i) => els[i].value, i);
@@ -24,7 +24,7 @@ const fill = async (p, i, v) => { const el = (await p.$$('.modal input[type=numb
   await p.click('[data-facture-btn] >> nth=0'); await p.waitForSelector('.modal input[type=number]');
   // ordre des champs : loyer, eau, électricité, ménage, minuterie
   const [loyer, eau, elec, menage, minut] = [await val(p, 0), await val(p, 1), await val(p, 2), await val(p, 3), await val(p, 4)];
-  const rentCell = (await txt(p, 'tbody tr:has([data-facture-btn]) td.r.num')).replace(/\D/g, '');
+  const rentCell = (await txt(p, 'tbody tr:has([data-facture-btn]) td.r.num')).split('MAD')[0].replace(/\D/g, '');
   ok(loyer === rentCell && +loyer > 0, 'loyer repris de la fiche du locataire', `${loyer} / tableau ${rentCell}`);
   ok(eau === '' && elec === '', 'eau et électricité vides (à saisir)');
   ok(menage === '25' && minut === '5', 'ménage 25 et minuterie 5 par défaut', `${menage}/${minut}`);

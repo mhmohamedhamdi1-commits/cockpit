@@ -29,7 +29,7 @@ async function rejects(p, code) {
   assert.fail(`aurait dû échouer (${code})`);
 }
 const uuid = () => crypto.randomUUID();
-const files = ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql'];
+const files = ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql', '0016_immo_gestion.sql'];
 
 before(async () => {
   db = new PGlite();

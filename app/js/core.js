@@ -29,6 +29,16 @@ export function tenancyFor(ctx, lotLabel, month) {
   return c[0] || null;
 }
 export const activeTenants = (ctx, date = ctx.today) => ctx.data.tenants.filter((t) => (!t.entree || t.entree <= date) && (!t.sortie || t.sortie >= date));
+// Loyer d'une location pour un mois donné, révisions comprises (tenant.meta.revisions = [{ date, avant, apres }]).
+// Une révision s'applique aux mois qui commencent à sa date d'effet ou après.
+export function loyerAt(ten, month) {
+  const revs = ten && ten.meta && Array.isArray(ten.meta.revisions) ? [...ten.meta.revisions].filter((r) => r && r.date).sort((a, b) => (a.date < b.date ? -1 : 1)) : [];
+  if (!revs.length) return (ten && ten.loyer) || 0;
+  const a = monthStart(month);
+  let v = Number(revs[0].avant ?? ten.loyer) || 0;
+  for (const r of revs) if (r.date <= a) v = Number(r.apres) || 0;
+  return v;
+}
 const toMad = (ctx, t) => (t.devise === 'MAD' ? t.montant : t.montantEur / ctx.P.taux);
 
 const rentCache = new WeakMap();
@@ -48,12 +58,13 @@ function rentIndex(ctx) {
 export function rentCell(ctx, lot, month) {
   const ten = tenancyFor(ctx, lot, month);
   const e = rentIndex(ctx).get(`${lot}|${month}`) || { paid: 0, txs: [] };
-  let expected = ten ? ten.loyer : 0;
+  const base = ten ? loyerAt(ten, month) : 0;
+  let expected = base;
   if (ten) {
     const a = monthStart(month), b = monthEnd(month), dim = +b.slice(8, 10);
     const startDay = ten.entree && ten.entree > a ? +ten.entree.slice(8, 10) : 1;
     const endDay = ten.sortie && ten.sortie < b ? +ten.sortie.slice(8, 10) : dim;
-    if (startDay > 1 || endDay < dim) expected = e.paid > 0 ? e.paid : Math.round(((endDay - startDay + 1) / dim) * ten.loyer / 50) * 50;
+    if (startDay > 1 || endDay < dim) expected = e.paid > 0 ? e.paid : Math.round(((endDay - startDay + 1) / dim) * base / 50) * 50;
   }
   const cur = ctx.today.slice(0, 7);
   let status;

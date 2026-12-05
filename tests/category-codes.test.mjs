@@ -18,7 +18,7 @@ create function auth.uid() returns uuid language sql stable as $$ select (auth.j
 grant usage on schema public, auth to anon, authenticated, service_role;
 grant execute on function auth.jwt(), auth.uid() to anon, authenticated;
 `;
-const FILES = ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql'];
+const FILES = ['0001_schema.sql', '0002_logic.sql', '0004_accounts.sql', '0005_projets.sql', '0006_bourse.sql', '0007_v3.sql', '0008_actus.sql', '0010_editions.sql', '0011_immo_app.sql', '0012_two_apps.sql', '0013_category_codes.sql', '0016_immo_gestion.sql'];
 async function as(uid, aal = 'aal2') {
   await db.exec('reset role');
   await db.exec(`select set_config('request.jwt.claims', '${JSON.stringify({ sub: uid, aal, role: 'authenticated' })}', false); set role authenticated;`);

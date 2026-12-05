@@ -297,7 +297,7 @@ export function associatesCard(P) {
         h('div', { class: 'note', style: { lineHeight: 1.55 } }, 'Part théorique = part de l’associé × total des retraits. Écart = ce qu’il a réellement retiré − sa part théorique : positif, il a pris plus que sa part et doit la différence à l’autre ; négatif, on lui doit de l’argent. « Peut retirer maintenant » répartit la trésorerie disponible du compte du projet en rattrapant d’abord celui qui est en retard, puis au prorata des parts : en retirant ces montants, les retraits restent proportionnels aux parts.'))]);
 }
 
-function openAssociates(P) {
+export function openAssociates(P) {
   const cur = associatesOf(S, P, assocOpts(P));
   const rows = cur.map((a) => ({ nom: a.nom, part: Math.round(a.part * 1000) / 10, moi: !!a.mine }));
   const box = h('div');
@@ -371,7 +371,7 @@ function lotsCard() {
 }
 
 // ---------- Projets : barre de sélection, fiches, partage ----------
-function projectsBar() {
+export function projectsBar() {
   const list = projetsVisibles(), P = curProjet();
   const chip = (id, label, extra) => h('button', { type: 'button', class: 'pchip' + ((S.immoProjet || '') === id ? ' on' : ''), onClick: () => { S.immoProjet = id; savePrefs(); emit(); } }, label, extra);
   const head = h('div', { class: 'pbar' },
@@ -462,7 +462,7 @@ export function openLot(l = {}) {
   setTimeout(() => nom.focus(), 40);
 }
 
-function openShare(p) {
+export function openShare(p) {
   const box = h('div');
   const draw = () => {
     clear(box);
@@ -500,7 +500,7 @@ function openShare(p) {
 // ---------- Messages aux locataires (WhatsApp / SMS, envoyés par toi) ----------
 const MOIS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'];
 const KINDS = [{ value: 'relance', label: 'Relance de loyer impayé' }, { value: 'echeance', label: 'Rappel avant échéance' }, { value: 'merci', label: 'Confirmation de paiement' }, { value: 'libre', label: 'Message libre' }];
-function messageText(kind, lang, ten, month, amount) {
+export function messageText(kind, lang, ten, month, amount) {
   const m = +(month || todayMonth()).slice(5, 7) - 1, y = (month || todayMonth()).slice(0, 4);
   const amt = Math.round(amount || ten.loyer || 0).toLocaleString('fr-FR').replace(/\s/g, ' ');
   const ar = lang === 'ar';
@@ -509,13 +509,13 @@ function messageText(kind, lang, ten, month, amount) {
   if (kind === 'merci') return ar ? `السلام عليكم ${ten.nom}،\nتوصلنا بواجب الكراء لشهر ${MOIS_AR[m]} ${y}. شكرا جزيلا.` : `Bonjour ${ten.nom},\nNous avons bien reçu le loyer de ${monthLong(month || todayMonth())}. Merci beaucoup.`;
   return ar ? `السلام عليكم ${ten.nom}،\nنذكركم بأداء واجب الكراء لشهر ${MOIS_AR[m]} ${y} بمبلغ ${amt} درهم.\nالمرجو تسوية المبلغ في أقرب الآجال.\nشكرا جزيلا.` : `Bonjour ${ten.nom},\nNous vous rappelons le paiement du loyer de ${monthLong(month)} (${amt} MAD).\nMerci de le régler dès que possible.\nCordialement.`;
 }
-const phoneDigits = (p) => String(p || '').replace(/[^\d+]/g, '').replace(/^00/, '+').replace(/^0(?=[67])/, '+212');
+export const phoneDigits = (p) => String(p || '').replace(/[^\d+]/g, '').replace(/^00/, '+').replace(/^0(?=[67])/, '+212');
 const validPhone = (num) => /^\+?\d{8,15}$/.test(num);
-function sendUrl(canal, num, text) {
+export function sendUrl(canal, num, text) {
   const body = encodeURIComponent(text);
   return canal === 'SMS' ? `sms:${num}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?'}body=${body}` : `https://wa.me/${num.replace('+', '')}?text=${body}`;
 }
-async function logMessage(ten, canal, label) {
+export async function logMessage(ten, canal, label) {
   const line = `${label} (${canal}) le ${new Date().toLocaleDateString('fr-FR')}`;
   await ops([upsert('tenant', { ...ten, note: [line, ten.note].filter(Boolean).join('\n') })]);
 }

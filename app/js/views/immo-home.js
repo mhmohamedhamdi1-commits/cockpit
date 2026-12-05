@@ -17,6 +17,8 @@ import { openDetail, closeDetail, VIEWS, LABEL, hero, note, section, row, strip,
 import { curProjet, inScope, lateOf, quickSend, openMessage, openCollect, openCollectAll, openCellDetails, openTenantForm, openProjet, associatesCard, capitalCard } from './immo.js';
 
 export const advLabel = () => '';
+// Intégré au Bureau (gestion locative) : le sélecteur de projet est alors affiché par le Bureau
+export const EMB = { on: false };
 export const badge = () => 0;
 export function meta() {
   const p = curProjet();
@@ -64,10 +66,10 @@ export function render() {
   const lots = lotsOf(), list = projetsVisibles();
   if (!list.length && !S.data.tx.some((t) => t.activite === 'Immobilier')) {
     return [h('div', { class: 'card welcome' }, h('div', { class: 'wl-ic' }, icon('building', 28)), h('h2', null, 'Bienvenue'), h('p', null, 'Crée ton premier projet (ex. « Résidence Exemple »), ajoute ses lots et ses locataires : le rendement, le cash-flow et le ROI se calculent tout seuls.'),
-      h('div', { class: 'wl-act' }, h('a', { class: 'btn primary lg', href: '#/loyers' }, icon('plus', 16), 'Créer mon premier projet')))];
+      h('div', { class: 'wl-act' }, h('a', { class: 'btn primary lg', href: '#/biens' }, icon('plus', 16), 'Créer mon premier projet')))];
   }
   const m = model(), { r, f } = m, cur = m.cur;
-  const chips = list.length > 1 ? h('div', { class: 'pbar ih-chips' }, [{ id: '', nom: 'Tous les projets' }, ...list].map((p) => h('button', { type: 'button', class: 'pchip' + ((S.immoProjet || '') === p.id ? ' on' : ''), onClick: () => { S.immoProjet = p.id; savePrefs(); emit(); } }, p.nom))) : null;
+  const chips = list.length > 1 && !EMB.on ? h('div', { class: 'pbar ih-chips' }, [{ id: '', nom: 'Tous les projets' }, ...list].map((p) => h('button', { type: 'button', class: 'pchip' + ((S.immoProjet || '') === p.id ? ' on' : ''), onClick: () => { S.immoProjet = p.id; savePrefs(); emit(); } }, p.nom))) : null;
 
   // bandeau : loyers à récupérer (le plus important pour un bailleur)
   const band = m.late.length ? h('button', { type: 'button', class: 'todoband bad', 'data-kpi': 'iimp', onClick: () => openDetail('iimp') }, h('span', { class: 'tb-ic' }, icon('alert', 18)),
@@ -108,7 +110,7 @@ export function render() {
       h('span', { class: 'dt-rl' }, h('b', null, `${lotCode(l.nom, l.code)} · ${shortLot(l.nom)}`), h('small', null, now.tenant ? now.tenant.nom : 'Vacant')),
       h('span', { class: 'dt-rr' }, h('b', { class: 'num' }, mad(now.tenant ? now.tenant.loyer : l.loyer || 0)), chip(STK[now.status], ST[now.status])), icon('right', 16))))
       : empty('Aucun lot', 'Ajoute les lots de ton projet dans « Loyers & locataires ».'));
-  const manage = h('a', { class: 'impbar', href: '#/loyers', 'data-kpi': 'iloyers' }, icon('key', 20), h('span', null, h('b', null, 'Loyers & locataires'), h('small', null, 'Encaisser, relancer, associés, capital, lots : la gestion complète')), icon('right', 16));
+  const manage = h('a', { class: 'impbar', href: '#/finances', 'data-kpi': 'iloyers' }, icon('key', 20), h('span', null, h('b', null, 'Échéances & encaissements'), h('small', null, 'Encaisser, quittances, relances : la gestion complète')), icon('right', 16));
   return [chips, band, h('div', { class: 'home-top ih-top' }, patTile, cashTile), h('div', { class: 'home-kpis' }, loyTile, rendTile, roiTile, occTile), measures, chart, lotsCard, manage].filter(Boolean);
 }
 

@@ -22,7 +22,7 @@ const sheet = async (p, k) => { await p.click(`[data-kpi="${k}"]`); await p.wait
 {
   console.log('—— Ordinateur');
   const { ctx, p } = await open({ viewport: { width: 1280, height: 900 } });
-  ok((await txt(p, '.top h1')).startsWith('Mon immobilier'), 'titre « Mon immobilier »');
+  ok((await txt(p, '.top h1')).startsWith('Bureau'), 'titre « Bureau »');
   const tiles = await p.$$eval('[data-kpi]', (els) => els.map((e) => e.dataset.kpi));
   ok(['ipat', 'icash', 'iloy', 'irend', 'iroi', 'iocc', 'imes', 'iloyers'].every((k) => tiles.includes(k)), 'tuiles : valeur nette, cash-flow, loyers, rendement, ROI, occupation, mesures clés', tiles.join());
   const page = await txt(p, '.page');
@@ -78,7 +78,7 @@ const sheet = async (p, k) => { await p.click(`[data-kpi="${k}"]`); await p.wait
   await p.click('.top-eye'); await p.waitForTimeout(250); await sheet(p, 'irend');
   ok(!/\d[\d\s  ]*MAD/.test(await txt(p, '.dt-body')), 'mode présentation : aucun montant lisible'); await closeSheet(p); await p.click('.top-eye');
   // gestion complète
-  await p.click('[data-kpi="iloyers"]'); await p.waitForSelector('table.rent'); ok(/Suivi des loyers/.test(await txt(p, '.page')), 'lien « Loyers & locataires » : écran de gestion complet');
+  await p.click('[data-kpi="iloyers"]'); await p.waitForSelector('.ig-monthnav'); ok(/Échéances/.test(await txt(p, '.page')) && p.url().endsWith('#/finances'), 'lien « Échéances & encaissements » : Finances');
   await p.goto(srv.url + '/#/report'); await p.waitForSelector('table.rp'); ok(/Revenu locatif/.test(await txt(p, 'table.rp')), 'reporting immobilier toujours disponible');
   ok(p.errs.length === 0, 'aucune erreur JS', p.errs.join(' | ')); await ctx.close();
 }
